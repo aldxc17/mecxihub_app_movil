@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
@@ -12,9 +13,7 @@ class DashboardView extends StatelessWidget {
     final Color bgLight = const Color(
       0xFFF4F7FA,
     ); // Fondo gris muy claro de la app
-    final Color accentOrange = const Color(
-      0xFFE65100,
-    ); // Naranja de botones principales
+// Naranja de botones principales
 
     return Scaffold(
       backgroundColor: bgLight,
@@ -473,88 +472,7 @@ class DashboardView extends StatelessWidget {
       ),
 
       // --- BARRA DE NAVEGACIÓN FLOTANTE PERSONALIZADA ---
-      bottomNavigationBar: Container(
-        // 1. Devolvemos una altura fija adecuada para que el botón elevado respire bien
-        height: 98, 
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            clipBehavior: Clip.none, // 2. EVITA QUE SE RECORTE LA PARTE SUPERIOR DEL BOTÓN
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  _buildNavItem(Icons.home, 'Dashboard', true, () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const DashboardView()),
-                    );
-                  }),
-                  const SizedBox(width: 20),
-                  _buildNavItem(Icons.calendar_month, 'Órdenes', false, () {}),
-                  const SizedBox(width: 20),
-                  
-                  // Botón Central Elevado (Nueva orden) - Ya no se cortará
-                  Transform.translate(
-                    offset: const Offset(0, -14), // Mantenemos la elevación del diseño original
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          height: 50,
-                          width: 50,
-                          decoration: BoxDecoration(
-                            color: accentOrange,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: accentOrange.withValues(alpha: 0.4),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(Icons.add, color: Colors.white, size: 28),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Nueva orden',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  
-                  const SizedBox(width: 20),
-                  _buildNavItem(Icons.directions_car, 'Vehículos', false, () {}),
-                  const SizedBox(width: 20),
-                  _buildNavItem(Icons.bar_chart, 'Estadísticas', false, () {}),
-                  const SizedBox(width: 20),
-                  _buildNavItem(Icons.settings, 'Ajustes', true, () {}),
-                  const SizedBox(width: 20),
-                  _buildNavItem(Icons.person, 'Perfil', true, () {}),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: const CustomBottomBar(currentIndex: 0),
     );
   }
 
@@ -717,32 +635,6 @@ class DashboardView extends StatelessWidget {
                 color: color,
                 fontWeight: FontWeight.bold,
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNavItem(
-    IconData icon,
-    String label,
-    bool isActive,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: isActive ? Colors.blue : Colors.black38, size: 24),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: isActive ? Colors.blue : Colors.black38,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
             ),
           ),
         ],
