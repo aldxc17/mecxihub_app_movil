@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
+import 'package:mecxihub_movil/widgets/custom_bottom_bar.dart';
 
 class EstadisticasView extends StatelessWidget {
   const EstadisticasView({super.key});
