@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
+import 'package:mecxihub_app_movil/view/estadisticas/estadisticas_view.dart';
+import 'package:mecxihub_app_movil/view/ordenes/ordenes_view.dart';
+import 'package:mecxihub_app_movil/view/vehiculos/vehiculos_view.dart';
 
 class CustomBottomBar extends StatelessWidget {
   final int currentIndex;
@@ -40,61 +43,63 @@ class CustomBottomBar extends StatelessWidget {
                     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const DashboardView()));
                   }
                 }),
-                const SizedBox(width: 30),
+                const SizedBox(width: 31),
                 _buildNavItem(context, Icons.calendar_month, 'Órdenes', currentIndex == 1, () {
-                  // if (currentIndex != 1) {
-                  //   Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const OrdenesView()));
-                  // }
+                   if (currentIndex != 1) {
+                     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const OrdenesView()));
+                   }
                 }),
-                const SizedBox(width: 30),
+                // const SizedBox(width: 30),
                 
-                // Botón Central Elevado (Nueva orden)
-                Transform.translate(
-                  offset: const Offset(0, -14),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        height: 48,
-                        width: 50,
-                        decoration: BoxDecoration(
-                          color: accentOrange,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentOrange.withValues(alpha: 0.4),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.add, color: Colors.white, size: 28),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Nueva orden',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54),
-                      ),
-                    ],
-                  ),
-                ),
+                // // Botón Central Elevado (Nueva orden)
+                // Transform.translate(
+                //   offset: const Offset(0, -14),
+                //   child: Column(
+                //     mainAxisSize: MainAxisSize.min,
+                //     children: [
+                //       Container(
+                //         height: 48,
+                //         width: 50,
+                //         decoration: BoxDecoration(
+                //           color: accentOrange,
+                //           shape: BoxShape.circle,
+                //           boxShadow: [
+                //             BoxShadow(
+                //               color: accentOrange.withValues(alpha: 0.4),
+                //               blurRadius: 8,
+                //               offset: const Offset(0, 4),
+                //             ),
+                //           ],
+                //         ),
+                //         child: const Icon(Icons.add, color: Colors.white, size: 28),
+                //       ),
+                //       const SizedBox(height: 4),
+                //       const Text(
+                //         'Nueva orden',
+                //         style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54),
+                //       ),
+                //     ],
+                //   ),
+                // ),
                 
-                const SizedBox(width: 30),
+                const SizedBox(width: 31),
                 _buildNavItem(context, Icons.directions_car, 'Vehículos', currentIndex == 2, () {
-                  // if (currentIndex != 2) {
-                  //   Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const VehiculosView()));
-                  // }
+                   if (currentIndex != 2) {
+                     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const VehiculosView()));
+                   }
                 }),
-                const SizedBox(width: 30),
+                const SizedBox(width: 31),
                 _buildNavItem(context, Icons.bar_chart, 'Estadísticas', currentIndex == 3, () {
-                  // if (currentIndex != 3) {
-                  //   Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const EstadisticasView()));
-                  // }
+                   if (currentIndex != 3) {
+                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const EstadisticasView()));
+                   }
                 }),
-                const SizedBox(width: 30),
+                const SizedBox(width: 31),
+                _buildNavItem(context, Icons.smart_toy_outlined, 'Asistente IA', currentIndex == 5, (){}),
+                const SizedBox(width: 31),
                 _buildNavItem(context, Icons.settings, 'Ajustes', currentIndex == 4, () {}),
-                const SizedBox(width: 30),
-                _buildNavItem(context, Icons.person, 'Perfil', currentIndex == 5, () {}),
+                const SizedBox(width: 31),
+                _buildNavItem(context, Icons.person, 'Perfil', currentIndex == 6, () {}),
               ],
             ),
           ),
