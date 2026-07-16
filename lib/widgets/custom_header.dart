@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/view/notificaciones/notificaciones_view.dart';
 
 class CustomHeader extends StatelessWidget {
   const CustomHeader({super.key});
@@ -73,7 +74,12 @@ class CustomHeader extends StatelessWidget {
                   color: Colors.white,
                 ),
 
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const NotificacionesView())
+                    );
+                },
               ),
 
               Positioned(
