@@ -1,97 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
+import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
+import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class EstadisticasView extends StatelessWidget {
   const EstadisticasView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryDark = const Color(0xFF002244);
     final Color bgLight = const Color(0xFFF4F7FA);
     final Color accentBlue = const Color(0xFF0066FF);
 
     return Scaffold(
       backgroundColor: bgLight,
+      drawer: const CustomDrawer(),
       body: SafeArea(
         child: Column(
           children: [
             // --- CABECERA OSCURA CON LOGO (MecXiHub) ---
-            Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 12.0,
-                horizontal: 16.0,
-              ),
-              decoration: BoxDecoration(
-                color: primaryDark,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.menu, color: Colors.white),
-                    onPressed: () {},
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/logo.png',
-                          height: 35,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.build_circle,
-                                color: Colors.orange,
-                                size: 28,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'MecXiHub',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Stack(
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.notifications_outlined,
-                          color: Colors.white,
-                        ),
-                        onPressed: () {},
-                      ),
-                      Positioned(
-                        right: 8,
-                        top: 8,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Text(
-                            '3',
-                            style: TextStyle(color: Colors.white, fontSize: 10),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            const CustomHeader(),
 
             // --- CONTENIDO SCROLLABLE ---
             Expanded(
@@ -124,35 +51,6 @@ class EstadisticasView extends StatelessWidget {
                                   color: Colors.black54,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Row(
-                            children: const [
-                              Icon(
-                                Icons.calendar_today,
-                                size: 14,
-                                color: Colors.black,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Mayo 2024',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Icon(Icons.arrow_drop_down, size: 16),
                             ],
                           ),
                         ),
@@ -322,12 +220,6 @@ class EstadisticasView extends StatelessWidget {
                                       SizedBox(
                                         width: 75,
                                         height: 75,
-                                        child: CircularProgressIndicator(
-                                          value: 0.67,
-                                          strokeWidth: 8,
-                                          backgroundColor: Colors.grey.shade200,
-                                          color: accentBlue,
-                                        ),
                                       ),
                                       Column(
                                         children: const [
@@ -370,11 +262,6 @@ class EstadisticasView extends StatelessWidget {
                                         Colors.green,
                                         'Pendientes',
                                         '10 (8%)',
-                                      ),
-                                      _buildMiniStatusRow(
-                                        Colors.grey,
-                                        'Canceladas',
-                                        '4 (2%)',
                                       ),
                                     ],
                                   ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
+import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
+import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class OrdenesView extends StatelessWidget {
   const OrdenesView({super.key});
@@ -12,86 +14,12 @@ class OrdenesView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgLight,
+      drawer: const CustomDrawer(),
       body: SafeArea(
         child: Column(
           children: [
             // --- CABECERA OSCURA CON LOGO (CORREGIDA SIN STACK) ---
-            Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 12.0,
-                horizontal: 16.0,
-              ),
-              decoration: BoxDecoration(
-                color: primaryDark,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.menu, color: Colors.white),
-                    onPressed: () {},
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/logo.png',
-                          height: 35,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.build_circle,
-                                color: Colors.orange,
-                                size: 28,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'MecXiHub',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Stack(
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.notifications_outlined,
-                          color: Colors.white,
-                        ),
-                        onPressed: () {},
-                      ),
-                      Positioned(
-                        right: 8,
-                        top: 8,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Text(
-                            '3',
-                            style: TextStyle(color: Colors.white, fontSize: 10),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            const CustomHeader(),
 
             // --- CONTENIDO DESLIZABLE (BARRA DE BÚSQUEDA Y TARJETAS) ---
             Expanded(
