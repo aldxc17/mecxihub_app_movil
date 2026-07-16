@@ -3,6 +3,7 @@ import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
 
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
