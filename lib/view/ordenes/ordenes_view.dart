@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/view/ordenes/ordenes_detalles_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -286,6 +287,7 @@ class OrdenesView extends StatelessWidget {
                       date: '20 may 2024 • 9:30 AM',
                       price: r'$3,850 MXN',
                       icon: Icons.assignment_outlined,
+                      context: context
                     ),
                     _buildOrderCard(
                       folio: '#MXH-2024-0016',
@@ -305,6 +307,7 @@ class OrdenesView extends StatelessWidget {
                       date: '20 may 2024 • 11:15 AM',
                       price: r'$2,150 MXN',
                       icon: Icons.access_time,
+                      context: context
                     ),
                     _buildOrderCard(
                       folio: '#MXH-2024-0015',
@@ -321,6 +324,7 @@ class OrdenesView extends StatelessWidget {
                       date: '19 may 2024 • 4:45 PM',
                       price: r'$1,250 MXN',
                       icon: Icons.build_outlined,
+                      context: context
                     ),
                   ],
                 ),
@@ -386,19 +390,30 @@ class OrdenesView extends StatelessWidget {
   }
 
   Widget _buildOrderCard({
-    required String folio,
-    required String client,
-    required String car,
-    required List<String> tags,
-    required List<Color> tagColors,
-    required List<Color> textTagColors,
-    required String status,
-    required Color statusColor,
-    required String date,
-    required String price,
-    required IconData icon,
-  }) {
-    return Container(
+  required String folio,
+  required String client,
+  required String car,
+  required List<String> tags,
+  required List<Color> tagColors,
+  required List<Color> textTagColors,
+  required String status,
+  required Color statusColor,
+  required String date,
+  required String price,
+  required IconData icon,
+  required BuildContext context,
+}) {
+  // 1. Envolvemos todo en un InkWell para detectar el clic en cualquier parte de la tarjeta
+  return InkWell(
+    borderRadius: BorderRadius.circular(16), // Mismo radio para que el efecto visual no se salga
+    onTap: () {
+      // 2. Aquí ejecutamos la navegación hacia la vista de detalles
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const OrdenesDetallesView()),
+      );
+    },
+    child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -546,6 +561,7 @@ class OrdenesView extends StatelessWidget {
                         ),
                       ],
                     ),
+                    // 3. Este es el ícono que mencionabas, ahora centrado visualmente en su zona
                     const Icon(
                       Icons.chevron_right,
                       color: Colors.grey,
@@ -558,7 +574,8 @@ class OrdenesView extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
 }
