@@ -163,9 +163,9 @@ class OrdenesDetallesView extends StatelessWidget {
                               const SizedBox(height: 14),
 
                               // 9. SECCIÓN: NOTAS INTERNAS
-                              _buildSectionHeader(Icons.description_outlined, 'Notas internas'),
-                              _buildNotasCard(accentBlue),
-                              const SizedBox(height: 20),
+                              // _buildSectionHeader(Icons.description_outlined, 'Notas internas'),
+                              // _buildNotasCard(accentBlue),
+                              // const SizedBox(height: 20),
                             ],
                           ),
                         ),
