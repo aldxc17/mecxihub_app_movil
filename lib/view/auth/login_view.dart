@@ -112,18 +112,7 @@ class _LoginViewState extends State<LoginView> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildLabel('Contraseña'),
-                            GestureDetector(
-                              onTap: () {},
-                              child: const Text(
-                                '¿La olvidaste?',
-                                style: TextStyle(
-                                  color: Color(0xFF00E5FF), // Color cian eléctrico ultra visible
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
+                            _buildLabel('Contraseña')
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -186,33 +175,7 @@ class _LoginViewState extends State<LoginView> {
                           ),
                         ),
 
-                        const Spacer(flex: 3),
-
-                        // --- PIE DE PÁGINA (REGISTRO) ---
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text(
-                              '¿Aún no tienes cuenta? ',
-                              style: TextStyle(
-                                color: Colors.white, // Blanco de alto contraste
-                                fontSize: 12,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {},
-                              child: const Text(
-                                'Regístrate aquí',
-                                style: TextStyle(
-                                  color: Color(0xFF00E5FF),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
+                        const Spacer(flex: 4),
                       ],
                     ),
                   ),
