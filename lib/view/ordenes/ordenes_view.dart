@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/view/ordenes/crear_orden.dart';
 import 'package:mecxihub_app_movil/view/ordenes/ordenes_detalles_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
@@ -68,7 +69,12 @@ class OrdenesView extends StatelessWidget {
                               vertical: 10,
                             ),
                           ),
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const CrearOrden())
+                            );
+                          },
                           icon: const Icon(
                             Icons.add,
                             color: Colors.white,
@@ -287,7 +293,7 @@ class OrdenesView extends StatelessWidget {
                       date: '20 may 2024 • 9:30 AM',
                       price: r'$3,850 MXN',
                       icon: Icons.assignment_outlined,
-                      context: context
+                      context: context,
                     ),
                     _buildOrderCard(
                       folio: '#MXH-2024-0016',
@@ -307,7 +313,7 @@ class OrdenesView extends StatelessWidget {
                       date: '20 may 2024 • 11:15 AM',
                       price: r'$2,150 MXN',
                       icon: Icons.access_time,
-                      context: context
+                      context: context,
                     ),
                     _buildOrderCard(
                       folio: '#MXH-2024-0015',
@@ -324,7 +330,7 @@ class OrdenesView extends StatelessWidget {
                       date: '19 may 2024 • 4:45 PM',
                       price: r'$1,250 MXN',
                       icon: Icons.build_outlined,
-                      context: context
+                      context: context,
                     ),
                   ],
                 ),
@@ -336,7 +342,6 @@ class OrdenesView extends StatelessWidget {
 
       // --- BARRA DE NAVEGACIÓN
       bottomNavigationBar: const CustomBottomBar(currentIndex: 1),
-
     );
   }
 
@@ -390,192 +395,193 @@ class OrdenesView extends StatelessWidget {
   }
 
   Widget _buildOrderCard({
-  required String folio,
-  required String client,
-  required String car,
-  required List<String> tags,
-  required List<Color> tagColors,
-  required List<Color> textTagColors,
-  required String status,
-  required Color statusColor,
-  required String date,
-  required String price,
-  required IconData icon,
-  required BuildContext context,
-}) {
-  // 1. Envolvemos todo en un InkWell para detectar el clic en cualquier parte de la tarjeta
-  return InkWell(
-    borderRadius: BorderRadius.circular(16), // Mismo radio para que el efecto visual no se salga
-    onTap: () {
-      // 2. Aquí ejecutamos la navegación hacia la vista de detalles
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const OrdenesDetallesView()),
-      );
-    },
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
+    required String folio,
+    required String client,
+    required String car,
+    required List<String> tags,
+    required List<Color> tagColors,
+    required List<Color> textTagColors,
+    required String status,
+    required Color statusColor,
+    required String date,
+    required String price,
+    required IconData icon,
+    required BuildContext context,
+  }) {
+    // 1. Envolvemos todo en un InkWell para detectar el clic en cualquier parte de la tarjeta
+    return InkWell(
+      borderRadius: BorderRadius.circular(
+        16,
+      ), // Mismo radio para que el efecto visual no se salga
+      onTap: () {
+        // 2. Aquí ejecutamos la navegación hacia la vista de detalles
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const OrdenesDetallesView()),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
-            child: Icon(icon, color: statusColor, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      folio,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Color(0xFF002244),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        status,
-                        style: TextStyle(
-                          color: statusColor,
-                          fontSize: 11,
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: statusColor, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        folio,
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF002244),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  client,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: Colors.black,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          status,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  car,
-                  style: const TextStyle(fontSize: 11, color: Colors.black54),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: List.generate(tags.length, (index) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tagColors[index],
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              tags[index],
-                              style: TextStyle(
-                                color: textTagColors[index],
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                  const SizedBox(height: 4),
+                  Text(
+                    client,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Colors.black,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    car,
+                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: List.generate(tags.length, (index) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
                               ),
-                            ),
-                          );
-                        }),
+                              decoration: BoxDecoration(
+                                color: tagColors[index],
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                tags[index],
+                                style: TextStyle(
+                                  color: textTagColors[index],
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 12,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              date,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.black54,
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 12,
+                                color: Colors.grey,
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.payments_outlined,
-                              size: 12,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              price,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                              const SizedBox(width: 4),
+                              Text(
+                                date,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.black54,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    // 3. Este es el ícono que mencionabas, ahora centrado visualmente en su zona
-                    const Icon(
-                      Icons.chevron_right,
-                      color: Colors.grey,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.payments_outlined,
+                                size: 12,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                price,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      // 3. Este es el ícono que mencionabas, ahora centrado visualmente en su zona
+                      const Icon(
+                        Icons.chevron_right,
+                        color: Colors.grey,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-}
-
+    );
+  }
 }
