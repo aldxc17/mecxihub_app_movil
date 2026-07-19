@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/view/auth/login_view.dart';
 import 'package:mecxihub_app_movil/view/perfil/perfil_view.dart';
 import 'package:mecxihub_app_movil/view/vehiculos/vehiculos_view.dart';
 
@@ -104,6 +105,12 @@ class CustomDrawer extends StatelessWidget {
                 ),
                 onTap: () {
                   Navigator.pop(context);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LoginView()
+                    ),
+                  );
                 },
               ),
             ),
