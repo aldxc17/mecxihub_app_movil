@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mecxihub_app_movil/view/vehiculos/agregar_vehiculos.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -65,7 +66,12 @@ class VehiculosView extends StatelessWidget {
                               vertical: 10,
                             ),
                           ),
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(builder: (context) => const AgregarVehiculosView())
+                            );
+                          },
                           icon: const Icon(
                             Icons.add,
                             color: Colors.white,
@@ -286,7 +292,7 @@ class VehiculosView extends StatelessWidget {
       ),
 
       // --- BARRA DE NAVEGACIÓN---
-      bottomNavigationBar:const CustomBottomBar(currentIndex: 2)
+      bottomNavigationBar: const CustomBottomBar(currentIndex: 2),
     );
   }
 
