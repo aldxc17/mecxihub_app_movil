@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mecxihub_app_movil/view/auth/login_view.dart';
 import 'package:mecxihub_app_movil/view/perfil/perfil_view.dart';
-import 'package:mecxihub_app_movil/view/vehiculos/vehiculos_view.dart';
+//import 'package:mecxihub_app_movil/view/vehiculos/vehiculos_view.dart';
 
 class CustomDrawer extends StatelessWidget {
   const CustomDrawer({super.key});
@@ -41,27 +41,27 @@ class CustomDrawer extends StatelessWidget {
             ),
 
             // Opción: Vehículos
-            Material(
-              child: ListTile(
-                leading: const Icon(Icons.directions_car, color: primaryDark),
-                tileColor: Colors.transparent,
-                title: const Text(
-                  'Vehículos',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                onTap: () {
-                  Navigator.pop(
-                    context,
-                  ); // Cierra el menú lateral antes de navegar
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const VehiculosView(),
-                    ),
-                  );
-                },
-              ),
-            ),
+            // Material(
+            //   child: ListTile(
+            //     leading: const Icon(Icons.directions_car, color: primaryDark),
+            //     tileColor: Colors.transparent,
+            //     title: const Text(
+            //       'Vehículos',
+            //       style: TextStyle(fontWeight: FontWeight.w600),
+            //     ),
+            //     onTap: () {
+            //       Navigator.pop(
+            //         context,
+            //       ); // Cierra el menú lateral antes de navegar
+            //       Navigator.pushReplacement(
+            //         context,
+            //         MaterialPageRoute(
+            //           builder: (context) => const VehiculosView(),
+            //         ),
+            //       );
+            //     },
+            //   ),
+            // ),
             const Divider(height: 1),
 
             // Opción: Perfil
