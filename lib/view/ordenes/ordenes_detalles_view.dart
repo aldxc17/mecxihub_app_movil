@@ -477,33 +477,33 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  Widget _buildNotasCard(Color accentBlue) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: const Text(
-              'El cliente aceptó el presupuesto. Esperando refacciones.',
-              style: TextStyle(fontSize: 11, color: Colors.black87, height: 1.4),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(color: Colors.grey.shade300),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            ),
-            onPressed: () {},
-            child: Text('Editar nota', style: TextStyle(fontSize: 10, color: accentBlue, fontWeight: FontWeight.bold)),
-          )
-        ],
-      ),
-    );
-  }
+  // Widget _buildNotasCard(Color accentBlue) {
+  //   return Container(
+  //     padding: const EdgeInsets.all(12),
+  //     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+  //     child: Row(
+  //       crossAxisAlignment: CrossAxisAlignment.start,
+  //       children: [
+  //         Expanded(
+  //           child: const Text(
+  //             'El cliente aceptó el presupuesto. Esperando refacciones.',
+  //             style: TextStyle(fontSize: 11, color: Colors.black87, height: 1.4),
+  //           ),
+  //         ),
+  //         const SizedBox(width: 8),
+  //         OutlinedButton(
+  //           style: OutlinedButton.styleFrom(
+  //             side: BorderSide(color: Colors.grey.shade300),
+  //             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  //             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  //           ),
+  //           onPressed: () {},
+  //           child: Text('Editar nota', style: TextStyle(fontSize: 10, color: accentBlue, fontWeight: FontWeight.bold)),
+  //         )
+  //       ],
+  //     ),
+  //   );
+  // }
 
   Widget _buildBottomActionButtons(Color accentBlue, Color primaryDark) {
     return Container(
@@ -514,21 +514,23 @@ class OrdenesDetallesView extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Botón Imprimir
+          const SizedBox(width: 8),
           Expanded(
-            flex: 2,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: accentBlue.withValues(alpha: 0.5)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            flex: 3,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accentBlue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
+                elevation: 0,
               ),
               onPressed: () {},
-              icon: Icon(Icons.print_outlined, size: 16, color: accentBlue),
-              label: Text('Imprimir', style: TextStyle(fontSize: 12, color: accentBlue, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.assignment_turned_in_outlined, size: 16),
+              label: const Text('Actualizar Estatus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           // Botón Marcar como listo
           Expanded(
             flex: 3,
@@ -541,8 +543,8 @@ class OrdenesDetallesView extends StatelessWidget {
                 elevation: 0,
               ),
               onPressed: () {},
-              icon: const Icon(Icons.check_circle_outline, size: 16),
-              label: const Text('Marcar como listo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.edit, size: 16),
+              label: const Text('Editar Orden', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
