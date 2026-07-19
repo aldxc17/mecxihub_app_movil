@@ -284,7 +284,7 @@ class _LoginViewState extends State<LoginView> {
               ),
             ),
           ),
-          if (suffixIcon != null) suffixIcon,
+          ?suffixIcon,
         ],
       ),
     );
