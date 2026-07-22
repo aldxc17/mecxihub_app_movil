@@ -5,14 +5,161 @@ import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
-class OrdenesView extends StatelessWidget {
+class OrdenesView extends StatefulWidget {
   const OrdenesView({super.key});
 
   @override
+  State<OrdenesView> createState() => _OrdenesViewState();
+}
+
+class _OrdenesViewState extends State<OrdenesView> {
+  // Constantes de color corporativo
+  final Color primaryDark = const Color(0xFF002244);
+  final Color bgLight = const Color(0xFFF4F7FA);
+  final Color accentBlue = const Color(0xFF0066FF);
+
+  // Controladores y estados de filtrado
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedStatusFilter = 'Todas';
+  String _selectedSort = 'Más recientes';
+  String _searchQuery = '';
+
+  // Lista simulada de órdenes de trabajo (Simula la respuesta de Firestore)
+  final List<Map<String, dynamic>> _allOrders = [
+    {
+      'folio': '#MXH-2024-0017',
+      'client': 'Carlos Ramírez',
+      'car': 'Toyota Corolla 2020 • JKL-45-78',
+      'tags': ['Frenos', 'Prioridad alta'],
+      'tagColors': [Colors.orange.shade100, Colors.red.shade100],
+      'textTagColors': [Colors.orange.shade900, Colors.red.shade900],
+      'status': 'En reparación',
+      'statusColor': Colors.blue,
+      'dateStr': '20 may 2024 • 9:30 AM',
+      'dateTime': DateTime(2024, 5, 20, 9, 30),
+      'priceRaw': 3850.0,
+      'priceStr': r'$3,850 MXN',
+      'icon': Icons.assignment_outlined,
+    },
+    {
+      'folio': '#MXH-2024-0018',
+      'client': 'Aldo Pérez',
+      'car': 'Ford Mustang 2018 • MEX-99-00',
+      'tags': ['Motor', 'Prioridad alta'],
+      'tagColors': [Colors.red.shade100, Colors.red.shade100],
+      'textTagColors': [Colors.red.shade900, Colors.red.shade900],
+      'status': 'En reparación',
+      'statusColor': Colors.blue,
+      'dateStr': '21 may 2024 • 10:15 AM',
+      'dateTime': DateTime(2024, 5, 21, 10, 15),
+      'priceRaw': 5200.0,
+      'priceStr': r'$5,200 MXN',
+      'icon': Icons.assignment_outlined,
+    },
+    {
+      'folio': '#MXH-2024-0016',
+      'client': 'María González',
+      'car': 'Honda CR-V 2019 • ABC-12-34',
+      'tags': ['Suspensión', 'Prioridad media'],
+      'tagColors': [Colors.orange.shade100, Colors.amber.shade100],
+      'textTagColors': [Colors.orange.shade900, Colors.amber.shade900],
+      'status': 'Pendiente',
+      'statusColor': Colors.orange,
+      'dateStr': '20 may 2024 • 11:15 AM',
+      'dateTime': DateTime(2024, 5, 20, 11, 15),
+      'priceRaw': 2150.0,
+      'priceStr': r'$2,150 MXN',
+      'icon': Icons.access_time,
+    },
+    {
+      'folio': '#MXH-2024-0015',
+      'client': 'Juan Pérez',
+      'car': 'Nissan Versa 2021 • XYZ-98-76',
+      'tags': ['Afinación', 'Prioridad baja'],
+      'tagColors': [Colors.blue.shade100, Colors.green.shade100],
+      'textTagColors': [Colors.blue.shade900, Colors.green.shade900],
+      'status': 'Listo',
+      'statusColor': Colors.green,
+      'dateStr': '19 may 2024 • 4:45 PM',
+      'dateTime': DateTime(2024, 5, 19, 16, 45),
+      'priceRaw': 1250.0,
+      'priceStr': r'$1,250 MXN',
+      'icon': Icons.check_circle_outline,
+    },
+    {
+      'folio': '#MXH-2024-0014',
+      'client': 'Lucía Gómez',
+      'car': 'Chevrolet Aveo 2017 • DSH-11-22',
+      'tags': ['Eléctrico'],
+      'tagColors': [Colors.purple.shade100],
+      'textTagColors': [Colors.purple.shade900],
+      'status': 'Cancelada',
+      'statusColor': Colors.red,
+      'dateStr': '18 may 2024 • 2:00 PM',
+      'dateTime': DateTime(2024, 5, 18, 14, 0),
+      'priceRaw': 800.0,
+      'priceStr': r'$800 MXN',
+      'icon': Icons.cancel_outlined,
+    },
+  ];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Color primaryDark = const Color(0xFF002244);
-    final Color bgLight = const Color(0xFFF4F7FA);
-    final Color accentBlue = const Color(0xFF0066FF);
+    // 1. CÁLCULO DE CONTADORES POR ESTADO
+    final int countTodas = _allOrders.length;
+    final int countPendientes = _allOrders.where((o) => o['status'] == 'Pendiente').length;
+    final int countEnReparacion = _allOrders.where((o) => o['status'] == 'En reparación').length;
+    final int countListas = _allOrders.where((o) => o['status'] == 'Listo').length;
+    final int countCanceladas = _allOrders.where((o) => o['status'] == 'Cancelada').length;
+
+    // 2. FILTRADO COMBINADO (BÚSQUEDA + PESTAÑA SELECCIONADA)
+    List<Map<String, dynamic>> filteredOrders = _allOrders.where((order) {
+      // Filtro por pestaña
+      bool matchesTab = true;
+      if (_selectedStatusFilter == 'Pendientes') {
+        matchesTab = order['status'] == 'Pendiente';
+      } else if (_selectedStatusFilter == 'En rep.') {
+        matchesTab = order['status'] == 'En reparación';
+      } else if (_selectedStatusFilter == 'Listas') {
+        matchesTab = order['status'] == 'Listo';
+      } else if (_selectedStatusFilter == 'Canceladas') {
+        matchesTab = order['status'] == 'Cancelada';
+      }
+
+      // Filtro por texto de búsqueda
+      bool matchesSearch = true;
+      if (_searchQuery.isNotEmpty) {
+        final query = _searchQuery.toLowerCase();
+        final folio = order['folio'].toString().toLowerCase();
+        final client = order['client'].toString().toLowerCase();
+        final car = order['car'].toString().toLowerCase();
+        final tags = (order['tags'] as List<String>).join(' ').toLowerCase();
+
+        matchesSearch = folio.contains(query) ||
+            client.contains(query) ||
+            car.contains(query) ||
+            tags.contains(query);
+      }
+
+      return matchesTab && matchesSearch;
+    }).toList();
+
+    // 3. LÓGICA DE ORDENAMIENTO
+    if (_selectedSort == 'Más recientes') {
+      filteredOrders.sort((a, b) => (b['dateTime'] as DateTime).compareTo(a['dateTime'] as DateTime));
+    } else if (_selectedSort == 'Más antiguas') {
+      filteredOrders.sort((a, b) => (a['dateTime'] as DateTime).compareTo(b['dateTime'] as DateTime));
+    } else if (_selectedSort == 'Mayor precio') {
+      filteredOrders.sort((a, b) => (b['priceRaw'] as double).compareTo(a['priceRaw'] as double));
+    } else if (_selectedSort == 'Menor precio') {
+      filteredOrders.sort((a, b) => (a['priceRaw'] as double).compareTo(b['priceRaw'] as double));
+    }
 
     return Scaffold(
       backgroundColor: bgLight,
@@ -20,17 +167,14 @@ class OrdenesView extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // --- CABECERA OSCURA CON LOGO (CORREGIDA SIN STACK) ---
             const CustomHeader(),
-
-            // --- CONTENIDO DESLIZABLE (BARRA DE BÚSQUEDA Y TARJETAS) ---
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // TÍTULO DE LA VISTA Y BOTÓN NUEVA ORDEN
+                    // --- TÍTULO DE LA VISTA Y BOTÓN NUEVA ORDEN ---
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -72,7 +216,9 @@ class OrdenesView extends StatelessWidget {
                           onPressed: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (context) => const CrearOrden())
+                              MaterialPageRoute(
+                                builder: (context) => const CrearOrden(),
+                              ),
                             );
                           },
                           icon: const Icon(
@@ -93,245 +239,201 @@ class OrdenesView extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    // BARRA DE BÚSQUEDA Y BOTÓN FILTROS
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 46,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey.shade200),
-                            ),
-                            child: Row(
-                              children: const [
-                                Icon(
-                                  Icons.search,
-                                  color: Colors.grey,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: TextField(
-                                    decoration: InputDecoration(
-                                      hintText:
-                                          'Buscar por cliente, vehículo, placa o folio...',
-                                      hintStyle: TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 13,
-                                      ),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          height: 46,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.tune, color: accentBlue, size: 18),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Filtros',
-                                style: TextStyle(
-                                  color: accentBlue,
+                    // --- BARRA DE BÚSQUEDA INTERACTIVA ---
+                    Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search, color: Colors.grey, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              onChanged: (value) {
+                                setState(() {
+                                  _searchQuery = value;
+                                });
+                              },
+                              style: const TextStyle(fontSize: 12, color: Colors.black),
+                              decoration: InputDecoration(
+                                hintText: 'Buscar por cliente, vehículo, placa o folio...',
+                                hintStyle: TextStyle(
+                                  color: Colors.grey.shade400,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
                                 ),
+                                border: InputBorder.none,
+                                isDense: true,
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // PESTAÑAS HORIZONTALES DE ESTADOS (FILTRO RÁPIDO)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildStatusTab(
-                            'Todas',
-                            '17',
-                            primaryDark,
-                            Colors.white,
-                            Icons.list_alt,
-                            true,
-                          ),
-                          _buildStatusTab(
-                            'Pendientes',
-                            '5',
-                            Colors.orange,
-                            Colors.orange.withValues(alpha: 0.1),
-                            Icons.access_time,
-                            false,
-                          ),
-                          _buildStatusTab(
-                            'En rep.',
-                            '12',
-                            Colors.blue,
-                            Colors.blue.withValues(alpha: 0.1),
-                            Icons.build_outlined,
-                            false,
-                          ),
-                          _buildStatusTab(
-                            'Listas',
-                            '0',
-                            Colors.green,
-                            Colors.green.withValues(alpha: 0.1),
-                            Icons.check_circle_outline,
-                            false,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildStatusTab(
-                            'Canceladas',
-                            '0',
-                            Colors.grey,
-                            Colors.grey.withValues(alpha: 0.1),
-                            Icons.cancel_outlined,
-                            false,
-                          ),
+                          if (_searchQuery.isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _searchController.clear();
+                                  _searchQuery = '';
+                                });
+                              },
+                              child: const Icon(Icons.close, color: Colors.grey, size: 18),
+                            ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // ORDENAMIENTO Y CANTIDAD TOTAL
+                    // --- PESTAÑAS HORIZONTALES DE ESTADOS (FILTROS) ---
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildStatusTab(
+                            text: 'Todas',
+                            count: countTodas.toString(),
+                            mainColor: primaryDark,
+                            icon: Icons.list_alt,
+                            isActive: _selectedStatusFilter == 'Todas',
+                            onTap: () => setState(() => _selectedStatusFilter = 'Todas'),
+                          ),
+                          _buildStatusTab(
+                            text: 'Pendientes',
+                            count: countPendientes.toString(),
+                            mainColor: Colors.orange,
+                            icon: Icons.access_time,
+                            isActive: _selectedStatusFilter == 'Pendientes',
+                            onTap: () => setState(() => _selectedStatusFilter = 'Pendientes'),
+                          ),
+                          _buildStatusTab(
+                            text: 'En rep.',
+                            count: countEnReparacion.toString(),
+                            mainColor: Colors.blue,
+                            icon: Icons.build_outlined,
+                            isActive: _selectedStatusFilter == 'En rep.',
+                            onTap: () => setState(() => _selectedStatusFilter = 'En rep.'),
+                          ),
+                          _buildStatusTab(
+                            text: 'Listas',
+                            count: countListas.toString(),
+                            mainColor: Colors.green,
+                            icon: Icons.check_circle_outline,
+                            isActive: _selectedStatusFilter == 'Listas',
+                            onTap: () => setState(() => _selectedStatusFilter = 'Listas'),
+                          ),
+                          _buildStatusTab(
+                            text: 'Canceladas',
+                            count: countCanceladas.toString(),
+                            mainColor: Colors.grey,
+                            icon: Icons.cancel_outlined,
+                            isActive: _selectedStatusFilter == 'Canceladas',
+                            onTap: () => setState(() => _selectedStatusFilter = 'Canceladas'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // --- ORDENAMIENTO Y CONTADOR DINÁMICO ---
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: Colors.grey.shade200),
                           ),
-                          child: Row(
-                            children: const [
-                              Text(
-                                'Ordenar por: ',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              Text(
-                                'Más recientes',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_drop_down,
-                                size: 16,
-                                color: Colors.black,
-                              ),
-                            ],
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedSort,
+                              icon: const Icon(Icons.arrow_drop_down, size: 18, color: Colors.black),
+                              style: const TextStyle(fontSize: 12, color: Colors.black),
+                              onChanged: (String? newValue) {
+                                if (newValue != null) {
+                                  setState(() => _selectedSort = newValue);
+                                }
+                              },
+                              items: ['Más recientes', 'Más antiguas', 'Mayor precio', 'Menor precio']
+                                  .map<DropdownMenuItem<String>>((String value) {
+                                return DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(
+                                    value,
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ),
-                        Row(
-                          children: [
-                            const Text(
-                              '17 órdenes',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.grid_view_rounded,
-                              size: 18,
-                              color: Colors.grey.shade600,
-                            ),
-                          ],
+                        Text(
+                          '${filteredOrders.length} órdenes',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
 
-                    // --- TARJETAS DE TRABAJO ---
-                    _buildOrderCard(
-                      folio: '#MXH-2024-0017',
-                      client: 'Carlos Ramírez',
-                      car: 'Toyota Corolla 2020 • JKL-45-78',
-                      tags: ['Frenos', 'Prioridad alta'],
-                      tagColors: [Colors.orange.shade100, Colors.red.shade100],
-                      textTagColors: [
-                        Colors.orange.shade900,
-                        Colors.red.shade900,
-                      ],
-                      status: 'En reparación',
-                      statusColor: Colors.blue,
-                      date: '20 may 2024 • 9:30 AM',
-                      price: r'$3,850 MXN',
-                      icon: Icons.assignment_outlined,
-                      context: context,
-                    ),
-                    _buildOrderCard(
-                      folio: '#MXH-2024-0016',
-                      client: 'María González',
-                      car: 'Honda CR-V 2019 • ABC-12-34',
-                      tags: ['Suspensión', 'Prioridad media'],
-                      tagColors: [
-                        Colors.orange.shade100,
-                        Colors.amber.shade100,
-                      ],
-                      textTagColors: [
-                        Colors.orange.shade900,
-                        Colors.amber.shade900,
-                      ],
-                      status: 'Pendiente',
-                      statusColor: Colors.orange,
-                      date: '20 may 2024 • 11:15 AM',
-                      price: r'$2,150 MXN',
-                      icon: Icons.access_time,
-                      context: context,
-                    ),
-                    _buildOrderCard(
-                      folio: '#MXH-2024-0015',
-                      client: 'Juan Pérez',
-                      car: 'Nissan Versa 2021 • XYZ-98-76',
-                      tags: ['Afinación', 'Prioridad baja'],
-                      tagColors: [Colors.blue.shade100, Colors.green.shade100],
-                      textTagColors: [
-                        Colors.blue.shade900,
-                        Colors.green.shade900,
-                      ],
-                      status: 'En reparación',
-                      statusColor: Colors.blue,
-                      date: '19 may 2024 • 4:45 PM',
-                      price: r'$1,250 MXN',
-                      icon: Icons.build_outlined,
-                      context: context,
-                    ),
+                    // --- LISTA DE TARJETAS FILTRADAS O ESTADO VACÍO ---
+                    if (filteredOrders.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(32),
+                        alignment: Alignment.center,
+                        child: Column(
+                          children: [
+                            Icon(Icons.inbox_outlined, size: 48, color: Colors.grey.shade400),
+                            const SizedBox(height: 8),
+                            Text(
+                              'No se encontraron órdenes',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey.shade600,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Intenta cambiar el término de búsqueda o la pestaña seleccionada.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 11, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: filteredOrders.length,
+                      itemBuilder: (context, index) {
+                        final item = filteredOrders[index];
+                        return _buildOrderCard(
+                          orderData: item, // 👈 Pasamos todo el mapa aquí
+                          folio: item['folio'],
+                          client: item['client'],
+                          car: item['car'],
+                          tags: List<String>.from(item['tags']),
+                          tagColors: List<Color>.from(item['tagColors']),
+                          textTagColors: List<Color>.from(item['textTagColors']),
+                          status: item['status'],
+                          statusColor: item['statusColor'],
+                          date: item['dateStr'],
+                          price: item['priceStr'],
+                          icon: item['icon'],
+                          context: context,
+                        );
+                      },
+                    )
                   ],
                 ),
               ),
@@ -339,62 +441,66 @@ class OrdenesView extends StatelessWidget {
           ],
         ),
       ),
-
-      // --- BARRA DE NAVEGACIÓN
       bottomNavigationBar: const CustomBottomBar(currentIndex: 1),
     );
   }
 
   // --- WIDGETS AUXILIARES REUTILIZABLES ---
 
-  Widget _buildStatusTab(
-    String text,
-    String count,
-    Color mainColor,
-    Color bgColor,
-    IconData icon,
-    bool isActive,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isActive ? mainColor : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: isActive ? Colors.white : mainColor),
-          const SizedBox(width: 6),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                text,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: isActive ? Colors.white : Colors.black,
-                ),
-              ),
-              Text(
-                count,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: isActive ? Colors.white70 : Colors.black45,
-                ),
-              ),
-            ],
+  Widget _buildStatusTab({
+    required String text,
+    required String count,
+    required Color mainColor,
+    required IconData icon,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? mainColor : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isActive ? mainColor : Colors.grey.shade200,
           ),
-        ],
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: isActive ? Colors.white : mainColor),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isActive ? Colors.white : Colors.black,
+                  ),
+                ),
+                Text(
+                  count,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: isActive ? Colors.white70 : Colors.black45,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildOrderCard({
+    required Map<String, dynamic> orderData,
     required String folio,
     required String client,
     required String car,
@@ -408,16 +514,26 @@ class OrdenesView extends StatelessWidget {
     required IconData icon,
     required BuildContext context,
   }) {
-    // 1. Envolvemos todo en un InkWell para detectar el clic en cualquier parte de la tarjeta
     return InkWell(
-      borderRadius: BorderRadius.circular(
-        16,
-      ), // Mismo radio para que el efecto visual no se salga
+      borderRadius: BorderRadius.circular(16),
       onTap: () {
-        // 2. Aquí ejecutamos la navegación hacia la vista de detalles
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const OrdenesDetallesView()),
+          MaterialPageRoute(builder: (context) => OrdenesDetallesView(
+            orden: {
+            'folio': folio,
+            'client': client,
+            'car': car,
+            'tags': tags,
+            'tagColors': tagColors,
+            'textTagColors': textTagColors,
+            'status': status,
+            'statusColor': statusColor,
+            'dateStr': date,
+            'priceStr': price,
+            'icon': icon,
+          },
+        )),
         );
       },
       child: Container(
@@ -568,7 +684,6 @@ class OrdenesView extends StatelessWidget {
                           ),
                         ],
                       ),
-                      // 3. Este es el ícono que mencionabas, ahora centrado visualmente en su zona
                       const Icon(
                         Icons.chevron_right,
                         color: Colors.grey,
