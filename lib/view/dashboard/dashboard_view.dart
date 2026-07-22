@@ -4,15 +4,88 @@ import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
-class DashboardView extends StatelessWidget {
+class DashboardView extends StatefulWidget {
   const DashboardView({super.key});
 
   @override
+  State<DashboardView> createState() => _DashboardViewState();
+}
+
+class _DashboardViewState extends State<DashboardView> {
+  // Estado para controlar la expansión de la lista de reseñas
+  bool _showAllReviews = false;
+
+  // Lista simulada de reseñas recibidas
+  final List<Map<String, dynamic>> _reviewsList = [
+    {
+      'nombre': 'Carlos Ramírez',
+      'fecha': 'Hoy',
+      'estrellas': 5,
+      'comentario':
+          'Excelente servicio, muy profesionales y rápidos. 100% recomendados.',
+    },
+    {
+      'nombre': 'María López',
+      'fecha': 'Hoy',
+      'estrellas': 5,
+      'comentario':
+          'Muy buena atención al cliente. Dejaron mi motor como nuevo.',
+    },
+    {
+      'nombre': 'Jorge Hernández',
+      'fecha': 'Hoy',
+      'estrellas': 4,
+      'comentario': 'Buen trabajo en la suspensión. Todo a tiempo.',
+    },
+    {
+      'nombre': 'Ana Martínez',
+      'fecha': 'Hace 4 días',
+      'estrellas': 5,
+      'comentario':
+          'El presupuesto con la IA fue bastante acertado. Gran innovación.',
+    },
+    {
+      'nombre': 'Roberto Gómez',
+      'fecha': 'Hace 5 días',
+      'estrellas': 5,
+      'comentario': 'Servicio transparente y de excelente calidad.',
+    },
+    {
+      'nombre': 'Lucía Morales',
+      'fecha': 'Hace 1 semana',
+      'estrellas': 4,
+      'comentario': 'Atención rápida para el cambio de balatas.',
+    },
+    // --- RESEÑAS ADICIONALES (Ocultas inicialmente) ---
+    {
+      'nombre': 'Fernando Ruiz',
+      'fecha': 'Hace 1 semana',
+      'estrellas': 5,
+      'comentario': 'Taller limpio y entrega puntual de la unidad.',
+    },
+    {
+      'nombre': 'Patricia Castro',
+      'fecha': 'Hace 2 semanas',
+      'estrellas': 5,
+      'comentario': 'Resolvemos todos los detalles mecánicos en un solo lugar.',
+    },
+  ];
+
+  @override
   Widget build(BuildContext context) {
-    // Colores del tema según la paleta unificada de MecXiHub
-// Azul oscuro de fondo superior
-    final Color bgLight = const Color(0xFFF4F7FA); // Fondo gris muy claro de la app
+    final Color bgLight = const Color(0xFFF4F7FA);
     final Color accentBlue = const Color(0xFF0066FF);
+
+    // Si _showAllReviews es true muestra todas, si no, toma máximo 6
+    final List<Map<String, dynamic>> todayReviews = _reviewsList.where((
+      review,
+    ) {
+      final fecha = review['fecha'].toString().toLowerCase();
+      return fecha.contains('hoy');
+    }).toList();
+    final List<Map<String, dynamic>> displayedReviews = _showAllReviews
+        ? _reviewsList
+        : todayReviews.take(6).toList();
 
     return Scaffold(
       backgroundColor: bgLight,
@@ -20,25 +93,21 @@ class DashboardView extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // --- CABECERA OSCURA CON LOGO (CORREGIDA SIN STACK) ---
             const CustomHeader(),
-
-            // --- CONTENIDO DESLIZABLE (MÉTRICAS, IA Y RESEÑAS) ---
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       '¡Bienvenido!',
                       style: TextStyle(
                         fontFamily: 'Verdana',
                         fontSize: 30,
-                        fontWeight: FontWeight.bold
-                        ),
+                        fontWeight: FontWeight.bold,
                       ),
-                    // --- BIENVENIDA O SECCIÓN INICIAL ---
+                    ),
                     const SizedBox(height: 8),
 
                     // --- CUADRÍCULA DE TARJETAS DE MÉTRICAS (GRID) ---
@@ -111,10 +180,10 @@ class DashboardView extends StatelessWidget {
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
                                     const Icon(
-                                  Icons.psychology,
-                                  color: Colors.white,
-                                  size: 40,
-                                ),
+                                      Icons.psychology,
+                                      color: Colors.white,
+                                      size: 40,
+                                    ),
                               ),
                             ),
                           ),
@@ -178,7 +247,8 @@ class DashboardView extends StatelessWidget {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) => const AsistenteIAView(),
+                                        builder: (context) =>
+                                            const AsistenteIAView(),
                                       ),
                                     );
                                   },
@@ -205,7 +275,10 @@ class DashboardView extends StatelessWidget {
                     const SizedBox(height: 16),
 
                     // --- SECCIÓN: ÓRDENES POR ESTADO ---
-                    _buildSectionHeader('Órdenes por estado'),
+                    _buildSectionHeader(
+                      'Órdenes por estado',
+                      showButton: false,
+                    ),
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -218,10 +291,7 @@ class DashboardView extends StatelessWidget {
                           Stack(
                             alignment: Alignment.center,
                             children: [
-                              const SizedBox(
-                                width: 90,
-                                height: 90,
-                              ),
+                              const SizedBox(width: 90, height: 90),
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: const [
@@ -274,71 +344,36 @@ class DashboardView extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- SECCIÓN: RESEÑAS RECIENTES ---
-                    _buildSectionHeader('Reseñas recientes'),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const CircleAvatar(
-                                radius: 20,
-                                backgroundColor: Colors.grey,
-                                child: Icon(Icons.person, color: Colors.white),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Carlos Ramírez',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    Row(
-                                      children: List.generate(
-                                        5,
-                                        (index) => const Icon(
-                                          Icons.star,
-                                          color: Colors.amber,
-                                          size: 14,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Text(
-                                'Ayer',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              const Icon(Icons.more_vert, color: Colors.grey),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Excelente servicio, muy profesionales y rápidos. 100% recomendados.',
-                            style: TextStyle(
-                              color: Colors.black87,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
+                    // --- SECCIÓN: RESEÑAS RECIENTES (INTERACTIVA) ---
+                    _buildSectionHeader(
+                      'Reseñas recientes',
+                      showButton: true,
+                      buttonText: _showAllReviews ? 'Ver menos' : 'Ver todas',
+                      onTap: () {
+                        setState(() {
+                          _showAllReviews = !_showAllReviews;
+                        });
+                      },
                     ),
+
+                    // Renderizado dinámico de la lista de reseñas
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: displayedReviews.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final review = displayedReviews[index];
+                        return _buildReviewCard(
+                          nombre: review['nombre'],
+                          fecha: review['fecha'],
+                          estrellas: review['estrellas'],
+                          comentario: review['comentario'],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -346,13 +381,77 @@ class DashboardView extends StatelessWidget {
           ],
         ),
       ),
-
-      // --- BARRA DE NAVEGACIÓN FLOTANTE PERSONALIZADA (Index 0 para Dashboard) ---
       bottomNavigationBar: const CustomBottomBar(currentIndex: 0),
     );
   }
 
-  // --- WIDGETS AUXILIARES DE DISEÑO ---
+  // --- WIDGETS AUXILIARES ---
+
+  Widget _buildReviewCard({
+    required String nombre,
+    required String fecha,
+    required int estrellas,
+    required String comentario,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.grey,
+                child: Icon(Icons.person, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nombre,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Row(
+                      children: List.generate(
+                        5,
+                        (i) => Icon(
+                          Icons.star,
+                          color: i < estrellas
+                              ? Colors.amber
+                              : Colors.grey.shade300,
+                          size: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                fecha,
+                style: const TextStyle(color: Colors.grey, fontSize: 11),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            comentario,
+            style: const TextStyle(color: Colors.black87, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildMetricCard({
     required IconData icon,
@@ -384,7 +483,7 @@ class DashboardView extends StatelessWidget {
             child: Icon(
               bgIcon,
               size: 64,
-              color: iconColor.withValues(alpha:0.05),
+              color: iconColor.withValues(alpha: 0.05),
             ),
           ),
           Column(
@@ -438,7 +537,12 @@ class DashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(
+    String title, {
+    bool showButton = false,
+    String buttonText = 'Ver todas',
+    VoidCallback? onTap,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12.0),
       child: Row(
@@ -452,19 +556,29 @@ class DashboardView extends StatelessWidget {
               color: Color(0xFF002244),
             ),
           ),
-          Row(
-            children: const [
-              Text(
-                'Ver todas',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.blue,
-                  fontWeight: FontWeight.bold,
-                ),
+          if (showButton)
+            GestureDetector(
+              onTap: onTap,
+              child: Row(
+                children: [
+                  Text(
+                    buttonText,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Icon(
+                    _showAllReviews
+                        ? Icons.keyboard_arrow_up
+                        : Icons.chevron_right,
+                    color: Colors.blue,
+                    size: 16,
+                  ),
+                ],
               ),
-              Icon(Icons.chevron_right, color: Colors.blue, size: 16),
-            ],
-          ),
+            ),
         ],
       ),
     );
