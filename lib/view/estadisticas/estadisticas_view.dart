@@ -508,6 +508,85 @@ class EstadisticasView extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 16),
+
+                    // --- BANNER CONSULTA CON IA ---
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF002A54), Color(0xFF004488)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: SizedBox(
+                                width:
+                                    75, // Forzamos un tamaño cuadrado para el contenedor
+                                height:
+                                    75, // Forzamos un tamaño cuadrado para el contenedor // Opcional: un fondo sutil si la imagen tiene transparencias
+                                child: Image.asset(
+                                  'assets/images/ai_bot.png',
+                                  fit: BoxFit
+                                      .contain, // Mantiene la imagen completa sin recortar nada
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: const [
+                                Text(
+                                  'Asistente IA ✨',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: Color.fromARGB(255, 255, 255, 255),
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Tu asistente puede ayudarte a analizar las estadísticas y darte recomendaciones.',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accentBlue,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                            ),
+                            onPressed: () {},
+                            child: const Text(
+                              'Consultar',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 80),
                   ],
                 ),
               ),
