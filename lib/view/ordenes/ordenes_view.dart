@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mecxihub_app_movil/view/ordenes/crear_orden.dart';
 import 'package:mecxihub_app_movil/view/ordenes/ordenes_detalles_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
@@ -24,85 +25,6 @@ class _OrdenesViewState extends State<OrdenesView> {
   String _selectedSort = 'Más recientes';
   String _searchQuery = '';
 
-  // Lista simulada de órdenes de trabajo (Simula la respuesta de Firestore)
-  final List<Map<String, dynamic>> _allOrders = [
-    {
-      'folio': '#MXH-2024-0017',
-      'client': 'Carlos Ramírez',
-      'car': 'Toyota Corolla 2020 • JKL-45-78',
-      'tags': ['Frenos', 'Prioridad alta'],
-      'tagColors': [Colors.orange.shade100, Colors.red.shade100],
-      'textTagColors': [Colors.orange.shade900, Colors.red.shade900],
-      'status': 'En reparación',
-      'statusColor': Colors.blue,
-      'dateStr': '20 may 2024 • 9:30 AM',
-      'dateTime': DateTime(2024, 5, 20, 9, 30),
-      'priceRaw': 3850.0,
-      'priceStr': r'$3,850 MXN',
-      'icon': Icons.assignment_outlined,
-    },
-    {
-      'folio': '#MXH-2024-0018',
-      'client': 'Aldo Pérez',
-      'car': 'Ford Mustang 2018 • MEX-99-00',
-      'tags': ['Motor', 'Prioridad alta'],
-      'tagColors': [Colors.red.shade100, Colors.red.shade100],
-      'textTagColors': [Colors.red.shade900, Colors.red.shade900],
-      'status': 'En reparación',
-      'statusColor': Colors.blue,
-      'dateStr': '21 may 2024 • 10:15 AM',
-      'dateTime': DateTime(2024, 5, 21, 10, 15),
-      'priceRaw': 5200.0,
-      'priceStr': r'$5,200 MXN',
-      'icon': Icons.assignment_outlined,
-    },
-    {
-      'folio': '#MXH-2024-0016',
-      'client': 'María González',
-      'car': 'Honda CR-V 2019 • ABC-12-34',
-      'tags': ['Suspensión', 'Prioridad media'],
-      'tagColors': [Colors.orange.shade100, Colors.amber.shade100],
-      'textTagColors': [Colors.orange.shade900, Colors.amber.shade900],
-      'status': 'Pendiente',
-      'statusColor': Colors.orange,
-      'dateStr': '20 may 2024 • 11:15 AM',
-      'dateTime': DateTime(2024, 5, 20, 11, 15),
-      'priceRaw': 2150.0,
-      'priceStr': r'$2,150 MXN',
-      'icon': Icons.access_time,
-    },
-    {
-      'folio': '#MXH-2024-0015',
-      'client': 'Juan Pérez',
-      'car': 'Nissan Versa 2021 • XYZ-98-76',
-      'tags': ['Afinación', 'Prioridad baja'],
-      'tagColors': [Colors.blue.shade100, Colors.green.shade100],
-      'textTagColors': [Colors.blue.shade900, Colors.green.shade900],
-      'status': 'Listo',
-      'statusColor': Colors.green,
-      'dateStr': '19 may 2024 • 4:45 PM',
-      'dateTime': DateTime(2024, 5, 19, 16, 45),
-      'priceRaw': 1250.0,
-      'priceStr': r'$1,250 MXN',
-      'icon': Icons.check_circle_outline,
-    },
-    {
-      'folio': '#MXH-2024-0014',
-      'client': 'Lucía Gómez',
-      'car': 'Chevrolet Aveo 2017 • DSH-11-22',
-      'tags': ['Eléctrico'],
-      'tagColors': [Colors.purple.shade100],
-      'textTagColors': [Colors.purple.shade900],
-      'status': 'Cancelada',
-      'statusColor': Colors.red,
-      'dateStr': '18 may 2024 • 2:00 PM',
-      'dateTime': DateTime(2024, 5, 18, 14, 0),
-      'priceRaw': 800.0,
-      'priceStr': r'$800 MXN',
-      'icon': Icons.cancel_outlined,
-    },
-  ];
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -111,56 +33,6 @@ class _OrdenesViewState extends State<OrdenesView> {
 
   @override
   Widget build(BuildContext context) {
-    // 1. CÁLCULO DE CONTADORES POR ESTADO
-    final int countTodas = _allOrders.length;
-    final int countPendientes = _allOrders.where((o) => o['status'] == 'Pendiente').length;
-    final int countEnReparacion = _allOrders.where((o) => o['status'] == 'En reparación').length;
-    final int countListas = _allOrders.where((o) => o['status'] == 'Listo').length;
-    final int countCanceladas = _allOrders.where((o) => o['status'] == 'Cancelada').length;
-
-    // 2. FILTRADO COMBINADO (BÚSQUEDA + PESTAÑA SELECCIONADA)
-    List<Map<String, dynamic>> filteredOrders = _allOrders.where((order) {
-      // Filtro por pestaña
-      bool matchesTab = true;
-      if (_selectedStatusFilter == 'Pendientes') {
-        matchesTab = order['status'] == 'Pendiente';
-      } else if (_selectedStatusFilter == 'En rep.') {
-        matchesTab = order['status'] == 'En reparación';
-      } else if (_selectedStatusFilter == 'Listas') {
-        matchesTab = order['status'] == 'Listo';
-      } else if (_selectedStatusFilter == 'Canceladas') {
-        matchesTab = order['status'] == 'Cancelada';
-      }
-
-      // Filtro por texto de búsqueda
-      bool matchesSearch = true;
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        final folio = order['folio'].toString().toLowerCase();
-        final client = order['client'].toString().toLowerCase();
-        final car = order['car'].toString().toLowerCase();
-        final tags = (order['tags'] as List<String>).join(' ').toLowerCase();
-
-        matchesSearch = folio.contains(query) ||
-            client.contains(query) ||
-            car.contains(query) ||
-            tags.contains(query);
-      }
-
-      return matchesTab && matchesSearch;
-    }).toList();
-
-    // 3. LÓGICA DE ORDENAMIENTO
-    if (_selectedSort == 'Más recientes') {
-      filteredOrders.sort((a, b) => (b['dateTime'] as DateTime).compareTo(a['dateTime'] as DateTime));
-    } else if (_selectedSort == 'Más antiguas') {
-      filteredOrders.sort((a, b) => (a['dateTime'] as DateTime).compareTo(b['dateTime'] as DateTime));
-    } else if (_selectedSort == 'Mayor precio') {
-      filteredOrders.sort((a, b) => (b['priceRaw'] as double).compareTo(a['priceRaw'] as double));
-    } else if (_selectedSort == 'Menor precio') {
-      filteredOrders.sort((a, b) => (a['priceRaw'] as double).compareTo(b['priceRaw'] as double));
-    }
-
     return Scaffold(
       backgroundColor: bgLight,
       drawer: const CustomDrawer(),
@@ -169,273 +41,440 @@ class _OrdenesViewState extends State<OrdenesView> {
           children: [
             const CustomHeader(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // --- TÍTULO DE LA VISTA Y BOTÓN NUEVA ORDEN ---
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('ordenes_trabajo')
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  // 1. Estado de carga inicial
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(),
+                    );
+                  }
+
+                  // 2. Control de errores
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text('Error al cargar las órdenes desde Firebase.'),
+                    );
+                  }
+
+                  // 3. Mapeo de documentos Firestore -> Estructura de la vista
+                  final docs = snapshot.data?.docs ?? [];
+
+                  final List<Map<String, dynamic>> allOrders = docs.map((doc) {
+                    final data = doc.data() as Map<String, dynamic>;
+
+                    final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
+                    final falla = data['falla'] as Map<String, dynamic>? ?? {};
+                    final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
+
+                    final String status = data['estado'] ?? 'Pendiente';
+
+                    // Colores e íconos dinámicos según el estado NoSQL
+                    Color statusColor = Colors.orange;
+                    IconData icon = Icons.access_time;
+
+                    if (status == 'En reparación') {
+                      statusColor = Colors.blue;
+                      icon = Icons.build_outlined;
+                    } else if (status == 'Listo' || status == 'Listas') {
+                      statusColor = Colors.green;
+                      icon = Icons.check_circle_outline;
+                    } else if (status == 'Cancelada') {
+                      statusColor = Colors.red;
+                      icon = Icons.cancel_outlined;
+                    }
+
+                    // Extracción de datos del auto
+                    final String marca = vehiculo['marca'] ?? '';
+                    final String modelo = vehiculo['modelo'] ?? '';
+                    final String anio = vehiculo['anio'] ?? '';
+                    final String placas = vehiculo['placas'] ?? '';
+                    final String carStr = '$marca $modelo $anio • $placas'.trim();
+
+                    // Costos
+                    final double priceRaw = (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
+                    final String priceStr = '\$${priceRaw.toStringAsFixed(0)} MXN';
+
+                    return {
+                      'id': doc.id,
+                      'folio': data['folio'] ?? doc.id,
+                      'client': data['cliente_nombre'] ?? 'Sin cliente',
+                      'cliente_telefono': data['cliente_telefono'] ?? '',
+                      'car': carStr.isEmpty ? 'Vehículo sin especificar' : carStr,
+                      'transmision': vehiculo['transmision'] ?? 'Estándar',
+                      'falla_descripcion': falla['descripcion'] ?? 'Sin falla reportada',
+                      'tags': [
+                        falla['categoria'] ?? 'General',
+                        'Prioridad ${falla['prioridad'] ?? 'media'}'
+                      ],
+                      'tagColors': [Colors.orange.shade100, Colors.red.shade100],
+                      'textTagColors': [Colors.orange.shade900, Colors.red.shade900],
+                      'status': status,
+                      'statusColor': statusColor,
+                      'dateStr': '20 may 2024 • 9:30 AM', // Fecha formateada
+                      'dateTime': DateTime.now(),
+                      'priceRaw': priceRaw,
+                      'priceStr': priceStr,
+                      'icon': icon,
+                    };
+                  }).toList();
+
+                  // 4. Cálculos dinámicos de los contadores en las pestañas
+                  final int countTodas = allOrders.length;
+                  final int countPendientes = allOrders.where((o) => o['status'] == 'Pendiente').length;
+                  final int countEnReparacion = allOrders.where((o) => o['status'] == 'En reparación').length;
+                  final int countListas = allOrders.where((o) => o['status'] == 'Listo' || o['status'] == 'Listas').length;
+                  final int countCanceladas = allOrders.where((o) => o['status'] == 'Cancelada').length;
+
+                  // 5. Filtrado combinado (Búsqueda + Pestaña activa)
+                  List<Map<String, dynamic>> filteredOrders = allOrders.where((order) {
+                    bool matchesTab = true;
+                    if (_selectedStatusFilter == 'Pendientes') {
+                      matchesTab = order['status'] == 'Pendiente';
+                    } else if (_selectedStatusFilter == 'En rep.') {
+                      matchesTab = order['status'] == 'En reparación';
+                    } else if (_selectedStatusFilter == 'Listas') {
+                      matchesTab = order['status'] == 'Listo' || order['status'] == 'Listas';
+                    } else if (_selectedStatusFilter == 'Canceladas') {
+                      matchesTab = order['status'] == 'Cancelada';
+                    }
+
+                    bool matchesSearch = true;
+                    if (_searchQuery.isNotEmpty) {
+                      final query = _searchQuery.toLowerCase();
+                      final folio = order['folio'].toString().toLowerCase();
+                      final client = order['client'].toString().toLowerCase();
+                      final car = order['car'].toString().toLowerCase();
+                      final tags = (order['tags'] as List<String>).join(' ').toLowerCase();
+
+                      matchesSearch = folio.contains(query) ||
+                          client.contains(query) ||
+                          car.contains(query) ||
+                          tags.contains(query);
+                    }
+
+                    return matchesTab && matchesSearch;
+                  }).toList();
+
+                  // 6. Ordenamiento dinámico
+                  if (_selectedSort == 'Más recientes') {
+                    filteredOrders.sort((a, b) => (b['dateTime'] as DateTime).compareTo(a['dateTime'] as DateTime));
+                  } else if (_selectedSort == 'Más antiguas') {
+                    filteredOrders.sort((a, b) => (a['dateTime'] as DateTime).compareTo(b['dateTime'] as DateTime));
+                  } else if (_selectedSort == 'Mayor precio') {
+                    filteredOrders.sort((a, b) => (b['priceRaw'] as double).compareTo(a['priceRaw'] as double));
+                  } else if (_selectedSort == 'Menor precio') {
+                    filteredOrders.sort((a, b) => (a['priceRaw'] as double).compareTo(b['priceRaw'] as double));
+                  }
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'Órdenes de trabajo',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF002244),
+                        // --- TÍTULO DE LA VISTA Y BOTÓN NUEVA ORDEN ---
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: const [
+                                  Text(
+                                    'Órdenes de trabajo',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF002244),
+                                    ),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Administra y da seguimiento a todas las órdenes de tu taller.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: accentBlue,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
                                 ),
                               ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Administra y da seguimiento a todas las órdenes de tu taller.',
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const CrearOrden(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.add,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Nueva orden',
                                 style: TextStyle(
+                                  color: Colors.white,
                                   fontSize: 12,
-                                  color: Colors.black54,
+                                  fontWeight: FontWeight.bold,
                                 ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // --- BARRA DE BÚSQUEDA INTERACTIVA ---
+                        Container(
+                          height: 46,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.search,
+                                color: Colors.grey,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _searchQuery = value;
+                                    });
+                                  },
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.black,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Buscar por cliente, vehículo, placa o folio...',
+                                    hintStyle: TextStyle(
+                                      color: Colors.grey.shade400,
+                                      fontSize: 12,
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              if (_searchQuery.isNotEmpty)
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _searchController.clear();
+                                      _searchQuery = '';
+                                    });
+                                  },
+                                  child: const Icon(
+                                    Icons.close,
+                                    color: Colors.grey,
+                                    size: 18,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // --- PESTAÑAS HORIZONTALES DE ESTADOS (FILTROS) ---
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _buildStatusTab(
+                                text: 'Todas',
+                                count: countTodas.toString(),
+                                mainColor: primaryDark,
+                                icon: Icons.list_alt,
+                                isActive: _selectedStatusFilter == 'Todas',
+                                onTap: () => setState(() => _selectedStatusFilter = 'Todas'),
+                              ),
+                              _buildStatusTab(
+                                text: 'Pendientes',
+                                count: countPendientes.toString(),
+                                mainColor: Colors.orange,
+                                icon: Icons.access_time,
+                                isActive: _selectedStatusFilter == 'Pendientes',
+                                onTap: () => setState(() => _selectedStatusFilter = 'Pendientes'),
+                              ),
+                              _buildStatusTab(
+                                text: 'En rep.',
+                                count: countEnReparacion.toString(),
+                                mainColor: Colors.blue,
+                                icon: Icons.build_outlined,
+                                isActive: _selectedStatusFilter == 'En rep.',
+                                onTap: () => setState(() => _selectedStatusFilter = 'En rep.'),
+                              ),
+                              _buildStatusTab(
+                                text: 'Listas',
+                                count: countListas.toString(),
+                                mainColor: Colors.green,
+                                icon: Icons.check_circle_outline,
+                                isActive: _selectedStatusFilter == 'Listas',
+                                onTap: () => setState(() => _selectedStatusFilter = 'Listas'),
+                              ),
+                              _buildStatusTab(
+                                text: 'Canceladas',
+                                count: countCanceladas.toString(),
+                                mainColor: Colors.grey,
+                                icon: Icons.cancel_outlined,
+                                isActive: _selectedStatusFilter == 'Canceladas',
+                                onTap: () => setState(() => _selectedStatusFilter = 'Canceladas'),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accentBlue,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                          ),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const CrearOrden(),
-                              ),
-                            );
-                          },
-                          icon: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                          label: const Text(
-                            'Nueva orden',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                    // --- BARRA DE BÚSQUEDA INTERACTIVA ---
-                    Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search, color: Colors.grey, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                setState(() {
-                                  _searchQuery = value;
-                                });
-                              },
-                              style: const TextStyle(fontSize: 12, color: Colors.black),
-                              decoration: InputDecoration(
-                                hintText: 'Buscar por cliente, vehículo, placa o folio...',
-                                hintStyle: TextStyle(
-                                  color: Colors.grey.shade400,
-                                  fontSize: 12,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          if (_searchQuery.isNotEmpty)
-                            GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _searchController.clear();
-                                  _searchQuery = '';
-                                });
-                              },
-                              child: const Icon(Icons.close, color: Colors.grey, size: 18),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // --- PESTAÑAS HORIZONTALES DE ESTADOS (FILTROS) ---
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildStatusTab(
-                            text: 'Todas',
-                            count: countTodas.toString(),
-                            mainColor: primaryDark,
-                            icon: Icons.list_alt,
-                            isActive: _selectedStatusFilter == 'Todas',
-                            onTap: () => setState(() => _selectedStatusFilter = 'Todas'),
-                          ),
-                          _buildStatusTab(
-                            text: 'Pendientes',
-                            count: countPendientes.toString(),
-                            mainColor: Colors.orange,
-                            icon: Icons.access_time,
-                            isActive: _selectedStatusFilter == 'Pendientes',
-                            onTap: () => setState(() => _selectedStatusFilter = 'Pendientes'),
-                          ),
-                          _buildStatusTab(
-                            text: 'En rep.',
-                            count: countEnReparacion.toString(),
-                            mainColor: Colors.blue,
-                            icon: Icons.build_outlined,
-                            isActive: _selectedStatusFilter == 'En rep.',
-                            onTap: () => setState(() => _selectedStatusFilter = 'En rep.'),
-                          ),
-                          _buildStatusTab(
-                            text: 'Listas',
-                            count: countListas.toString(),
-                            mainColor: Colors.green,
-                            icon: Icons.check_circle_outline,
-                            isActive: _selectedStatusFilter == 'Listas',
-                            onTap: () => setState(() => _selectedStatusFilter = 'Listas'),
-                          ),
-                          _buildStatusTab(
-                            text: 'Canceladas',
-                            count: countCanceladas.toString(),
-                            mainColor: Colors.grey,
-                            icon: Icons.cancel_outlined,
-                            isActive: _selectedStatusFilter == 'Canceladas',
-                            onTap: () => setState(() => _selectedStatusFilter = 'Canceladas'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // --- ORDENAMIENTO Y CONTADOR DINÁMICO ---
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedSort,
-                              icon: const Icon(Icons.arrow_drop_down, size: 18, color: Colors.black),
-                              style: const TextStyle(fontSize: 12, color: Colors.black),
-                              onChanged: (String? newValue) {
-                                if (newValue != null) {
-                                  setState(() => _selectedSort = newValue);
-                                }
-                              },
-                              items: ['Más recientes', 'Más antiguas', 'Mayor precio', 'Menor precio']
-                                  .map<DropdownMenuItem<String>>((String value) {
-                                return DropdownMenuItem<String>(
-                                  value: value,
-                                  child: Text(
-                                    value,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${filteredOrders.length} órdenes',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // --- LISTA DE TARJETAS FILTRADAS O ESTADO VACÍO ---
-                    if (filteredOrders.isEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(32),
-                        alignment: Alignment.center,
-                        child: Column(
+                        // --- ORDENAMIENTO Y CONTADOR DINÁMICO ---
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Icon(Icons.inbox_outlined, size: 48, color: Colors.grey.shade400),
-                            const SizedBox(height: 8),
-                            Text(
-                              'No se encontraron órdenes',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey.shade600,
-                                fontWeight: FontWeight.bold,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _selectedSort,
+                                  icon: const Icon(
+                                    Icons.arrow_drop_down,
+                                    size: 18,
+                                    color: Colors.black,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.black,
+                                  ),
+                                  onChanged: (String? newValue) {
+                                    if (newValue != null) {
+                                      setState(() => _selectedSort = newValue);
+                                    }
+                                  },
+                                  items: [
+                                    'Más recientes',
+                                    'Más antiguas',
+                                    'Mayor precio',
+                                    'Menor precio',
+                                  ].map<DropdownMenuItem<String>>((String value) {
+                                    return DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Intenta cambiar el término de búsqueda o la pestaña seleccionada.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11, color: Colors.grey),
+                            Text(
+                              '${filteredOrders.length} órdenes',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
-                      )
-                    else
-                      ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredOrders.length,
-                      itemBuilder: (context, index) {
-                        final item = filteredOrders[index];
-                        return _buildOrderCard(
-                          orderData: item, // 👈 Pasamos todo el mapa aquí
-                          folio: item['folio'],
-                          client: item['client'],
-                          car: item['car'],
-                          tags: List<String>.from(item['tags']),
-                          tagColors: List<Color>.from(item['tagColors']),
-                          textTagColors: List<Color>.from(item['textTagColors']),
-                          status: item['status'],
-                          statusColor: item['statusColor'],
-                          date: item['dateStr'],
-                          price: item['priceStr'],
-                          icon: item['icon'],
-                          context: context,
-                        );
-                      },
-                    )
-                  ],
-                ),
+                        const SizedBox(height: 16),
+
+                        // --- LISTA DE TARJETAS DESDE FIRESTORE O ESTADO VACÍO ---
+                        if (filteredOrders.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(32),
+                            alignment: Alignment.center,
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.inbox_outlined,
+                                  size: 48,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'No se encontraron órdenes',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade600,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Intenta cambiar el término de búsqueda o la pestaña seleccionada.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: filteredOrders.length,
+                            itemBuilder: (context, index) {
+                              final item = filteredOrders[index];
+                              return _buildOrderCard(
+                                orderData: item,
+                                folio: item['folio'],
+                                client: item['client'],
+                                car: item['car'],
+                                tags: List<String>.from(item['tags']),
+                                tagColors: List<Color>.from(item['tagColors']),
+                                textTagColors: List<Color>.from(item['textTagColors']),
+                                status: item['status'],
+                                statusColor: item['statusColor'],
+                                date: item['dateStr'],
+                                price: item['priceStr'],
+                                icon: item['icon'],
+                                context: context,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -519,21 +558,11 @@ class _OrdenesViewState extends State<OrdenesView> {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => OrdenesDetallesView(
-            orden: {
-            'folio': folio,
-            'client': client,
-            'car': car,
-            'tags': tags,
-            'tagColors': tagColors,
-            'textTagColors': textTagColors,
-            'status': status,
-            'statusColor': statusColor,
-            'dateStr': date,
-            'priceStr': price,
-            'icon': icon,
-          },
-        )),
+          MaterialPageRoute(
+            builder: (context) => OrdenesDetallesView(
+              orden: orderData, // Pasa todo el mapa dinámico proveniente de Firestore
+            ),
+          ),
         );
       },
       child: Container(

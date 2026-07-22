@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "966526606246",
+    "project_id": "mecxihub-db",
+    "storage_bucket": "mecxihub-db.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:966526606246:android:077d1f80c1846f3ca80d67",
+        "android_client_info": {
+          "package_name": "com.example.mecxihub_app_movil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxUM3yHyYHhLyzZZX1Qdo-ksT5NljkVyg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
