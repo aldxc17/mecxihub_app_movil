@@ -1,25 +1,330 @@
+//import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+//import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class OrdenesDetallesView extends StatelessWidget {
-  // 1. Parámetro obligatorio para recibir la orden seleccionada
+  // Parámetros recibidos desde OrdenesView
+  final String docId;
   final Map<String, dynamic> orden;
 
   const OrdenesDetallesView({
     super.key,
+    required this.docId,
     required this.orden,
   });
+
+  // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE ---
+  Future<void> _actualizarEstadoInFirestore(
+    BuildContext context,
+    String nuevoEstado,
+  ) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(docId)
+          .update({'estado': nuevoEstado});
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Estatus actualizado a "$nuevoEstado" con éxito'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al actualizar el estatus: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+// --- SUBIR FOTO A FIRESTORE COMO BASE64 (SIN NECESIDAD DE FIREBASE STORAGE) ---
+  Future<void> _subirFotoVehiculo(BuildContext context, ImageSource source) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(
+      source: source,
+      imageQuality: 35, // Comprimimos más para mantener el tamaño liviano en Firestore
+      maxWidth: 600,     // Dimensiones óptimas para tarjetas móviles
+    );
+
+    if (pickedFile == null) return;
+
+    try {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Procesando imagen...'),
+            backgroundColor: Colors.blue,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      // 1. Leer los bytes de la imagen local
+      final List<int> imageBytes = await pickedFile.readAsBytes();
+
+      // 2. Convertir a string Base64 con el prefijo Data URI
+      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+
+      // 3. Guardar la cadena Base64 directamente en Firestore
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(docId)
+          .update({
+        'vehiculo.foto_url': base64Image,
+      });
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Foto del vehículo actualizada con éxito!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar la imagen: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+// --- SUBIR FOTO A EVIDENCIAS (LISTA DE IMÁGENES BASE64) ---
+Future<void> _subirFotoEvidencia(BuildContext context, ImageSource source) async {
+  final ImagePicker picker = ImagePicker();
+  final XFile? pickedFile = await picker.pickImage(
+    source: source,
+    imageQuality: 35,
+    maxWidth: 600,
+  );
+
+  if (pickedFile == null) return;
+
+  try {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Guardando evidencia...'),
+          backgroundColor: Colors.blue,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+
+    final List<int> imageBytes = await pickedFile.readAsBytes();
+    final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+
+    // Agrega la nueva imagen Base64 al arreglo 'evidencias' en Firestore
+    await FirebaseFirestore.instance
+        .collection('ordenes_trabajo')
+        .doc(docId)
+        .update({
+      'evidencias': FieldValue.arrayUnion([base64Image]),
+    });
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Evidencia guardada con éxito!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al guardar evidencia: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+}
+
+// --- MODAL PARA SELECCIONAR ORIGEN DE LA EVIDENCIA ---
+void _mostrarOpcionesEvidencia(BuildContext context) {
+  showModalBottomSheet(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Agregar Evidencia de la Orden',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+            ),
+            const SizedBox(height: 15),
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+              title: const Text('Tomar foto con la cámara'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _subirFotoEvidencia(context, ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+              title: const Text('Elegir de la galería'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _subirFotoEvidencia(context, ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+  // --- MODAL PARA ELEGIR CÁMARA O GALERÍA ---
+  void _mostrarOpcionesFoto(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Seleccionar Foto del Vehículo',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+              ),
+              const SizedBox(height: 15),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+                title: const Text('Tomar foto con la cámara'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoVehiculo(context, ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoVehiculo(context, ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- MODAL DE SELECCIÓN DE ESTATUS ---
+  void _mostrarDialogoEstatus(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Selecciona el nuevo estatus',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
+              const SizedBox(height: 15),
+              _buildOpcionEstatus(
+                context: sheetContext,
+                parentContext: context,
+                titulo: 'Pendiente',
+                icono: Icons.access_time,
+                color: Colors.orange,
+              ),
+              _buildOpcionEstatus(
+                context: sheetContext,
+                parentContext: context,
+                titulo: 'En reparación',
+                icono: Icons.build_outlined,
+                color: Colors.blue,
+              ),
+              _buildOpcionEstatus(
+                context: sheetContext,
+                parentContext: context,
+                titulo: 'Listo',
+                icono: Icons.check_circle_outline,
+                color: Colors.green,
+              ),
+              _buildOpcionEstatus(
+                context: sheetContext,
+                parentContext: context,
+                titulo: 'Cancelado',
+                icono: Icons.cancel_outlined,
+                color: Colors.red,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildOpcionEstatus({
+    required BuildContext context,
+    required BuildContext parentContext,
+    required String titulo,
+    required IconData icono,
+    required Color color,
+  }) {
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: color.withValues(alpha: 0.1),
+        child: Icon(icono, color: color, size: 20),
+      ),
+      title: Text(
+        titulo,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+      ),
+      onTap: () {
+        Navigator.pop(context);
+        _actualizarEstadoInFirestore(parentContext, titulo);
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     const Color primaryDark = Color(0xFF002244);
     const Color bgLight = Color(0xFFF4F7FA);
     const Color accentBlue = Color(0xFF0066FF);
-
-    // Mapeo seguro de datos con valores por defecto
-    final String status = orden['status'] ?? 'Pendiente';
-    final Color statusColor = orden['statusColor'] ?? Colors.orange;
 
     return Scaffold(
       backgroundColor: primaryDark,
@@ -32,134 +337,242 @@ class OrdenesDetallesView extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 decoration: const BoxDecoration(color: bgLight),
-                child: Column(
-                  children: [
-                    // BANNER SUPERIOR CON BOTÓN DE REGRESAR
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 15.0, vertical: 5.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            onPressed: () => Navigator.pop(context), // Pop seguro para no romper la navegación
+                child: StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('ordenes_trabajo')
+                      .doc(docId)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final Map<String, dynamic> currentData =
+                        (snapshot.hasData && snapshot.data!.data() != null)
+                            ? snapshot.data!.data() as Map<String, dynamic>
+                            : orden;
+
+                    final dynamic fechaFirestore = currentData['fecha_orden'];
+                    String fechaTexto = 'Fecha no disponible';
+
+                    if (fechaFirestore != null && fechaFirestore is Timestamp) {
+                      final DateTime dt = fechaFirestore.toDate();
+                      final List<String> meses = [
+                        'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+                        'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+                      ];
+                      final String mes = meses[dt.month - 1];
+
+                      final int hora = dt.hour > 12
+                          ? dt.hour - 12
+                          : (dt.hour == 0 ? 12 : dt.hour);
+                      final String amPm = dt.hour >= 12 ? 'PM' : 'AM';
+                      final String minutos = dt.minute.toString().padLeft(2, '0');
+
+                      fechaTexto = '${dt.day} $mes ${dt.year} • $hora:$minutos $amPm';
+                    } else if (currentData['dateStr'] != null) {
+                      fechaTexto = currentData['dateStr'];
+                    } else if (orden['dateStr'] != null) {
+                      fechaTexto = orden['dateStr'];
+                    }
+
+                    final String status = currentData['estado'] ??
+                        currentData['status'] ??
+                        'Pendiente';
+
+                    Color statusColor = Colors.orange;
+                    IconData statusIcon = Icons.access_time;
+
+                    if (status == 'En reparación') {
+                      statusColor = Colors.blue;
+                      statusIcon = Icons.build_outlined;
+                    } else if (status == 'Listo' || status == 'Listas') {
+                      statusColor = Colors.green;
+                      statusIcon = Icons.check_circle_outline;
+                    } else if (status == 'Cancelado' || status == 'Cancelada') {
+                      statusColor = Colors.red;
+                      statusIcon = Icons.cancel_outlined;
+                    }
+
+                    return Column(
+                      children: [
+                        // BANNER SUPERIOR CON BOTÓN DE REGRESAR
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 15.0,
+                            vertical: 5.0,
                           ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // ENCABEZADO DE TÍTULO Y BADGE DE ESTADO
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 5.0, vertical: 5.0),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Column(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.arrow_back),
+                                onPressed: () => Navigator.pop(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // ENCABEZADO DE TÍTULO Y BADGE DE ESTADO
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5.0,
+                                    vertical: 5.0,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: const [
-                                      Text(
-                                        'Detalle de orden',
-                                        style: TextStyle(
-                                          color: Colors.black,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                    children: [
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: const [
+                                          Text(
+                                            'Detalle de orden',
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          SizedBox(height: 2),
+                                          Text(
+                                            'Información completa de la orden de trabajo.',
+                                            style: TextStyle(
+                                              color: Colors.black54,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'Información completa de la orden de trabajo.',
-                                        style: TextStyle(color: Colors.black54, fontSize: 12),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: statusColor.withValues(alpha: 0.1),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: statusColor.withValues(alpha: 0.3),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  statusIcon,
+                                                  size: 12,
+                                                  color: statusColor,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  status,
+                                                  style: TextStyle(
+                                                    color: statusColor,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            fechaTexto,
+                                            style: const TextStyle(
+                                              color: Colors.black45,
+                                              fontSize: 9,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: statusColor.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(orden['icon'] ?? Icons.build, size: 12, color: statusColor),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              status,
-                                              style: TextStyle(
-                                                color: statusColor,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        orden['dateStr'] ?? 'Fecha no disponible',
-                                        style: const TextStyle(color: Colors.black45, fontSize: 9),
-                                      ),
-                                    ],
-                                  )
-                                ],
-                              ),
+                                ),
+
+                                // 1. TARJETA PRINCIPAL (FOLIO Y BADGES)
+                                _buildOrderHeaderCard(
+                                  currentData,
+                                  statusColor,
+                                  statusIcon,
+                                ),
+                                const SizedBox(height: 14),
+
+                                // 2. SECCIÓN: CLIENTE
+                                _buildSectionHeader(
+                                  Icons.person_outline,
+                                  'Cliente',
+                                ),
+                                _buildClienteCard(currentData),
+                                const SizedBox(height: 14),
+
+                                // 3. SECCIÓN: VEHÍCULO
+                                _buildSectionHeader(
+                                  Icons.directions_car_filled_outlined,
+                                  'Vehículo',
+                                ),
+                                _buildVehiculoCard(context, currentData),
+                                const SizedBox(height: 14),
+
+                                // 4. SECCIÓN: FALLA REPORTADA
+                                _buildSectionHeader(
+                                  Icons.chat_bubble_outline,
+                                  'Falla reportada por el cliente',
+                                ),
+                                _buildFallaCard(currentData),
+                                const SizedBox(height: 14),
+
+                                // 5. SECCIÓN: EVIDENCIAS
+                                _buildSectionHeader(
+                                  Icons.camera_alt_outlined,
+                                  'Evidencias',
+                                ),
+                                _buildEvidenciasGaleria(context, currentData),
+                                const SizedBox(height: 14),
+
+                                // 6. SECCIÓN: DIAGNÓSTICO E IA
+                                // _buildSectionHeader(
+                                //   Icons.assignment_outlined,
+                                //   'Diagnóstico',
+                                // ),
+                                // _buildDiagnosticoIaCard(
+                                //   currentData,
+                                //   accentBlue,
+                                // ),
+                                const SizedBox(height: 14),
+
+                                // 7. SECCIÓN: LÍNEA DE TIEMPO Y PROGRESO
+                                _buildSectionHeader(
+                                  Icons.analytics_outlined,
+                                  'Estado y progreso',
+                                ),
+                                _buildTimelineProgress(accentBlue, status),
+                                const SizedBox(height: 14),
+
+                                // 8. SECCIÓN: COSTOS
+                                _buildSectionHeader(
+                                  Icons.attach_money,
+                                  'Costos estimados',
+                                ),
+                                _buildCostosCard(currentData),
+                                const SizedBox(height: 14),
+                              ],
                             ),
-
-                            // 1. TARJETA PRINCIPAL (FOLIO Y BADGES)
-                            _buildOrderHeaderCard(statusColor),
-                            const SizedBox(height: 14),
-
-                            // 2. SECCIÓN: CLIENTE
-                            _buildSectionHeader(Icons.person_outline, 'Cliente'),
-                            _buildClienteCard(),
-                            const SizedBox(height: 14),
-
-                            // 3. SECCIÓN: VEHÍCULO
-                            _buildSectionHeader(Icons.directions_car_filled_outlined, 'Vehículo'),
-                            _buildVehiculoCard(),
-                            const SizedBox(height: 14),
-
-                            // 4. SECCIÓN: FALLA REPORTADA
-                            _buildSectionHeader(Icons.chat_bubble_outline, 'Falla reportada por el cliente'),
-                            _buildFallaCard(),
-                            const SizedBox(height: 14),
-
-                            // 5. SECCIÓN: EVIDENCIAS
-                            _buildSectionHeader(Icons.camera_alt_outlined, 'Evidencias del cliente'),
-                            _buildEvidenciasGaleria(),
-                            const SizedBox(height: 14),
-
-                            // 6. SECCIÓN: DIAGNÓSTICO E IA
-                            _buildSectionHeader(Icons.assignment_outlined, 'Diagnóstico'),
-                            _buildDiagnosticoIaCard(accentBlue),
-                            const SizedBox(height: 14),
-
-                            // 7. SECCIÓN: LÍNEA DE TIEMPO Y PROGRESO
-                            _buildSectionHeader(Icons.analytics_outlined, 'Estado y progreso'),
-                            _buildTimelineProgress(accentBlue, status),
-                            const SizedBox(height: 14),
-
-                            // 8. SECCIÓN: COSTOS
-                            _buildSectionHeader(Icons.attach_money, 'Costos estimados'),
-                            _buildCostosCard(),
-                            const SizedBox(height: 14),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
 
-                    // BARRA DE ACCIONES FIJA INFERIOR
-                    _buildBottomActionButtons(accentBlue, primaryDark),
-                  ],
+                        // BARRA DE ACCIONES FIJA INFERIOR
+                        _buildBottomActionButtons(
+                          context,
+                          accentBlue,
+                          primaryDark,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -181,27 +594,75 @@ class OrdenesDetallesView extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244)),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: Color(0xFF002244),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildOrderHeaderCard(Color statusColor) {
-    final List<String> tags = List<String>.from(orden['tags'] ?? []);
-    final List<Color> tagColors = List<Color>.from(orden['tagColors'] ?? []);
-    final List<Color> textTagColors = List<Color>.from(orden['textTagColors'] ?? []);
+  Widget _buildOrderHeaderCard(
+    Map<String, dynamic> currentData,
+    Color statusColor,
+    IconData statusIcon,
+  ) {
+    final dynamic fechaFirestore = currentData['fecha_orden'];
+    String fechaTexto = 'Fecha no disponible';
+
+    if (fechaFirestore != null && fechaFirestore is Timestamp) {
+      final DateTime dt = fechaFirestore.toDate();
+      final List<String> meses = [
+        'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+        'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+      ];
+      final String mes = meses[dt.month - 1];
+      final int hora = dt.hour > 12
+          ? dt.hour - 12
+          : (dt.hour == 0 ? 12 : dt.hour);
+      final String amPm = dt.hour >= 12 ? 'PM' : 'AM';
+      final String minutos = dt.minute.toString().padLeft(2, '0');
+      fechaTexto = '${dt.day} $mes ${dt.year} • $hora:$minutos $amPm';
+    } else if (currentData['dateStr'] != null) {
+      fechaTexto = currentData['dateStr'];
+    } else if (orden['dateStr'] != null) {
+      fechaTexto = orden['dateStr'];
+    }
+
+    final Map<String, dynamic>? fallaMap =
+        currentData['falla'] as Map<String, dynamic>?;
+    final String categoria =
+        fallaMap?['categoria'] ?? currentData['tags']?[0] ?? 'General';
+    final String prioridad = fallaMap?['prioridad'] ?? 'media';
+    final String estatus =
+        currentData['estado'] ?? currentData['status'] ?? 'Pendiente';
+
+    Color prioridadBg = Colors.orange.shade100;
+    Color prioridadText = Colors.orange.shade900;
+
+    if (prioridad.toLowerCase() == 'alta') {
+      prioridadBg = Colors.red.shade100;
+      prioridadText = Colors.red.shade900;
+    } else if (prioridad.toLowerCase() == 'baja') {
+      prioridadBg = Colors.green.shade100;
+      prioridadText = Colors.green.shade900;
+    }
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 22,
             backgroundColor: statusColor.withValues(alpha: 0.1),
-            child: Icon(orden['icon'] ?? Icons.assignment_outlined, color: statusColor, size: 22),
+            child: Icon(statusIcon, color: statusColor, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -209,89 +670,161 @@ class OrdenesDetallesView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  orden['folio'] ?? '#MXH-0000',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
+                  currentData['folio'] ?? '#MXH-0000',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Color(0xFF002244),
+                  ),
                 ),
                 const SizedBox(height: 4),
+
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today, size: 12, color: Colors.grey),
-                    Text(' ${orden['dateStr'] ?? ''}  ', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 12,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      fechaTexto,
+                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
+
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
-                  children: List.generate(tags.length, (index) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: index < tagColors.length ? tagColors[index] : Colors.grey.shade100,
+                        color: Colors.blue.shade50,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        tags[index],
+                        categoria,
                         style: TextStyle(
-                          color: index < textTagColors.length ? textTagColors[index] : Colors.black87,
+                          color: Colors.blue.shade900,
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                    );
-                  }),
-                )
+                    ),
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: prioridadBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Prioridad $prioridad',
+                        style: TextStyle(
+                          color: prioridadText,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        estatus,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color.fromARGB(255, 42, 47, 197)
+                              .withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: const Text(
+                        'Creado: Admin',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildClienteCard() {
-    final String clientName = orden['client'] ?? 'Cliente sin nombre';
+  Widget _buildClienteCard(Map<String, dynamic> currentData) {
+    final String clientName =
+        currentData['cliente_nombre'] ??
+        currentData['client'] ??
+        'Cliente sin nombre';
     final String initials = clientName.isNotEmpty
-        ? clientName.trim().split(' ').map((e) => e[0]).take(2).join().toUpperCase()
+        ? clientName
+              .trim()
+              .split(' ')
+              .map((e) => e[0])
+              .take(2)
+              .join()
+              .toUpperCase()
         : 'CL';
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 20,
             backgroundColor: Colors.blue.shade50,
-            child: Text(initials, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 14)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(clientName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244))),
-                const SizedBox(height: 2),
-                Text(orden['cliente_telefono'] ?? 'Teléfono no registrado', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              ],
+            child: Text(
+              initials,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.blue,
+                fontSize: 14,
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVehiculoCard() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Icons.directions_car, color: Colors.grey),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -299,11 +832,18 @@ class OrdenesDetallesView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  orden['car'] ?? 'Vehículo no especificado',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244)),
+                  clientName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Color(0xFF002244),
+                  ),
                 ),
                 const SizedBox(height: 2),
-                Text('Transmisión: ${orden['transmision'] ?? 'Estándar'}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text(
+                  'Teléfono: ${currentData['cliente_telefono'] ?? 'Teléfono no registrado'}',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
               ],
             ),
           ),
@@ -312,7 +852,120 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  Widget _buildFallaCard() {
+  // --- TARJETA DE VEHÍCULO CON FOTO INTERACTIVA ---
+  Widget _buildVehiculoCard(
+    BuildContext context,
+    Map<String, dynamic> currentData,
+  ) {
+    final Map<String, dynamic>? vehiculoMap =
+        currentData['vehiculo'] as Map<String, dynamic>?;
+    final String carText = vehiculoMap != null
+        ? '${vehiculoMap['marca']} ${vehiculoMap['modelo']} ${vehiculoMap['anio']}'
+        : (currentData['car'] ?? 'Vehículo no especificado');
+
+    final String? fotoUrl = vehiculoMap?['foto_url'];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => _mostrarOpcionesFoto(context),
+            child: Stack(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                    // Busca la propiedad image del Container dentro de _buildVehiculoCard y cámbiala por esta validación:
+                    image: fotoUrl != null && fotoUrl.isNotEmpty
+                        ? (fotoUrl.startsWith('data:image')
+                            ? DecorationImage(
+                                image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                                fit: BoxFit.cover,
+                              )
+                            : DecorationImage(
+                                image: NetworkImage(fotoUrl),
+                                fit: BoxFit.cover,
+                              ))
+                        : null,
+                  ),
+                  child: fotoUrl == null || fotoUrl.isEmpty
+                      ? const Icon(
+                          Icons.directions_car,
+                          color: Colors.grey,
+                          size: 30,
+                        )
+                      : null,
+                ),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF0066FF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt,
+                      color: Colors.white,
+                      size: 10,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  carText,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Color(0xFF002244),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Transmisión: ${vehiculoMap?['transmision'] ?? currentData['transmision'] ?? 'Estándar'}',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Toca la imagen para cambiar la foto',
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: Color(0xFF0066FF),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFallaCard(Map<String, dynamic> currentData) {
+    final Map<String, dynamic>? fallaMap =
+        currentData['falla'] as Map<String, dynamic>?;
+    final String desc =
+        fallaMap?['descripcion'] ??
+        currentData['falla_descripcion'] ??
+        'Sin descripción de la falla registrada.';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -322,34 +975,86 @@ class OrdenesDetallesView extends StatelessWidget {
         border: const Border(left: BorderSide(color: Colors.blue, width: 4)),
       ),
       child: Text(
-        orden['falla_descripcion'] ?? 'Sin descripción de la falla registrada.',
-        style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4),
+        desc,
+        style: const TextStyle(
+          fontSize: 12,
+          color: Colors.black87,
+          height: 1.4,
+        ),
       ),
     );
   }
 
-  Widget _buildEvidenciasGaleria() {
-    return SizedBox(
-      height: 80,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: 3,
-        itemBuilder: (context, index) {
+Widget _buildEvidenciasGaleria(
+  BuildContext context,
+  Map<String, dynamic> currentData,
+) {
+  // Extraemos la lista de evidencias guardadas en Firestore
+  final List<dynamic> evidenciasList = currentData['evidencias'] as List<dynamic>? ?? [];
+
+  return SizedBox(
+    height: 90,
+    child: ListView.builder(
+      scrollDirection: Axis.horizontal,
+      // Se agrega 1 elemento extra al final para el botón de 'Agregar (+)'
+      itemCount: evidenciasList.length + 1,
+      itemBuilder: (context, index) {
+        // Caso A: Mostrar las fotos que ya fueron cargadas
+        if (index < evidenciasList.length) {
+          final String fotoUrl = evidenciasList[index].toString();
+
           return Container(
             width: 100,
             margin: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(8),
+              color: Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(12),
+              image: fotoUrl.startsWith('data:image')
+                  ? DecorationImage(
+                      image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                      fit: BoxFit.cover,
+                    )
+                  : DecorationImage(
+                      image: NetworkImage(fotoUrl),
+                      fit: BoxFit.cover,
+                    ),
             ),
-            child: const Icon(Icons.image, color: Colors.white60),
           );
-        },
-      ),
-    );
-  }
+        }
 
-  Widget _buildDiagnosticoIaCard(Color accentBlue) {
+        // Caso B: El último recuadro con ícono '+' para agregar una nueva evidencia
+        return GestureDetector(
+          onTap: () => _mostrarOpcionesEvidencia(context),
+          child: Container(
+            width: 100,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.4), style: BorderStyle.solid),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Icon(Icons.add_a_photo_outlined, color: Color(0xFF0066FF), size: 24),
+                SizedBox(height: 4),
+                Text(
+                  'Agregar',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+  Widget _buildDiagnosticoIaCard(
+    Map<String, dynamic> currentData,
+    Color accentBlue,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -360,15 +1065,25 @@ class OrdenesDetallesView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 20),
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: Colors.amber,
+            size: 20,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  orden['diagnostico_ia'] ?? 'Análisis del sistema: Se sugiere inspección de rutina preventiva.',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF664D03), height: 1.4, fontWeight: FontWeight.w500),
+                  currentData['diagnostico_ia'] ??
+                      'Análisis del sistema: Se sugiere inspección de rutina preventiva.',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF664D03),
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
@@ -377,16 +1092,24 @@ class OrdenesDetallesView extends StatelessWidget {
                     foregroundColor: accentBlue,
                     elevation: 0,
                     side: BorderSide(color: accentBlue.withValues(alpha: 0.3)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                   ),
                   onPressed: () {},
                   icon: const Icon(Icons.auto_awesome_outlined, size: 12),
-                  label: const Text('Ver análisis de IA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                )
+                  label: const Text(
+                    'Ver análisis de IA',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ],
             ),
-          )
+          ),
         ],
       ),
     );
@@ -395,20 +1118,51 @@ class OrdenesDetallesView extends StatelessWidget {
   Widget _buildTimelineProgress(Color accentBlue, String currentStatus) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildTimelineNode(Icons.access_time, 'Pendiente', true, currentStatus == 'Pendiente', accentBlue),
-          _buildTimelineNode(Icons.build_outlined, 'En rep.', currentStatus == 'En reparación' || currentStatus == 'Listo', currentStatus == 'En reparación', accentBlue),
-          _buildTimelineNode(Icons.check_circle_outline, 'Listo', currentStatus == 'Listo', currentStatus == 'Listo', accentBlue),
+          _buildTimelineNode(
+            Icons.access_time,
+            'Pendiente',
+            true,
+            currentStatus == 'Pendiente',
+            accentBlue,
+          ),
+          _buildTimelineNode(
+            Icons.build_outlined,
+            'En rep.',
+            currentStatus == 'En reparación' ||
+                currentStatus == 'Listo' ||
+                currentStatus == 'Listas',
+            currentStatus == 'En reparación',
+            accentBlue,
+          ),
+          _buildTimelineNode(
+            Icons.check_circle_outline,
+            'Listo',
+            currentStatus == 'Listo' || currentStatus == 'Listas',
+            currentStatus == 'Listo' || currentStatus == 'Listas',
+            accentBlue,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTimelineNode(IconData icon, String label, bool isCompleted, bool isActive, Color accentBlue) {
-    Color nodeColor = isActive ? accentBlue : (isCompleted ? Colors.green : Colors.grey.shade300);
+  Widget _buildTimelineNode(
+    IconData icon,
+    String label,
+    bool isCompleted,
+    bool isActive,
+    Color accentBlue,
+  ) {
+    Color nodeColor = isActive
+        ? accentBlue
+        : (isCompleted ? Colors.green : Colors.grey.shade300);
 
     return Column(
       children: [
@@ -422,17 +1176,27 @@ class OrdenesDetallesView extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 9,
-            fontWeight: isActive || isCompleted ? FontWeight.bold : FontWeight.normal,
+            fontWeight: isActive || isCompleted
+                ? FontWeight.bold
+                : FontWeight.normal,
             color: isActive ? accentBlue : const Color(0xFF002244),
           ),
-        )
+        ),
       ],
     );
   }
 
-  Widget _buildCostosCard() {
-    final double rawPrice = (orden['priceRaw'] as num?)?.toDouble() ?? 0.0;
-    final String priceStr = orden['priceStr'] ?? '\$${rawPrice.toStringAsFixed(2)} MXN';
+  Widget _buildCostosCard(Map<String, dynamic> currentData) {
+    final Map<String, dynamic>? presupuesto =
+        currentData['presupuesto'] as Map<String, dynamic>?;
+
+    final double rawPrice =
+        (presupuesto?['costo_estimado'] as num?)?.toDouble() ??
+        (currentData['priceRaw'] as num?)?.toDouble() ??
+        0.0;
+
+    final String priceStr =
+        currentData['priceStr'] ?? '\$${rawPrice.toStringAsFixed(2)} MXN';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -440,26 +1204,46 @@ class OrdenesDetallesView extends StatelessWidget {
         color: const Color(0xFFEBF7EE),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Total estimado', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
-              Text(priceStr, style: const TextStyle(fontSize: 16, color: Colors.green, fontWeight: FontWeight.bold)),
-            ],
+          const Text(
+            'Total estimado',
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.green,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            priceStr,
+            style: const TextStyle(
+              fontSize: 16,
+              color: Colors.green,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildBottomActionButtons(Color accentBlue, Color primaryDark) {
+  Widget _buildBottomActionButtons(
+    BuildContext context,
+    Color accentBlue,
+    Color primaryDark,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, -2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -468,13 +1252,18 @@ class OrdenesDetallesView extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: accentBlue,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
-              onPressed: () {},
+              onPressed: () => _mostrarDialogoEstatus(context),
               icon: const Icon(Icons.assignment_turned_in_outlined, size: 16),
-              label: const Text('Actualizar Estatus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Actualizar Estatus',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -483,13 +1272,18 @@ class OrdenesDetallesView extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryDark,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
               onPressed: () {},
               icon: const Icon(Icons.edit, size: 16),
-              label: const Text('Editar Orden', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Editar Orden',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ],
