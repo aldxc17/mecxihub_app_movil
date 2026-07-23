@@ -11,12 +11,10 @@ class LoginView extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginView> {
-  // Constantes de diseño corporativo de MecXiHub
   final Color primaryDark = const Color(0xFF002244);
   final Color bgLight = const Color(0xFFF4F7FA);
   final Color accentBlue = const Color(0xFF0066FF);
 
-  // Controladores e indicadores de estado
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -132,7 +130,7 @@ class _LoginViewState extends State<LoginView> {
                       children: [
                         const Spacer(flex: 2),
 
-                        // --- LOGO Y TITULO DE MECXIHUB ---
+                        // --- LOGO Y TÍTULO ---
                         Center(
                           child: Column(
                             children: [
@@ -180,7 +178,7 @@ class _LoginViewState extends State<LoginView> {
 
                         const Spacer(flex: 2),
 
-                        // --- INPUT: CORREO ELECTRÓNICO ---
+                        // --- CORREO ELECTRÓNICO ---
                         _buildLabel('Correo electrónico'),
                         const SizedBox(height: 6),
                         _buildInputField(
@@ -231,7 +229,7 @@ class _LoginViewState extends State<LoginView> {
 
                         const SizedBox(height: 36),
 
-                        // --- BOTÓN DE ENTRAR ---
+                        // --- BOTÓN INICIAR SESIÓN ---
                         Container(
                           height: 48,
                           decoration: BoxDecoration(
