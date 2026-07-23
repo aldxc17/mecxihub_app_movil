@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -11,11 +12,18 @@ class PerfilView extends StatelessWidget {
 
   const PerfilView({
     super.key,
-    this.tallerId = 'taller_01', // Valor de respaldo por defecto
+    this.tallerId = 'taller_01',
   });
 
-  // --- SUBIR FOTO DEL TALLER EN BASE64 ---
-  Future<void> _subirFotoTaller(BuildContext context, ImageSource source) async {
+  // --- OBTENER TALLER ID GUARDADO O USAR EL DEL CONSTRUCTOR ---
+  Future<String> _getTallerIdEfectivo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getString('taller_id');
+    return (savedId != null && savedId.isNotEmpty) ? savedId : tallerId;
+  }
+
+  // --- SELECCIONAR Y SUBIR FOTO DEL TALLER ---
+  Future<void> _subirFotoTaller(BuildContext context, ImageSource source, String idActual) async {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
@@ -29,7 +37,7 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Actualizando foto del taller...'),
+            content: Text('Guardando foto del taller...'),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -41,7 +49,7 @@ class PerfilView extends StatelessWidget {
 
       await FirebaseFirestore.instance
           .collection('talleres')
-          .doc(tallerId)
+          .doc(idActual)
           .update({'foto_url': base64Image});
 
       if (context.mounted) {
@@ -64,8 +72,469 @@ class PerfilView extends StatelessWidget {
     }
   }
 
-  // --- MODAL SELECCIÓN CÁMARA O GALERÍA ---
-  void _mostrarOpcionesFotoTaller(BuildContext context) {
+  // --- 📸 SELECCIONAR Y SUBIR FOTO DE UN TRABAJADOR ---
+  Future<void> _subirFotoTrabajador({
+    required BuildContext context,
+    required ImageSource source,
+    required String tallerIdActual,
+    required int indexTrabajador,
+    required List<dynamic> equipoActual,
+  }) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(
+      source: source,
+      imageQuality: 35,
+      maxWidth: 500,
+    );
+
+    if (pickedFile == null) return;
+
+    try {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Guardando foto del trabajador...'),
+            backgroundColor: Colors.blue,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      final List<int> imageBytes = await pickedFile.readAsBytes();
+      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+
+      List<dynamic> equipoActualizado = List.from(equipoActual);
+      if (indexTrabajador < equipoActualizado.length && equipoActualizado[indexTrabajador] is Map) {
+        Map<String, dynamic> trabajadorData = Map<String, dynamic>.from(equipoActualizado[indexTrabajador]);
+        trabajadorData['foto_url'] = base64Image;
+        equipoActualizado[indexTrabajador] = trabajadorData;
+
+        await FirebaseFirestore.instance
+            .collection('talleres')
+            .doc(tallerIdActual)
+            .update({'equipo': equipoActualizado});
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('¡Foto del trabajador actualizada con éxito!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al actualizar foto del trabajador: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER ---
+  void _mostrarDetalleTaller(BuildContext context, Map<String, dynamic> tallerData) {
+    final String fotoUrl = tallerData['foto_url'] ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (modalContext) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          minChildSize: 0.4,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, controller) {
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: ListView(
+                controller: controller,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+
+                  // Encabezado con imagen del taller
+                  Center(
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        color: Colors.grey.shade200,
+                        image: fotoUrl.isNotEmpty
+                            ? (fotoUrl.startsWith('data:image')
+                                ? DecorationImage(
+                                    image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                                    fit: BoxFit.cover,
+                                  )
+                                : DecorationImage(
+                                    image: NetworkImage(fotoUrl),
+                                    fit: BoxFit.cover,
+                                  ))
+                            : null,
+                      ),
+                      child: fotoUrl.isEmpty
+                          ? const Icon(Icons.storefront, size: 50, color: Colors.blueGrey)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Nombre del Taller + Verificación
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tallerData['nombre'] ?? 'Taller MexciHub',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF002244),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      if (tallerData['verificado'] == true) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.verified, color: Colors.blue, size: 20),
+                      ]
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+
+                  // Calificación
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.star, color: Colors.amber, size: 16),
+                      Text(
+                        ' ${tallerData['rating'] ?? '4.7'}',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        ' (${tallerData['resenas_count'] ?? 0} reseñas)',
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 12),
+
+                  // Detalles Completos
+                  _buildModalDetalleItem(
+                    Icons.description_outlined,
+                    'Descripción',
+                    tallerData['descripcion'] ?? 'Sin descripción disponible.',
+                  ),
+                  _buildModalDetalleItem(
+                    Icons.location_on_outlined,
+                    'Dirección',
+                    tallerData['direccion'] ?? 'Sin dirección asignada.',
+                  ),
+                  _buildModalDetalleItem(
+                    Icons.phone_outlined,
+                    'Teléfono de contacto',
+                    tallerData['telefono'] ?? 'Sin teléfono registrado.',
+                  ),
+                  _buildModalDetalleItem(
+                    Icons.email_outlined,
+                    'Correo electrónico',
+                    tallerData['email'] ?? 'Sin correo de contacto.',
+                  ),
+                  _buildModalDetalleItem(
+                    Icons.access_time,
+                    'Horario de atención',
+                    tallerData['horario'] ?? 'No especificado.',
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildModalDetalleItem(IconData icon, String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: const Color(0xFF0066FF)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF002244), fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- ➕ AGREGAR UN NUEVO TRABAJADOR EN FIRESTORE ---
+  void _mostrarModalAgregarTrabajador(BuildContext context, String tallerIdActual) {
+    final TextEditingController nombreController = TextEditingController();
+    final TextEditingController rolController = TextEditingController();
+    bool isAdmin = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                top: 20,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Agregar Nuevo Trabajador',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF002244),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: nombreController,
+                    decoration: InputDecoration(
+                      labelText: 'Nombre completo',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: rolController,
+                    decoration: InputDecoration(
+                      labelText: 'Rol o Puesto (ej. Mecánico, Especialista)',
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      '¿Es Administrador del taller?',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    value: isAdmin,
+                    activeThumbColor: const Color(0xFF0066FF),
+                    onChanged: (bool value) {
+                      setModalState(() {
+                        isAdmin = value;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final String nombre = nombreController.text.trim();
+                        final String rol = rolController.text.trim();
+
+                        if (nombre.isEmpty || rol.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Por favor completa todos los campos.'),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                          return;
+                        }
+
+                        final Map<String, dynamic> nuevoTrabajador = {
+                          'nombre': nombre,
+                          'rol': rol,
+                          'is_admin': isAdmin,
+                          'foto_url': '',
+                        };
+
+                        try {
+                          await FirebaseFirestore.instance
+                              .collection('talleres')
+                              .doc(tallerIdActual)
+                              .update({
+                            'equipo': FieldValue.arrayUnion([nuevoTrabajador])
+                          });
+
+                          if (context.mounted) {
+                            Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('¡Trabajador registrado con éxito!'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Error al registrar trabajador: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      child: const Text(
+                        'Guardar Trabajador',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- MODAL SELECCIÓN CÁMARA / GALERÍA PARA TRABAJADOR ---
+  void _mostrarOpcionesFotoTrabajador({
+    required BuildContext context,
+    required String tallerIdActual,
+    required int indexTrabajador,
+    required List<dynamic> equipoActual,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Foto del Trabajador',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
+              const SizedBox(height: 15),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+                title: const Text('Tomar foto con la cámara'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoTrabajador(
+                    context: context,
+                    source: ImageSource.camera,
+                    tallerIdActual: tallerIdActual,
+                    indexTrabajador: indexTrabajador,
+                    equipoActual: equipoActual,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoTrabajador(
+                    context: context,
+                    source: ImageSource.gallery,
+                    tallerIdActual: tallerIdActual,
+                    indexTrabajador: indexTrabajador,
+                    equipoActual: equipoActual,
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- MODAL CÁMARA / GALERÍA PARA EL TALLER ---
+  void _mostrarOpcionesFoto(BuildContext context, String idActual) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -91,7 +560,7 @@ class PerfilView extends StatelessWidget {
                 title: const Text('Tomar foto con la cámara'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _subirFotoTaller(context, ImageSource.camera);
+                  _subirFotoTaller(context, ImageSource.camera, idActual);
                 },
               ),
               ListTile(
@@ -99,9 +568,292 @@ class PerfilView extends StatelessWidget {
                 title: const Text('Elegir de la galería'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _subirFotoTaller(context, ImageSource.gallery);
+                  _subirFotoTaller(context, ImageSource.gallery, idActual);
                 },
               ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- MODAL PARA DESPLEGAR LA LISTA DE SERVICIOS ---
+  void _mostrarModalServicios(BuildContext context, List<dynamic> serviciosList) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (modalContext) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.6,
+          minChildSize: 0.4,
+          maxChildSize: 0.85,
+          expand: false,
+          builder: (_, controller) {
+            return Container(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Servicios del taller (${serviciosList.length})',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF002244),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.pop(modalContext),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: serviciosList.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'No hay servicios registrados en este taller.',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          )
+                        : ListView.separated(
+                            controller: controller,
+                            itemCount: serviciosList.length,
+                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final item = serviciosList[index];
+                              if (item is! Map) return const SizedBox.shrink();
+
+                              final String nombre = item['nombre'] ?? 'Servicio sin nombre';
+                              final String desc = item['descripcion'] ?? 'Sin descripción';
+                              final num precio = item['precio'] ?? 0;
+                              final bool activo = item['activo'] ?? true;
+
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                                leading: const CircleAvatar(
+                                  backgroundColor: Color(0xFFE8F0FE),
+                                  child: Icon(
+                                    Icons.build_circle_outlined,
+                                    color: Color(0xFF0066FF),
+                                    size: 22,
+                                  ),
+                                ),
+                                title: Text(
+                                  nombre,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: Color(0xFF002244),
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  desc,
+                                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '\$$precio',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: Colors.green,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: activo ? Colors.green.shade50 : Colors.red.shade50,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        activo ? 'Disponible' : 'Inactivo',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: activo ? Colors.green : Colors.red,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    )
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- MODAL DETALLES TRABAJADOR ---
+  void _mostrarDetalleMiembro({
+    required BuildContext context,
+    required Map<String, dynamic> miembro,
+    required String tallerIdActual,
+    required int indexTrabajador,
+    required List<dynamic> equipoActual,
+  }) {
+    final String nombre = miembro['nombre'] ?? 'Sin Nombre';
+    final String rol = miembro['rol'] ?? 'Mecánico';
+    final bool isAdmin = miembro['is_admin'] == true || rol.toLowerCase().contains('admin');
+    final String fotoUrl = miembro['foto_url'] ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _mostrarOpcionesFotoTrabajador(
+                    context: context,
+                    tallerIdActual: tallerIdActual,
+                    indexTrabajador: indexTrabajador,
+                    equipoActual: equipoActual,
+                  );
+                },
+                child: Stack(
+                  children: [
+                    Container(
+                      width: 85,
+                      height: 85,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFE8F0FE),
+                        image: fotoUrl.isNotEmpty
+                            ? (fotoUrl.startsWith('data:image')
+                                ? DecorationImage(
+                                    image: MemoryImage(
+                                      base64Decode(fotoUrl.split(',').last),
+                                    ),
+                                    fit: BoxFit.cover,
+                                  )
+                                : DecorationImage(
+                                    image: NetworkImage(fotoUrl),
+                                    fit: BoxFit.cover,
+                                  ))
+                            : null,
+                      ),
+                      child: fotoUrl.isEmpty
+                          ? const Icon(Icons.person, size: 48, color: Color(0xFF0066FF))
+                          : null,
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: const Color(0xFF0066FF),
+                        child: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Text(
+                nombre,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+
+              Text(
+                rol,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black54,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isAdmin ? const Color(0xFFE8F0FE) : Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isAdmin ? Colors.blue.shade200 : Colors.grey.shade300,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isAdmin ? Icons.admin_panel_settings : Icons.badge_outlined,
+                      size: 14,
+                      color: isAdmin ? Colors.blue : Colors.grey.shade700,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      isAdmin ? 'Administrador del Taller' : 'Integrante del Equipo',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isAdmin ? Colors.blue : Colors.grey.shade700,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
             ],
           ),
         );
@@ -115,120 +867,116 @@ class PerfilView extends StatelessWidget {
     const Color bgLight = Color(0xFFF4F7FA);
     const Color accentBlue = Color(0xFF0066FF);
 
-    return Scaffold(
-      backgroundColor: primaryDark,
-      drawer: const CustomDrawer(),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            const CustomHeader(),
-            const SizedBox(height: 8),
+    return FutureBuilder<String>(
+      future: _getTallerIdEfectivo(),
+      builder: (context, idSnapshot) {
+        final String targetTallerId = idSnapshot.data ?? tallerId;
 
-            // CONTENEDOR BLANCO CON STREAMBUILDER EN TIEMPO REAL
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(color: bgLight),
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
-                  ),
-                  child: StreamBuilder<DocumentSnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('talleres')
-                        .doc(tallerId) // 👈 Consume dinómicamente el taller logueado
-                        .snapshots(),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
+        return Scaffold(
+          backgroundColor: primaryDark,
+          drawer: const CustomDrawer(),
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                const CustomHeader(),
+                const SizedBox(height: 8),
 
-                      if (!snapshot.hasData || !snapshot.data!.exists) {
-                        return Center(
-                          child: Text(
-                            'No se encontró información para el taller: $tallerId',
-                            style: const TextStyle(color: Colors.black54),
-                          ),
-                        );
-                      }
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    decoration: const BoxDecoration(color: bgLight),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(28),
+                        topRight: Radius.circular(28),
+                      ),
+                      child: StreamBuilder<DocumentSnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('talleres')
+                            .doc(targetTallerId)
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const Center(child: CircularProgressIndicator());
+                          }
 
-                      final Map<String, dynamic> tallerData =
-                          snapshot.data!.data() as Map<String, dynamic>;
+                          Map<String, dynamic> tallerData = {};
+                          if (snapshot.hasData && snapshot.data!.exists) {
+                            tallerData = snapshot.data!.data() as Map<String, dynamic>;
+                          }
 
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10.0, vertical: 12.0),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: const [
-                                    Text(
-                                      'Perfil del taller',
-                                      style: TextStyle(
-                                        color: Colors.black,
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                          return SingleChildScrollView(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: const [
+                                        Text(
+                                          'Perfil del taller',
+                                          style: TextStyle(
+                                            color: Colors.black,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        SizedBox(height: 2),
+                                        Text(
+                                          'Administra la información de tu taller.',
+                                          style: TextStyle(
+                                            color: Colors.black54,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'Administra la información de tu taller.',
-                                      style: TextStyle(
-                                        color: Colors.black54,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+
+                                _buildMainTallerCard(
+                                  context,
+                                  tallerData,
+                                  targetTallerId,
+                                  accentBlue,
+                                  primaryDark,
+                                ),
+                                const SizedBox(height: 14),
+
+                                _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark),
+                                const SizedBox(height: 14),
+
+                                _buildEquipoCard(context, tallerData, targetTallerId, accentBlue, primaryDark),
+                                const SizedBox(height: 14),
+
+                                _buildPlanCard(tallerData, accentBlue),
+                                const SizedBox(height: 14),
+                              ],
                             ),
-
-                            // 1. CARD PRINCIPAL DEL TALLER
-                            _buildMainTallerCard(
-                              context,
-                              tallerData,
-                              accentBlue,
-                              primaryDark,
-                            ),
-                            const SizedBox(height: 14),
-
-                            // 2. SECCIÓN: INFORMACIÓN DEL TALLER
-                            _buildInfoTallerCard(tallerData, accentBlue, primaryDark),
-                            const SizedBox(height: 14),
-
-                            // 3. SECCIÓN: EQUIPO DE TRABAJO
-                            _buildEquipoCard(tallerData, accentBlue, primaryDark),
-                            const SizedBox(height: 14),
-
-                            // 4. SECCIÓN: PLAN Y SUSCRIPCIÓN
-                            _buildPlanCard(tallerData, accentBlue),
-                            const SizedBox(height: 14),
-                          ],
-                        ),
-                      );
-                    },
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: const CustomBottomBar(currentIndex: 5),
+          ),
+          bottomNavigationBar: const CustomBottomBar(currentIndex: 5),
+        );
+      },
     );
   }
 
-  // --- 1. TARJETA PRINCIPAL DEL TALLER ---
+  // --- TARJETA PRINCIPAL DEL TALLER (CON EVENTO TAP PARA VER
   Widget _buildMainTallerCard(
     BuildContext context,
     Map<String, dynamic> tallerData,
+    String idActual,
     Color accentBlue,
     Color primaryDark,
   ) {
@@ -249,9 +997,9 @@ class PerfilView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Imagen con selector de foto
+          // Foto de taller (Mantiene la función para cambiar foto)
           GestureDetector(
-            onTap: () => _mostrarOpcionesFotoTaller(context),
+            onTap: () => _mostrarOpcionesFoto(context, idActual),
             child: Stack(
               children: [
                 Container(
@@ -296,76 +1044,80 @@ class PerfilView extends StatelessWidget {
           ),
           const SizedBox(width: 12),
 
-          // Detalles textuales dinámicos
+          // Información central (Hacer clic abre el modal extendido completo)
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tallerData['nombre'] ?? 'Taller Sin Nombre',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: Color(0xFF002244),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _mostrarDetalleTaller(context, tallerData),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tallerData['nombre'] ?? 'Taller MecxiHub',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: Color(0xFF002244),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    if (tallerData['verificado'] == true) ...[
-                      const SizedBox(width: 4),
-                      const Icon(Icons.verified, color: Colors.blue, size: 16),
-                    ]
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(Icons.star, color: Colors.amber, size: 14),
-                    Text(
-                      ' ${tallerData['rating'] ?? 5.0}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      ' (${tallerData['resenas_count'] ?? 0} reseñas)',
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _buildMiniDetailRow(
-                  Icons.location_on_outlined,
-                  tallerData['direccion'] ?? 'Sin dirección especificada',
-                ),
-                _buildMiniDetailRow(
-                  Icons.phone_outlined,
-                  tallerData['telefono'] ?? 'Sin teléfono',
-                ),
-                _buildMiniDetailRow(
-                  Icons.email_outlined,
-                  tallerData['email'] ?? 'Sin correo',
-                ),
-              ],
+                      if (tallerData['verificado'] == true) ...[
+                        const SizedBox(width: 4),
+                        const Icon(Icons.verified, color: Colors.blue, size: 16),
+                      ]
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      const Icon(Icons.star, color: Colors.amber, size: 14),
+                      Text(
+                        ' ${tallerData['rating'] ?? '4.7'}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        ' (${tallerData['resenas_count'] ?? 0} reseñas)',
+                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _buildMiniDetailRow(
+                    Icons.location_on_outlined,
+                    tallerData['direccion'] ?? 'Sin dirección asignada',
+                  ),
+                  _buildMiniDetailRow(
+                    Icons.phone_outlined,
+                    tallerData['telefono'] ?? 'Sin teléfono',
+                  ),
+                  _buildMiniDetailRow(
+                    Icons.email_outlined,
+                    tallerData['email'] ?? 'Sin correo de contacto',
+                  ),
+                ],
+              ),
             ),
           ),
 
-          // Botón Editar Perfil
+          // Botón Ver / Editar completo
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               side: BorderSide(color: Colors.grey.shade300),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            onPressed: () {},
+            onPressed: () => _mostrarDetalleTaller(context, tallerData),
             child: Row(
               children: [
-                Icon(Icons.edit_outlined, size: 12, color: accentBlue),
+                Icon(Icons.visibility_outlined, size: 12, color: accentBlue),
                 const SizedBox(width: 2),
                 Text(
-                  'Editar',
+                  'Ver todo',
                   style: TextStyle(
                     fontSize: 10,
                     color: primaryDark,
@@ -400,14 +1152,24 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- 2. INFORMACIÓN COMPLETA DEL TALLER ---
-  Widget _buildInfoTallerCard(
-    Map<String, dynamic> tallerData,
-    Color accentBlue,
-    Color primaryDark,
-  ) {
-    final List<dynamic> especialidades =
-        tallerData['especialidades'] as List<dynamic>? ?? [];
+  // --- INFORMACIÓN GENERAL DEL TALLER ---
+  Widget _buildInfoTallerCard(BuildContext context, Map<String, dynamic> tallerData, Color accentBlue, Color primaryDark) {
+    final dynamic rawEspecialidades = tallerData['especialidades'];
+    List<dynamic> especialidades = [];
+    if (rawEspecialidades is List) {
+      especialidades = rawEspecialidades;
+    }
+
+    final dynamic rawServicios = tallerData['servicios_count'];
+    List<dynamic> serviciosList = [];
+    int totalServicios = 0;
+
+    if (rawServicios is List) {
+      serviciosList = rawServicios;
+      totalServicios = serviciosList.length;
+    } else if (rawServicios is int) {
+      totalServicios = rawServicios;
+    }
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -420,27 +1182,13 @@ class PerfilView extends StatelessWidget {
               SizedBox(width: 6),
               Text(
                 'Información del taller',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: Color(0xFF002244),
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244)),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          _buildInfoRowItem(
-            Icons.badge_outlined,
-            'Nombre del taller',
-            tallerData['nombre'] ?? '',
-          ),
-          _buildInfoRowItem(
-            Icons.description_outlined,
-            'Descripción',
-            tallerData['descripcion'] ?? 'Sin descripción.',
-          ),
-
-          // Especialidades con Badges Dinámicos
+          _buildInfoRowItem(Icons.badge_outlined, 'Nombre del taller', tallerData['nombre'] ?? 'Taller MexciHub'),
+          _buildInfoRowItem(Icons.description_outlined, 'Descripción', tallerData['descripcion'] ?? 'Sin descripción disponible.'),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8.0),
             child: Row(
@@ -448,43 +1196,28 @@ class PerfilView extends StatelessWidget {
               children: [
                 const Icon(Icons.bolt, size: 14, color: Colors.grey),
                 const SizedBox(width: 8),
-                const SizedBox(
-                  width: 100,
-                  child: Text(
-                    'Especialidades',
-                    style: TextStyle(fontSize: 11, color: Colors.black54),
-                  ),
-                ),
+                const SizedBox(width: 100, child: Text('Especialidades', style: TextStyle(fontSize: 11, color: Colors.black54))),
                 Expanded(
                   child: Wrap(
                     spacing: 4,
                     runSpacing: 4,
-                    children: especialidades
-                        .map((esp) => _buildChip(esp.toString()))
-                        .toList(),
+                    children: especialidades.isEmpty
+                        ? [const Text('Sin especialidades', style: TextStyle(fontSize: 10, color: Colors.grey))]
+                        : especialidades.map((esp) => _buildChip(esp.toString())).toList(),
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 14,
-                  color: Color.fromARGB(255, 158, 158, 158),
-                ),
+                const Icon(Icons.chevron_right, size: 14, color: Colors.grey),
               ],
             ),
           ),
-
+          _buildInfoRowItem(Icons.access_time, 'Horario de atención', tallerData['horario'] ?? 'No especificado', hasArrow: true),
           _buildInfoRowItem(
-            Icons.access_time,
-            'Horario de atención',
-            tallerData['horario'] ?? 'No especificado',
-            hasArrow: true,
-          ),
-          _buildInfoRowItem(
-            Icons.handyman_outlined,
-            'Servicios que ofreces',
-            'Ver todos (${tallerData['servicios_count'] ?? 0})',
-            hasArrow: true,
+            Icons.handyman_outlined, 
+            'Servicios que ofreces', 
+            'Ver todos ($totalServicios)', 
+            hasArrow: true, 
             colorValue: accentBlue,
+            onTap: () => _mostrarModalServicios(context, serviciosList),
           ),
         ],
       ),
@@ -492,38 +1225,33 @@ class PerfilView extends StatelessWidget {
   }
 
   Widget _buildInfoRowItem(
-    IconData icon,
-    String label,
+    IconData icon, 
+    String label, 
     String value, {
-    bool hasArrow = false,
+    bool hasArrow = false, 
     Color? colorValue,
+    VoidCallback? onTap,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 14, color: Colors.grey),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: colorValue ?? const Color(0xFF002244),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 14, color: Colors.grey),
+            const SizedBox(width: 8),
+            SizedBox(width: 100, child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54))),
+            Expanded(
+              child: Text(
+                value,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colorValue ?? const Color(0xFF002244)),
               ),
             ),
-          ),
-          if (hasArrow) const Icon(Icons.chevron_right, size: 14, color: Colors.grey),
-        ],
+            if (hasArrow) const Icon(Icons.chevron_right, size: 14, color: Colors.grey),
+          ],
+        ),
       ),
     );
   }
@@ -531,29 +1259,20 @@ class PerfilView extends StatelessWidget {
   Widget _buildChip(String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F7FA),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 9,
-          color: Colors.black87,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFF4F7FA), borderRadius: BorderRadius.circular(6)),
+      child: Text(label, style: const TextStyle(fontSize: 9, color: Colors.black87, fontWeight: FontWeight.w500)),
     );
   }
 
-  // --- 3. EQUIPO DE TRABAJO ---
+  // --- SECCIÓN DINÁMICA: EQUIPO DE TRABAJO ---
   Widget _buildEquipoCard(
-    Map<String, dynamic> tallerData,
-    Color accentBlue,
+    BuildContext context, 
+    Map<String, dynamic> tallerData, 
+    String tallerIdActual,
+    Color accentBlue, 
     Color primaryDark,
   ) {
-    final List<dynamic> equipoList =
-        tallerData['equipo'] as List<dynamic>? ?? [];
+    final List<dynamic> equipoList = tallerData['equipo'] as List<dynamic>? ?? [];
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -565,14 +1284,7 @@ class PerfilView extends StatelessWidget {
             children: const [
               Icon(Icons.people_outlined, color: Color(0xFF002244), size: 16),
               SizedBox(width: 6),
-              Text(
-                'Equipo de trabajo',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: Color(0xFF002244),
-                ),
-              ),
+              Text('Equipo de trabajo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244))),
             ],
           ),
           const SizedBox(height: 8),
@@ -581,40 +1293,48 @@ class PerfilView extends StatelessWidget {
             runSpacing: 16,
             alignment: WrapAlignment.start,
             children: [
-              // Mapeo dinámico de mecánicos/administradores del taller
-              ...equipoList.map((miembro) {
-                final String nombre = miembro['nombre'] ?? 'Sin Nombre';
-                final String rol = miembro['rol'] ?? 'Mecánico';
-                final bool isAdmin = miembro['is_admin'] == true;
+              ...List.generate(equipoList.length, (index) {
+                final miembro = equipoList[index];
+                if (miembro is! Map) return const SizedBox.shrink();
+                final Map<String, dynamic> dataMiembro = Map<String, dynamic>.from(miembro);
+                final String nombre = dataMiembro['nombre'] ?? 'Sin Nombre';
+                final String rol = dataMiembro['rol'] ?? 'Mecánico';
+                final bool isAdmin = dataMiembro['is_admin'] == true || rol.toLowerCase().contains('admin');
+                final String fotoUrl = dataMiembro['foto_url'] ?? '';
 
-                return SizedBox(
-                  width: 75,
-                  child: _buildMiembroAvatar(nombre, rol, isAdmin),
+                return InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _mostrarDetalleMiembro(
+                    context: context, 
+                    miembro: dataMiembro,
+                    tallerIdActual: tallerIdActual,
+                    indexTrabajador: index,
+                    equipoActual: equipoList,
+                  ),
+                  child: SizedBox(
+                    width: 75,
+                    child: _buildMiembroAvatar(nombre, rol, isAdmin, fotoUrl),
+                  ),
                 );
               }),
 
-              // Botón Agregar Mecánico
-              SizedBox(
-                width: 75,
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: const Color(0xFFE8F0FE),
-                      child: Icon(Icons.add, color: accentBlue, size: 20),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Agregar',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                    ),
-                    const Text(
-                      'mecánico',
-                      style: TextStyle(fontSize: 9, color: Colors.grey),
-                      maxLines: 1,
-                    ),
-                  ],
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _mostrarModalAgregarTrabajador(context, tallerIdActual),
+                child: SizedBox(
+                  width: 75,
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: const Color(0xFFE8F0FE),
+                        child: Icon(Icons.add, color: accentBlue, size: 20),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('Agregar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                      const Text('mecánico', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -624,13 +1344,30 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  Widget _buildMiembroAvatar(String nombre, String rol, bool isAdmin) {
+  Widget _buildMiembroAvatar(String nombre, String rol, bool isAdmin, String fotoUrl) {
     return Column(
       children: [
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: Colors.grey.shade200,
-          child: const Icon(Icons.person, color: Colors.grey),
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.grey.shade200,
+            image: fotoUrl.isNotEmpty
+                ? (fotoUrl.startsWith('data:image')
+                    ? DecorationImage(
+                        image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                        fit: BoxFit.cover,
+                      )
+                    : DecorationImage(
+                        image: NetworkImage(fotoUrl),
+                        fit: BoxFit.cover,
+                      ))
+                : null,
+          ),
+          child: fotoUrl.isEmpty
+              ? const Icon(Icons.person, color: Colors.grey, size: 24)
+              : null,
         ),
         const SizedBox(height: 6),
         Text(
@@ -650,7 +1387,7 @@ class PerfilView extends StatelessWidget {
             rol,
             style: TextStyle(
               fontSize: 8,
-              color: isAdmin ? Colors.blue : Colors.grey,
+              color: isAdmin ? Colors.blue : Colors.grey.shade700,
               fontWeight: FontWeight.bold,
             ),
             maxLines: 1,
@@ -661,17 +1398,15 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- 4. PLAN Y SUSCRIPCIÓN CON PARSEO SEGURO DE FECHA ---
+  // --- SECCIÓN DINÁMICA: PLAN Y SUSCRIPCIÓN ---
   Widget _buildPlanCard(Map<String, dynamic> tallerData, Color accentBlue) {
-    final Map<String, dynamic>? planMap =
-        tallerData['plan'] as Map<String, dynamic>?;
+    final Map<String, dynamic> planMap = Map<String, dynamic>.from(tallerData['plan'] as Map? ?? {});
 
-    final String planNombre = planMap?['nombre'] ?? 'Plan Básico';
-    final String planEstado = planMap?['estado'] ?? 'Activo';
+    final String planNombre = planMap['nombre'] ?? 'Plan Estándar';
+    final String planEstado = planMap['estado'] ?? 'Activo';
 
-    // Manejo de Timestamp o String
-    final dynamic rawVencimiento = planMap?['fecha_vencimiento'];
-    String vencimiento = 'N/A';
+    final dynamic rawVencimiento = planMap['fecha_vencimiento'];
+    String vencimientoTexto = 'No disponible';
 
     if (rawVencimiento is Timestamp) {
       final DateTime dt = rawVencimiento.toDate();
@@ -679,9 +1414,9 @@ class PerfilView extends StatelessWidget {
         'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
       ];
-      vencimiento = '${dt.day} de ${meses[dt.month - 1]} de ${dt.year}';
+      vencimientoTexto = '${dt.day} de ${meses[dt.month - 1]} de ${dt.year}';
     } else if (rawVencimiento is String) {
-      vencimiento = rawVencimiento;
+      vencimientoTexto = rawVencimiento;
     }
 
     return Container(
@@ -694,14 +1429,7 @@ class PerfilView extends StatelessWidget {
             children: const [
               Icon(Icons.workspace_premium_outlined, color: Colors.amber, size: 16),
               SizedBox(width: 6),
-              Text(
-                'Plan y suscripción',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: Color(0xFF002244),
-                ),
-              ),
+              Text('Plan y suscripción', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244))),
             ],
           ),
           const SizedBox(height: 12),
@@ -713,37 +1441,17 @@ class PerfilView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        planNombre,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: Colors.purple,
-                        ),
-                      ),
+                      Text(planNombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.purple)),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.purple.shade50,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          planEstado,
-                          style: const TextStyle(
-                            color: Colors.purple,
-                            fontSize: 8,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(6)),
+                        child: Text(planEstado, style: const TextStyle(color: Colors.purple, fontSize: 8, fontWeight: FontWeight.bold)),
                       )
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'Vence el $vencimiento',
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
-                  ),
+                  Text('Vence el $vencimientoTexto', style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
               OutlinedButton(
@@ -756,14 +1464,7 @@ class PerfilView extends StatelessWidget {
                   children: [
                     Icon(Icons.card_membership_outlined, size: 14, color: accentBlue),
                     const SizedBox(width: 4),
-                    const Text(
-                      'Administrar suscripción',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF002244),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const Text('Administrar suscripción', style: TextStyle(fontSize: 10, color: Color(0xFF002244), fontWeight: FontWeight.bold)),
                   ],
                 ),
               )
