@@ -40,7 +40,7 @@ class CustomBottomBar extends StatelessWidget {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const DashboardView(),
+                        builder: (context) => const DashboardView(tallerId: 'taller_01',),
                       ),
                     );
                   }

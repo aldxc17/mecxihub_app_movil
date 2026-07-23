@@ -1,6 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
+import 'package:mecxihub_app_movil/view/auth/login_view.dart'; //
 import 'firebase_options.dart';
 
 void main() async {
@@ -23,7 +23,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: false,
       ),
-      home: const DashboardView(),
+      home: const LoginView(),
     );
   }
 }
