@@ -5,7 +5,8 @@ import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class DashboardView extends StatefulWidget {
-  const DashboardView({super.key, String tallerId = 'taller_01'});
+  final String tallerId; 
+  const DashboardView({super.key, this.tallerId = 'taller_01'});
 
   @override
   State<DashboardView> createState() => _DashboardViewState();

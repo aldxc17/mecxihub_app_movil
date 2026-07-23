@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
-import 'package:mecxihub_app_movil/view/perfil/perfil_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart'; // Ajusta la ruta si es necesario
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -28,7 +28,7 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
-  // --- LÓGICA DE INICIO DE SESIÓN CON FIRESTORE ---
+  // --- MÉTODO: LÓGICA DE INICIO DE SESIÓN CON FIRESTORE Y PREFERENCES ---
   Future<void> _iniciarSesion() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -71,17 +71,12 @@ class _LoginViewState extends State<LoginView> {
         return;
       }
 
-      // 2. Navegar a PerfilView pasando el tallerId
-      if (mounted) {
-        _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
+      // 2. Guardar la sesión activa localmente en el dispositivo
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('taller_id', tallerId);
+      await prefs.setBool('is_logged_in', true);
 
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => PerfilView(tallerId: tallerId),
-          ),
-        );
-      }
+      // 3. Redirigir al DashboardView pasando el tallerId
       if (mounted) {
         _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
 
@@ -204,7 +199,7 @@ class _LoginViewState extends State<LoginView> {
 
                         const SizedBox(height: 22),
 
-                        // --- CONTRASEÑA ---
+                        // --- INPUT: CONTRASEÑA ---
                         _buildLabel('Contraseña'),
                         const SizedBox(height: 6),
                         _buildInputField(
@@ -289,6 +284,8 @@ class _LoginViewState extends State<LoginView> {
       ),
     );
   }
+
+  // --- COMPONENTES VISUALES ---
 
   Widget _buildLabel(String text) {
     return Text(
