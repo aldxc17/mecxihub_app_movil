@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
+import 'package:mecxihub_app_movil/view/perfil/perfil_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -8,16 +11,107 @@ class LoginView extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginView> {
-  // Constantes de diseño corporativo de MecXiHub
   final Color primaryDark = const Color(0xFF002244);
   final Color bgLight = const Color(0xFFF4F7FA);
   final Color accentBlue = const Color(0xFF0066FF);
 
-  // Controladores e indicadores de estado
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  // --- LÓGICA DE INICIO DE SESIÓN CON FIRESTORE ---
+  Future<void> _iniciarSesion() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    final String inputEmail = _emailController.text.trim();
+    final String inputPassword = _passwordController.text.trim();
+
+    try {
+      // 1. Buscar coincidencia en la colección 'usuarios'
+      final QuerySnapshot userQuery = await FirebaseFirestore.instance
+          .collection('usuarios')
+          .where('email', isEqualTo: inputEmail)
+          .where('password', isEqualTo: inputPassword)
+          .limit(1)
+          .get();
+
+      if (userQuery.docs.isEmpty) {
+        if (mounted) {
+          _mostrarSnackBar('Correo o contraseña incorrectos.', Colors.red);
+        }
+        return;
+      }
+
+      final userData = userQuery.docs.first.data() as Map<String, dynamic>;
+
+      if (userData['activo'] == false) {
+        if (mounted) {
+          _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
+        }
+        return;
+      }
+
+      final String? tallerId = userData['taller_id'];
+
+      if (tallerId == null || tallerId.isEmpty) {
+        if (mounted) {
+          _mostrarSnackBar('El usuario no tiene un taller asignado.', Colors.orange);
+        }
+        return;
+      }
+
+      // 2. Navegar a PerfilView pasando el tallerId
+      if (mounted) {
+        _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => PerfilView(tallerId: tallerId),
+          ),
+        );
+      }
+      if (mounted) {
+        _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => DashboardView(tallerId: tallerId),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        _mostrarSnackBar('Error de conexión: $e', Colors.red);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _mostrarSnackBar(String mensaje, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: color,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,31 +135,24 @@ class _LoginViewState extends State<LoginView> {
                       children: [
                         const Spacer(flex: 2),
 
-                        // --- LOGO Y TITULO DE MECXIHUB ---
+                        // --- LOGO Y TÍTULO ---
                         Center(
                           child: Column(
                             children: [
-                              // Logo con degradado llamativo en los colores de MecXiHub
                               Container(
                                 height: 85,
                                 width: 85,
-                                decoration: BoxDecoration(
+                                decoration: const BoxDecoration(
                                   color: Color.fromRGBO(254, 255, 255, 1),
                                   shape: BoxShape.circle,
                                 ),
-                                child:
-                                Image.asset(
+                                child: Image.asset(
                                   'assets/images/logo.png',
-
                                   height: 35,
-
                                   fit: BoxFit.contain,
-
                                   errorBuilder: (context, error, stackTrace) => const Icon(
                                     Icons.build_circle,
-
                                     color: Colors.orange,
-
                                     size: 28,
                                   ),
                                 ),
@@ -84,7 +171,7 @@ class _LoginViewState extends State<LoginView> {
                               const Text(
                                 'Gestión inteligente para tu taller mecánico',
                                 style: TextStyle(
-                                  color: Colors.white, // Blanco brillante texturizado
+                                  color: Colors.white,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -93,10 +180,10 @@ class _LoginViewState extends State<LoginView> {
                             ],
                           ),
                         ),
-                        
+
                         const Spacer(flex: 2),
 
-                        // --- INPUT: CORREO ELECTRÓNICO ---
+                        // --- CORREO ELECTRÓNICO ---
                         _buildLabel('Correo electrónico'),
                         const SizedBox(height: 6),
                         _buildInputField(
@@ -104,30 +191,40 @@ class _LoginViewState extends State<LoginView> {
                           hint: 'ejemplo@mecxihub.com',
                           icon: Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Ingresa tu correo';
+                            }
+                            if (!value.contains('@')) {
+                              return 'Ingresa un correo válido';
+                            }
+                            return null;
+                          },
                         ),
-                        
+
                         const SizedBox(height: 22),
 
-                        // --- INPUT: CONTRASEÑA ---
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _buildLabel('Contraseña')
-                          ],
-                        ),
+                        // --- CONTRASEÑA ---
+                        _buildLabel('Contraseña'),
                         const SizedBox(height: 6),
                         _buildInputField(
                           controller: _passwordController,
                           hint: 'Ingresa tu contraseña',
                           icon: Icons.lock_outline,
                           isObscure: !_isPasswordVisible,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Ingresa tu contraseña';
+                            }
+                            return null;
+                          },
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _isPasswordVisible 
-                                  ? Icons.visibility_off_rounded 
+                              _isPasswordVisible
+                                  ? Icons.visibility_off_rounded
                                   : Icons.visibility_rounded,
                               size: 18,
-                              color: Colors.white, // Ojo en blanco puro para que se vea
+                              color: Colors.white,
                             ),
                             onPressed: () {
                               setState(() => _isPasswordVisible = !_isPasswordVisible);
@@ -137,7 +234,7 @@ class _LoginViewState extends State<LoginView> {
 
                         const SizedBox(height: 36),
 
-                        // --- BOTÓN DE ENTRAR ---
+                        // --- BOTÓN INICIAR SESIÓN ---
                         Container(
                           height: 48,
                           decoration: BoxDecoration(
@@ -159,19 +256,24 @@ class _LoginViewState extends State<LoginView> {
                               ),
                               elevation: 0,
                             ),
-                            onPressed: () {
-                              if (_formKey.currentState!.validate()) {
-                                // Lógica de auth
-                              }
-                            },
-                            child: const Text(
-                              'Iniciar Sesión',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
+                            onPressed: _isLoading ? null : _iniciarSesion,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Iniciar Sesión',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
                           ),
                         ),
 
@@ -188,14 +290,12 @@ class _LoginViewState extends State<LoginView> {
     );
   }
 
-  // --- COMPONENTES VISUALES CORREGIDOS CON ALTO CONTRASTE ---
-
   Widget _buildLabel(String text) {
     return Text(
       text,
       style: const TextStyle(
         fontSize: 14,
-        color: Colors.white, // Cambiado a Blanco Puro para visibilidad total
+        color: Colors.white,
         fontWeight: FontWeight.bold,
       ),
     );
@@ -208,29 +308,30 @@ class _LoginViewState extends State<LoginView> {
     bool isObscure = false,
     Widget? suffixIcon,
     TextInputType keyboardType = TextInputType.text,
+    String? Function(String?)? validator,
   }) {
     return Container(
-      height: 46,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12), // Más sólido el fondo del input
+        color: Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25), // Borde más marcado para dar estructura
+          color: Colors.white.withValues(alpha: 0.25),
           width: 1.2,
         ),
       ),
-      padding: const EdgeInsets.only(left: 12, right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: Colors.white), // Icono izquierdo en blanco puro
+          Icon(icon, size: 16, color: Colors.white),
           const SizedBox(width: 10),
           Expanded(
             child: TextFormField(
               controller: controller,
               obscureText: isObscure,
               keyboardType: keyboardType,
+              validator: validator,
               style: const TextStyle(
-                color: Colors.white, // El texto que escribe el usuario ahora resalta al 100%
+                color: Colors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -238,16 +339,17 @@ class _LoginViewState extends State<LoginView> {
               decoration: InputDecoration(
                 hintText: hint,
                 hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.45), // Hint mucho más visible
+                  color: Colors.white.withValues(alpha: 0.45),
                   fontSize: 12,
                 ),
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                errorStyle: const TextStyle(height: 0, fontSize: 0),
               ),
             ),
           ),
-          ?suffixIcon,
+          if (suffixIcon != null) suffixIcon,
         ],
       ),
     );
