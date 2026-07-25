@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/asistente_ia/asistente_ia_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class DashboardView extends StatefulWidget {
-  final String tallerId; 
+  final String tallerId;
   const DashboardView({super.key, this.tallerId = 'taller_01'});
 
   @override
@@ -13,80 +15,240 @@ class DashboardView extends StatefulWidget {
 }
 
 class _DashboardViewState extends State<DashboardView> {
-  // Estado para controlar la expansión de la lista de reseñas
+  // Estado para expandir o contraer la lista de reseñas
   bool _showAllReviews = false;
 
-  // Lista simulada de reseñas recibidas
-  final List<Map<String, dynamic>> _reviewsList = [
-    {
-      'nombre': 'Carlos Ramírez',
-      'fecha': 'Hoy',
-      'estrellas': 5,
-      'comentario':
-          'Excelente servicio, muy profesionales y rápidos. 100% recomendados.',
-    },
-    {
-      'nombre': 'María López',
-      'fecha': 'Hoy',
-      'estrellas': 5,
-      'comentario':
-          'Muy buena atención al cliente. Dejaron mi motor como nuevo.',
-    },
-    {
-      'nombre': 'Jorge Hernández',
-      'fecha': 'Hoy',
-      'estrellas': 4,
-      'comentario': 'Buen trabajo en la suspensión. Todo a tiempo.',
-    },
-    {
-      'nombre': 'Ana Martínez',
-      'fecha': 'Hace 4 días',
-      'estrellas': 5,
-      'comentario':
-          'El presupuesto con la IA fue bastante acertado. Gran innovación.',
-    },
-    {
-      'nombre': 'Roberto Gómez',
-      'fecha': 'Hace 5 días',
-      'estrellas': 5,
-      'comentario': 'Servicio transparente y de excelente calidad.',
-    },
-    {
-      'nombre': 'Lucía Morales',
-      'fecha': 'Hace 1 semana',
-      'estrellas': 4,
-      'comentario': 'Atención rápida para el cambio de balatas.',
-    },
-    // --- RESEÑAS ADICIONALES (Ocultas inicialmente) ---
-    {
-      'nombre': 'Fernando Ruiz',
-      'fecha': 'Hace 1 semana',
-      'estrellas': 5,
-      'comentario': 'Taller limpio y entrega puntual de la unidad.',
-    },
-    {
-      'nombre': 'Patricia Castro',
-      'fecha': 'Hace 2 semanas',
-      'estrellas': 5,
-      'comentario': 'Resolvemos todos los detalles mecánicos en un solo lugar.',
-    },
-  ];
+  // --- OBTENER TALLER ID DE SHAREDPREFERENCES ---
+  Future<String> _getTallerIdEfectivo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getString('taller_id');
+    return (savedId != null && savedId.isNotEmpty) ? savedId : widget.tallerId;
+  }
+
+  // --- OBTENER NOMBRE DEL TALLER ---
+  Future<String> _getNombreTaller(String tallerId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedName = prefs.getString('nombre_taller');
+      if (savedName != null && savedName.isNotEmpty) {
+        return savedName;
+      }
+
+      final doc = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerId)
+          .get();
+
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
+        return data['nombre'] ?? data['nombre_taller'] ?? 'Tu Taller';
+      }
+    } catch (_) {}
+    return 'Tu Taller';
+  }
+
+  // --- FORMATEADOR DE FECHA DE RESEÑA O RESPUESTA ---
+  String _formatearFechaResena(dynamic fechaRaw) {
+    if (fechaRaw is Timestamp) {
+      final DateTime dt = fechaRaw.toDate();
+      final DateTime ahora = DateTime.now();
+      final Duration diferencia = ahora.difference(dt);
+
+      if (dt.day == ahora.day && dt.month == ahora.month && dt.year == ahora.year) {
+        return 'Hoy';
+      } else if (diferencia.inDays == 1) {
+        return 'Ayer';
+      } else if (diferencia.inDays < 7) {
+        return 'Hace ${diferencia.inDays} días';
+      } else if (diferencia.inDays < 30) {
+        final int semanas = (diferencia.inDays / 7).floor();
+        return 'Hace $semanas ${semanas == 1 ? 'semana' : 'semanas'}';
+      } else {
+        return '${dt.day}/${dt.month}/${dt.year}';
+      }
+    }
+    return fechaRaw?.toString() ?? 'Hace un momento';
+  }
+
+  // --- MODAL PARA COMENTAR O EDITAR RESPUESTA DE LA RESEÑA ---
+  void _mostrarModalResponderResena({
+    required BuildContext context,
+    required String resenaDocId,
+    required String clienteNombre,
+    String? respuestaExistente,
+  }) {
+    final TextEditingController respuestaController =
+        TextEditingController(text: respuestaExistente ?? '');
+    bool isSaving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                top: 20,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+
+                  Row(
+                    children: [
+                      const Icon(Icons.mode_comment_outlined, color: Color(0xFF0066FF)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          respuestaExistente != null
+                              ? 'Editar respuesta a $clienteNombre'
+                              : 'Comentar reseña de $clienteNombre',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF002244),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: respuestaController,
+                    maxLines: 4,
+                    maxLength: 300,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Escribe tu respuesta pública como taller...',
+                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              final String textoRespuesta =
+                                  respuestaController.text.trim();
+
+                              if (textoRespuesta.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Por favor escribe un mensaje.'),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setModalState(() => isSaving = true);
+
+                              try {
+                                await FirebaseFirestore.instance
+                                    .collection('resenas')
+                                    .doc(resenaDocId)
+                                    .update({
+                                  'respuesta_taller': {
+                                    'comentario': textoRespuesta,
+                                    'fecha_respuesta': FieldValue.serverTimestamp(),
+                                  }
+                                });
+
+                                if (context.mounted) {
+                                  Navigator.pop(sheetContext);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('¡Comentario publicado con éxito!'),
+                                      backgroundColor: Colors.green,
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => isSaving = false);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Error al guardar comentario: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      child: isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
+                            )
+                          : Text(
+                              respuestaExistente != null
+                                  ? 'Actualizar respuesta'
+                                  : 'Publicar comentario',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final Color bgLight = const Color(0xFFF4F7FA);
     final Color accentBlue = const Color(0xFF0066FF);
-
-    // Si _showAllReviews es true muestra todas, si no, toma máximo 6
-    final List<Map<String, dynamic>> todayReviews = _reviewsList.where((
-      review,
-    ) {
-      final fecha = review['fecha'].toString().toLowerCase();
-      return fecha.contains('hoy');
-    }).toList();
-    final List<Map<String, dynamic>> displayedReviews = _showAllReviews
-        ? _reviewsList
-        : todayReviews.take(6).toList();
 
     return Scaffold(
       backgroundColor: bgLight,
@@ -96,287 +258,354 @@ class _DashboardViewState extends State<DashboardView> {
           children: [
             const CustomHeader(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '¡Bienvenido!',
-                      style: TextStyle(
-                        fontFamily: 'Verdana',
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+              child: FutureBuilder<String>(
+                future: _getTallerIdEfectivo(),
+                builder: (context, idSnapshot) {
+                  final String currentTallerId =
+                      idSnapshot.data ?? widget.tallerId;
 
-                    // --- CUADRÍCULA DE TARJETAS DE MÉTRICAS (GRID) ---
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1.4,
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildMetricCard(
-                          icon: Icons.assignment_outlined,
-                          iconColor: Colors.blue,
-                          title: 'Órdenes activas',
-                          value: '12',
-                          subtitle: 'En reparación',
-                          bgIcon: Icons.directions_car_filled_outlined,
-                        ),
-                        _buildMetricCard(
-                          icon: Icons.access_time,
-                          iconColor: Colors.orange,
-                          title: 'Pendientes',
-                          value: '5',
-                          subtitle: 'Por iniciar',
-                          bgIcon: Icons.build_outlined,
-                        ),
-                        _buildMetricCard(
-                          icon: Icons.directions_car,
-                          iconColor: Colors.green,
-                          title: 'Vehículos atendidos',
-                          value: '18',
-                          subtitle: 'Hoy',
-                          bgIcon: Icons.directions_car_outlined,
-                        ),
-                        _buildMetricCard(
-                          icon: Icons.monetization_on_outlined,
-                          iconColor: Colors.amber,
-                          title: 'Ingresos del día',
-                          value: r'$12,450',
-                          subtitle: 'MXN\n▲ 18% vs ayer',
-                          subtitleColor: Colors.green,
-                          bgIcon: Icons.bar_chart,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // --- BANNER ASISTENTE IA ---
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF002A54), Color(0xFF004488)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: SizedBox(
-                              width: 70,
-                              height: 70,
-                              child: Image.asset(
-                                'assets/images/ai_bot.png',
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
-                                      Icons.psychology,
-                                      color: Colors.white,
-                                      size: 40,
-                                    ),
-                              ),
-                            ),
+                        const Text(
+                          '¡Bienvenido!',
+                          style: TextStyle(
+                            fontFamily: 'Verdana',
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        const SizedBox(height: 8),
+
+                        // --- 1. MÉTRICAS Y ESTADOS EN TIEMPO REAL DESDE FIRESTORE ---
+                        StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('ordenes_trabajo')
+                              .where('taller_id', isEqualTo: currentTallerId)
+                              .snapshots(),
+                          builder: (context, ordenesSnapshot) {
+                            int enReparacionCount = 0;
+                            int pendientesCount = 0;
+                            int listasCount = 0;
+                            int vehiculosHoyCount = 0;
+                            double ingresosHoy = 0.0;
+
+                            if (ordenesSnapshot.hasData) {
+                              final docs = ordenesSnapshot.data!.docs;
+                              final DateTime hoy = DateTime.now();
+
+                              for (var doc in docs) {
+                                final data = doc.data() as Map<String, dynamic>;
+                                final String estado =
+                                    data['estado']?.toString() ?? 'Pendiente';
+
+                                if (estado == 'En reparación') {
+                                  enReparacionCount++;
+                                } else if (estado == 'Pendiente') {
+                                  pendientesCount++;
+                                } else if (estado == 'Listo' || estado == 'Listas') {
+                                  listasCount++;
+                                }
+
+                                final dynamic fechaOrdenRaw = data['fecha_orden'];
+                                bool esDeHoy = false;
+
+                                if (fechaOrdenRaw is Timestamp) {
+                                  final DateTime dt = fechaOrdenRaw.toDate();
+                                  if (dt.day == hoy.day &&
+                                      dt.month == hoy.month &&
+                                      dt.year == hoy.year) {
+                                    esDeHoy = true;
+                                  }
+                                }
+
+                                if (esDeHoy) {
+                                  vehiculosHoyCount++;
+                                  final presupuesto = data['presupuesto']
+                                          as Map<String, dynamic>? ??
+                                      {};
+                                  final double costo =
+                                      (presupuesto['costo_estimado'] as num?)
+                                              ?.toDouble() ??
+                                          0.0;
+                                  ingresosHoy += costo;
+                                }
+                              }
+                            }
+
+                            final int totalOrdenes = enReparacionCount +
+                                pendientesCount +
+                                listasCount;
+                            final String pctReparacion = totalOrdenes > 0
+                                ? '${((enReparacionCount / totalOrdenes) * 100).round()}%'
+                                : '0%';
+                            final String pctPendientes = totalOrdenes > 0
+                                ? '${((pendientesCount / totalOrdenes) * 100).round()}%'
+                                : '0%';
+                            final String pctListas = totalOrdenes > 0
+                                ? '${((listasCount / totalOrdenes) * 100).round()}%'
+                                : '0%';
+
+                            return Column(
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                GridView.count(
+                                  crossAxisCount: 2,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: 1.4,
                                   children: [
-                                    const Text(
-                                      'Asistente IA ✨',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    _buildMetricCard(
+                                      icon: Icons.assignment_outlined,
+                                      iconColor: Colors.blue,
+                                      title: 'Órdenes activas',
+                                      value: '$enReparacionCount',
+                                      subtitle: 'En reparación',
+                                      bgIcon: Icons.directions_car_filled_outlined,
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.green,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Text(
-                                        'En línea',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                        ),
-                                      ),
+                                    _buildMetricCard(
+                                      icon: Icons.access_time,
+                                      iconColor: Colors.orange,
+                                      title: 'Pendientes',
+                                      value: '$pendientesCount',
+                                      subtitle: 'Por iniciar',
+                                      bgIcon: Icons.build_outlined,
+                                    ),
+                                    _buildMetricCard(
+                                      icon: Icons.directions_car,
+                                      iconColor: Colors.green,
+                                      title: 'Vehículos atendidos',
+                                      value: '$vehiculosHoyCount',
+                                      subtitle: 'Hoy',
+                                      bgIcon: Icons.directions_car_outlined,
+                                    ),
+                                    _buildMetricCard(
+                                      icon: Icons.monetization_on_outlined,
+                                      iconColor: Colors.amber,
+                                      title: 'Ingresos del día',
+                                      value: '\$${ingresosHoy.toStringAsFixed(0)}',
+                                      subtitle: 'MXN acumulados hoy',
+                                      subtitleColor: Colors.green,
+                                      bgIcon: Icons.bar_chart,
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Tu asistente inteligente está listo para ayudarte con diagnósticos, estimaciones y más.',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
+                                const SizedBox(height: 16),
+
+                                _buildIaBanner(context, accentBlue),
+                                const SizedBox(height: 16),
+
+                                _buildSectionHeader('Órdenes por estado',
+                                    showButton: false),
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.grey.shade200),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          const SizedBox(width: 90, height: 90),
+                                          Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '$totalOrdenes',
+                                                style: const TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                              const Text(
+                                                'Total',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.grey,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 20),
+                                      Expanded(
+                                        child: Column(
+                                          children: [
+                                            _buildStatusRow(
+                                              Colors.blue,
+                                              'En reparación',
+                                              '$enReparacionCount',
+                                              pctReparacion,
+                                            ),
+                                            _buildStatusRow(
+                                              Colors.orange,
+                                              'Pendientes',
+                                              '$pendientesCount',
+                                              pctPendientes,
+                                            ),
+                                            _buildStatusRow(
+                                              Colors.green,
+                                              'Listas para entregar',
+                                              '$listasCount',
+                                              pctListas,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 12),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: accentBlue,
-                                    minimumSize: const Size(
-                                      double.infinity,
-                                      40,
+                              ],
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // --- 2. SECCIÓN DE RESEÑAS RECIENTES (POR DEFECTO HOY / VER TODAS) ---
+                        _buildSectionHeader(
+                          'Reseñas recientes',
+                          showButton: true,
+                          buttonText:
+                              _showAllReviews ? 'Ver menos' : 'Ver todas',
+                          onTap: () {
+                            setState(() {
+                              _showAllReviews = !_showAllReviews;
+                            });
+                          },
+                        ),
+
+                        FutureBuilder<String>(
+                          future: _getNombreTaller(currentTallerId),
+                          builder: (context, nombreTallerSnapshot) {
+                            final String nombreTaller =
+                                nombreTallerSnapshot.data ?? 'Tu Taller';
+
+                            return StreamBuilder<QuerySnapshot>(
+                              stream: FirebaseFirestore.instance
+                                  .collection('resenas')
+                                  .where('taller_id', isEqualTo: currentTallerId)
+                                  .snapshots(),
+                              builder: (context, resenasSnapshot) {
+                                if (resenasSnapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Padding(
+                                    padding: EdgeInsets.all(20.0),
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                  );
+                                }
+
+                                if (!resenasSnapshot.hasData ||
+                                    resenasSnapshot.data!.docs.isEmpty) {
+                                  return Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(20),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: Colors.grey.shade200),
                                     ),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const AsistenteIAView(),
+                                    child: const Center(
+                                      child: Text(
+                                        'Aún no hay reseñas registradas para este taller.',
+                                        style: TextStyle(
+                                            color: Colors.grey, fontSize: 12),
                                       ),
+                                    ),
+                                  );
+                                }
+
+                                final allReviews = resenasSnapshot.data!.docs;
+
+                                // Ordenamos por fecha descendente
+                                allReviews.sort((a, b) {
+                                  final aData = a.data() as Map<String, dynamic>;
+                                  final bData = b.data() as Map<String, dynamic>;
+                                  final aFecha = aData['fecha_resena'] as Timestamp?;
+                                  final bFecha = bData['fecha_resena'] as Timestamp?;
+                                  if (aFecha == null || bFecha == null) return 0;
+                                  return bFecha.compareTo(aFecha);
+                                });
+
+                                // FILTRADO: Por defecto filtramos las de HOY
+                                final DateTime hoy = DateTime.now();
+                                final todayReviews = allReviews.where((doc) {
+                                  final data = doc.data() as Map<String, dynamic>;
+                                  final fechaRaw = data['fecha_resena'];
+                                  if (fechaRaw is Timestamp) {
+                                    final DateTime dt = fechaRaw.toDate();
+                                    return dt.day == hoy.day &&
+                                        dt.month == hoy.month &&
+                                        dt.year == hoy.year;
+                                  }
+                                  return false;
+                                }).toList();
+
+                                // Si es 'Ver todas', muestra todas. Si no, muestra las de hoy (o fallback a las 3 más recientes)
+                                final displayedDocs = _showAllReviews
+                                    ? allReviews
+                                    : (todayReviews.isNotEmpty
+                                        ? todayReviews
+                                        : allReviews.take(3).toList());
+
+                                return ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: displayedDocs.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: (context, index) {
+                                    final doc = displayedDocs[index];
+                                    final data = doc.data() as Map<String, dynamic>;
+                                    final clienteInfo = data['cliente_info']
+                                            as Map<String, dynamic>? ??
+                                        {};
+
+                                    final String nombre = clienteInfo['nombre'] ??
+                                        data['usuario_nombre'] ??
+                                        'Cliente MecXiHub';
+                                    final String comentario =
+                                        data['comentario'] ?? 'Sin comentario.';
+                                    final int estrellas =
+                                        (data['calificacion'] as num?)?.round() ?? 5;
+                                    final String fechaTexto =
+                                        _formatearFechaResena(data['fecha_resena']);
+
+                                    final respuestaMap = data['respuesta_taller']
+                                        as Map<String, dynamic>?;
+
+                                    return _buildReviewCard(
+                                      context: context,
+                                      resenaDocId: doc.id,
+                                      nombre: nombre,
+                                      nombreTaller: nombreTaller,
+                                      fecha: fechaTexto,
+                                      estrellas: estrellas,
+                                      comentario: comentario,
+                                      respuestaMap: respuestaMap,
                                     );
                                   },
-                                  icon: const Icon(
-                                    Icons.chat_bubble_outline,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                                  label: const Text(
-                                    'Abrir Asistente IA',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                                );
+                              },
+                            );
+                          },
+                        ),
 
-                    // --- SECCIÓN: ÓRDENES POR ESTADO ---
-                    _buildSectionHeader(
-                      'Órdenes por estado',
-                      showButton: false,
+                        const SizedBox(height: 16),
+                      ],
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Row(
-                        children: [
-                          Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              const SizedBox(width: 90, height: 90),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Text(
-                                    '17',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Total',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                _buildStatusRow(
-                                  Colors.blue,
-                                  'En reparación',
-                                  '12',
-                                  '71%',
-                                ),
-                                _buildStatusRow(
-                                  Colors.orange,
-                                  'Pendientes',
-                                  '5',
-                                  '29%',
-                                ),
-                                _buildStatusRow(
-                                  Colors.green,
-                                  'Listas para entregar',
-                                  '0',
-                                  '0%',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // --- SECCIÓN: RESEÑAS RECIENTES (INTERACTIVA) ---
-                    _buildSectionHeader(
-                      'Reseñas recientes',
-                      showButton: true,
-                      buttonText: _showAllReviews ? 'Ver menos' : 'Ver todas',
-                      onTap: () {
-                        setState(() {
-                          _showAllReviews = !_showAllReviews;
-                        });
-                      },
-                    ),
-
-                    // Renderizado dinámico de la lista de reseñas
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: displayedReviews.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final review = displayedReviews[index];
-                        return _buildReviewCard(
-                          nombre: review['nombre'],
-                          fecha: review['fecha'],
-                          estrellas: review['estrellas'],
-                          comentario: review['comentario'],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ],
@@ -386,14 +615,136 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGETS AUXILIARES ---
+  // --- WIDGET BANNER ASISTENTE IA ---
+  Widget _buildIaBanner(BuildContext context, Color accentBlue) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF002A54), Color(0xFF004488)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              width: 70,
+              height: 70,
+              child: Image.asset(
+                'assets/images/ai_bot.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.psychology,
+                  color: Colors.white,
+                  size: 40,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Asistente IA ✨',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.green,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'En línea',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Tu asistente inteligente está listo para ayudarte con diagnósticos, estimaciones y más.',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentBlue,
+                    minimumSize: const Size(double.infinity, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AsistenteIAView(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.chat_bubble_outline,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'Abrir Asistente IA',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
+  // --- WIDGET TARJETA DE RESEÑA CON NOMBRE DINÁMICO DEL TALLER ---
   Widget _buildReviewCard({
+    required BuildContext context,
+    required String resenaDocId,
     required String nombre,
+    required String nombreTaller,
     required String fecha,
     required int estrellas,
     required String comentario,
+    Map<String, dynamic>? respuestaMap,
   }) {
+    final bool tieneRespuesta = respuestaMap != null &&
+        (respuestaMap['comentario']?.toString().isNotEmpty ?? false);
+    final String textoRespuesta =
+        tieneRespuesta ? respuestaMap['comentario'].toString() : '';
+    final String fechaRespuesta = tieneRespuesta
+        ? _formatearFechaResena(respuestaMap['fecha_respuesta'])
+        : '';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -428,9 +779,8 @@ class _DashboardViewState extends State<DashboardView> {
                         5,
                         (i) => Icon(
                           Icons.star,
-                          color: i < estrellas
-                              ? Colors.amber
-                              : Colors.grey.shade300,
+                          color:
+                              i < estrellas ? Colors.amber : Colors.grey.shade300,
                           size: 13,
                         ),
                       ),
@@ -445,15 +795,99 @@ class _DashboardViewState extends State<DashboardView> {
             ],
           ),
           const SizedBox(height: 8),
+
           Text(
             comentario,
             style: const TextStyle(color: Colors.black87, fontSize: 12),
+          ),
+
+          // --- MOSTRAR RESPUESTA DEL TALLER CON SU NOMBRE ---
+          if (tieneRespuesta) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F5FF),
+                borderRadius: BorderRadius.circular(10),
+                border: const Border(
+                  left: BorderSide(color: Color(0xFF0066FF), width: 3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Respuesta de $nombreTaller',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF002244),
+                        ),
+                      ),
+                      Text(
+                        fechaRespuesta,
+                        style: const TextStyle(fontSize: 9, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    textoRespuesta,
+                    style: const TextStyle(fontSize: 11, color: Colors.black87),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 8),
+
+          // --- BOTÓN COMENTAR / EDITAR RESPUESTA ---
+          Align(
+            alignment: Alignment.centerRight,
+            child: InkWell(
+              onTap: () => _mostrarModalResponderResena(
+                context: context,
+                resenaDocId: resenaDocId,
+                clienteNombre: nombre,
+                respuestaExistente: tieneRespuesta ? textoRespuesta : null,
+              ),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      tieneRespuesta ? Icons.edit_note : Icons.chat_bubble_outline,
+                      size: 14,
+                      color: const Color(0xFF0066FF),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tieneRespuesta ? 'Editar respuesta' : 'Comentar',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF0066FF),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
+  // --- WIDGET TARJETA DE MÉTRICAS ---
   Widget _buildMetricCard({
     required IconData icon,
     required Color iconColor,
@@ -538,6 +972,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
+  // --- WIDGET ENCABEZADO DE SECCIÓN ---
   Widget _buildSectionHeader(
     String title, {
     bool showButton = false,
@@ -585,6 +1020,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
+  // --- WIDGET FILA DE ESTADO ---
   Widget _buildStatusRow(
     Color color,
     String label,

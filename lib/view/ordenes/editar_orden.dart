@@ -634,7 +634,7 @@ class _EditarOrdenState extends State<EditarOrden> {
               const SizedBox(width: 4),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: items.contains(currentValue) ? currentValue : null,
+                  initialValue: items.contains(currentValue) ? currentValue : null,
                   hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 12)),
                   icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
