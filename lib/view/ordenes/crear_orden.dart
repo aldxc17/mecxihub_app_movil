@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class CrearOrden extends StatefulWidget {
-  const CrearOrden({super.key});
+  final String tallerId;
+
+  const CrearOrden({
+    super.key,
+    this.tallerId = 'taller_01',
+  });
 
   @override
   State<CrearOrden> createState() => _CrearOrdenState();
@@ -14,7 +21,26 @@ class _CrearOrdenState extends State<CrearOrden> {
   final Color bgLight = const Color(0xFFF4F7FA);
   final Color accentBlue = const Color(0xFF0066FF);
 
-  // --- VARIABLES DE ESTADO PARA LAS SELECCIONES ---
+  // --- CONTROLADORES PARA CAMPOS DE TEXTO ---
+  final TextEditingController _clienteNombreController = TextEditingController();
+  final TextEditingController _clienteTelefonoController = TextEditingController();
+  final TextEditingController _clienteEmailController = TextEditingController();
+
+  final TextEditingController _placasController = TextEditingController();
+  final TextEditingController _kmController = TextEditingController();
+
+  final TextEditingController _fallaDescripcionController = TextEditingController();
+
+  final TextEditingController _costoEstimadoController = TextEditingController();
+  final TextEditingController _anticipoController = TextEditingController();
+
+  final TextEditingController _fechaIngresoController = TextEditingController();
+  final TextEditingController _fechaEntregaController = TextEditingController();
+
+  DateTime? _fechaIngresoDT;
+  DateTime? _fechaEntregaDT;
+
+  // --- VARIABLES DE ESTADO PARA SELECCIONES ---
   String? _selectedMarca;
   String? _selectedModelo;
   String? _selectedAnio;
@@ -24,31 +50,149 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedEstado;
   String? _selectedMetodoPago;
 
+  bool _isSaving = false;
+
   // --- LISTAS DE OPCIONES ---
-  final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen'];
-  final List<String> _modelos = ['Corolla', 'Versa', 'Civic', 'Focus', 'Aveo', 'Jetta'];
+  final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
+  final List<String> _modelos = ['Corolla', 'Versa', 'Civic', 'Focus', 'Aveo', 'Jetta', 'Otro'];
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
-  final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul'];
-  final List<String> _categorias = ['Frenos', 'Motor', 'Suspensión', 'Eléctrico', 'Afinación', 'Transmisión'];
+  final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
+  final List<String> _categorias = ['Frenos', 'Motor', 'Suspensión', 'Eléctrico', 'Afinación', 'Transmisión', 'General'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
-  final List<String> _estados = ['Pendiente', 'En reparación', 'En revisión', 'Listo para entregar'];
+  final List<String> _estados = ['Pendiente', 'En reparación', 'Listo', 'Cancelado'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
 
-  // --- FUNCIONES AUXILIARES PARA MANEJAR FECHAS ---
-  final TextEditingController _fechaIngresoController = TextEditingController();
-  final TextEditingController _fechaEntregaController = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    // Fecha de ingreso por defecto: hoy
+    _fechaIngresoDT = DateTime.now();
+    _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
+    _selectedEstado = 'Pendiente';
+  }
 
-  Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller) async {
+  @override
+  void dispose() {
+    _clienteNombreController.dispose();
+    _clienteTelefonoController.dispose();
+    _clienteEmailController.dispose();
+    _placasController.dispose();
+    _kmController.dispose();
+    _fallaDescripcionController.dispose();
+    _costoEstimadoController.dispose();
+    _anticipoController.dispose();
+    _fechaIngresoController.dispose();
+    _fechaEntregaController.dispose();
+    super.dispose();
+  }
+
+  // --- OBTENER TALLER ID GUARDADO DE LA SESIÓN ---
+  Future<String> _getTallerIdEfectivo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getString('taller_id');
+    return (savedId != null && savedId.isNotEmpty) ? savedId : widget.tallerId;
+  }
+
+  Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: isIngreso ? (_fechaIngresoDT ?? DateTime.now()) : (_fechaEntregaDT ?? DateTime.now()),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
     );
     if (picked != null) {
       setState(() {
+        if (isIngreso) {
+          _fechaIngresoDT = picked;
+        } else {
+          _fechaEntregaDT = picked;
+        }
         controller.text = "${picked.day}/${picked.month}/${picked.year}";
       });
+    }
+  }
+
+  // --- GUARDAR ORDEN EN FIRESTORE VINCULADA AL TALLER ---
+  Future<void> _guardarOrden() async {
+    // Validaciones de campos requeridos
+    if (_clienteNombreController.text.trim().isEmpty ||
+        _clienteTelefonoController.text.trim().isEmpty ||
+        _selectedMarca == null ||
+        _selectedModelo == null ||
+        _selectedAnio == null ||
+        _placasController.text.trim().isEmpty ||
+        _fallaDescripcionController.text.trim().isEmpty ||
+        _costoEstimadoController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Por favor completa los campos obligatorios (*)'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    try {
+      final String tallerIdEfectivo = await _getTallerIdEfectivo();
+      final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+      final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
+
+      // Generar un Folio Único
+      final String folio = 'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+
+      final Map<String, dynamic> nuevaOrden = {
+        'taller_id': tallerIdEfectivo, // 👈 VÍNCULO OBLIGATORIO CON EL TALLER
+        'folio': folio,
+        'estado': _selectedEstado ?? 'Pendiente',
+        'cliente_nombre': _clienteNombreController.text.trim(),
+        'cliente_telefono': _clienteTelefonoController.text.trim(),
+        'cliente_email': _clienteEmailController.text.trim(),
+        'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : FieldValue.serverTimestamp(),
+        'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : null,
+        'vehiculo': {
+          'marca': _selectedMarca,
+          'modelo': _selectedModelo,
+          'anio': _selectedAnio,
+          'placas': _placasController.text.trim().toUpperCase(),
+          'kilometraje': _kmController.text.trim(),
+          'color': _selectedColor ?? 'No especificado',
+        },
+        'falla': {
+          'descripcion': _fallaDescripcionController.text.trim(),
+          'categoria': _selectedCategoria ?? 'General',
+          'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
+        },
+        'presupuesto': {
+          'costo_estimado': costoEstimado,
+          'anticipo': anticipo,
+          'metodo_pago': _selectedMetodoPago ?? 'Efectivo',
+        },
+      };
+
+      await FirebaseFirestore.instance.collection('ordenes_trabajo').add(nuevaOrden);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('¡Orden $folio creada y asignada con éxito!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al crear la orden: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -63,7 +207,6 @@ class _CrearOrdenState extends State<CrearOrden> {
             const CustomHeader(),
             const SizedBox(height: 4),
 
-            // --- FORMULARIO BLANCO DESLIZABLE ---
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -99,11 +242,17 @@ class _CrearOrdenState extends State<CrearOrden> {
                             _buildStepTitle('1', 'Información del cliente'),
                             Row(
                               children: [
-                                Expanded(child: _buildTextField('Nombre *', 'Nombre', Icons.person_outline)),
+                                Expanded(
+                                  child: _buildTextField('Nombre *', 'Nombre', Icons.person_outline, controller: _clienteNombreController),
+                                ),
                                 const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('Teléfono *', 'Teléfono', Icons.phone_outlined)),
+                                Expanded(
+                                  child: _buildTextField('Teléfono *', 'Teléfono', Icons.phone_outlined, controller: _clienteTelefonoController, keyboardType: TextInputType.phone),
+                                ),
                                 const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('Correo', 'Correo', Icons.email_outlined)),
+                                Expanded(
+                                  child: _buildTextField('Correo', 'Correo', Icons.email_outlined, controller: _clienteEmailController, keyboardType: TextInputType.emailAddress),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -134,9 +283,13 @@ class _CrearOrdenState extends State<CrearOrden> {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                Expanded(child: _buildTextField('Placas *', 'Placas', Icons.badge_outlined)),
+                                Expanded(
+                                  child: _buildTextField('Placas *', 'Placas', Icons.badge_outlined, controller: _placasController),
+                                ),
                                 const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('KM *', 'KM', Icons.speed_outlined, suffixText: 'km')),
+                                Expanded(
+                                  child: _buildTextField('KM *', 'KM', Icons.speed_outlined, controller: _kmController, suffixText: 'km', keyboardType: TextInputType.number),
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) {
@@ -154,7 +307,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               children: [
                                 Expanded(
                                   flex: 2,
-                                  child: _buildTextField('Descripción de la falla *', 'Describe el síntoma del vehículo', Icons.build_circle_outlined, maxLines: 1),
+                                  child: _buildTextField('Descripción de la falla *', 'Describe el síntoma del vehículo', Icons.build_circle_outlined, controller: _fallaDescripcionController, maxLines: 1),
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -196,12 +349,12 @@ class _CrearOrdenState extends State<CrearOrden> {
                             ),
                             const SizedBox(height: 24),
 
-                            // SECCIÓN 4: ANÁLISIS CON IA (ASISTENTE)
+                            // SECCIÓN 4: ANÁLISIS CON IA
                             _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
                             _buildIaAnalysisBlock(),
                             const SizedBox(height: 24),
 
-                            // FILA PARA SECCIÓN 5 Y 6 (FECHAS Y PRESUPUESTO)
+                            // FILA DE SECCIÓN 5 Y 6 (FECHAS Y PRESUPUESTO)
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -211,9 +364,9 @@ class _CrearOrdenState extends State<CrearOrden> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       _buildStepTitle('5', 'Fechas y estado'),
-                                      _buildDateField('Fecha de ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController)),
+                                      _buildDateField('Fecha de ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true)),
                                       const SizedBox(height: 10),
-                                      _buildDateField('Fecha estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController)),
+                                      _buildDateField('Fecha estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false)),
                                       const SizedBox(height: 10),
                                       _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) {
                                         setState(() => _selectedEstado = val);
@@ -228,9 +381,9 @@ class _CrearOrdenState extends State<CrearOrden> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       _buildStepTitle('6', 'Presupuesto'),
-                                      _buildTextField('Costo estimado *', 'Monto', Icons.attach_money, suffixText: 'MXN'),
+                                      _buildTextField('Costo estimado *', 'Monto', Icons.attach_money, controller: _costoEstimadoController, suffixText: 'MXN', keyboardType: TextInputType.number),
                                       const SizedBox(height: 10),
-                                      _buildTextField('Anticipo recibido', 'Monto', Icons.attach_money, suffixText: 'MXN'),
+                                      _buildTextField('Anticipo recibido', 'Monto', Icons.attach_money, controller: _anticipoController, suffixText: 'MXN', keyboardType: TextInputType.number),
                                       const SizedBox(height: 10),
                                       _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) {
                                         setState(() => _selectedMetodoPago = val);
@@ -261,7 +414,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- COMPONENTES AUXILIARES HOMOLOGADOS Y PROTEGIDOS ---
+  // --- WIDGETS AUXILIARES HOMOLOGADOS ---
 
   Widget _buildStepTitle(String stepNumber, String title, {bool isIa = false}) {
     return Padding(
@@ -291,15 +444,23 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  Widget _buildTextField(String label, String hint, IconData icon, {String? suffixText, int maxLines = 1}) {
+  Widget _buildTextField(
+    String label,
+    String hint,
+    IconData icon, {
+    TextEditingController? controller,
+    String? suffixText,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label, 
-          style: const TextStyle(fontSize: 12, color: Color.fromARGB(221, 0, 0, 0), fontWeight: FontWeight.w500), 
-          maxLines: 1, 
-          overflow: TextOverflow.ellipsis
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
         Container(
@@ -312,9 +473,16 @@ class _CrearOrdenState extends State<CrearOrden> {
               const SizedBox(width: 4),
               Expanded(
                 child: TextField(
+                  controller: controller,
+                  keyboardType: keyboardType,
                   maxLines: maxLines,
                   style: const TextStyle(fontSize: 12),
-                  decoration: InputDecoration(hintText: hint, hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12), border: InputBorder.none, isDense: true),
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
                 ),
               ),
               if (suffixText != null) Text(suffixText, style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold)),
@@ -325,7 +493,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-Widget _buildDropdownField(
+  Widget _buildDropdownField(
     String label,
     String? currentValue,
     List<String> items,
@@ -336,10 +504,10 @@ Widget _buildDropdownField(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label, 
-          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), 
-          maxLines: 1, 
-          overflow: TextOverflow.ellipsis
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
         Container(
@@ -349,30 +517,25 @@ Widget _buildDropdownField(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade200),
           ),
-          // Reducimos el padding derecho para dar espacio a la flecha del dropdown
-          padding: const EdgeInsets.only(left: 6, right: 2), 
+          padding: const EdgeInsets.only(left: 6, right: 2),
           child: Row(
             children: [
               Icon(icon, size: 14, color: Colors.grey),
               const SizedBox(width: 4),
-              Expanded( // <-- Asegura que el Dropdown no empuje el contenedor hacia afuera
+              Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: currentValue,
                   hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 12)),
                   icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none, 
-                    isDense: true, 
-                    contentPadding: EdgeInsets.zero
-                  ),
+                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
                   style: const TextStyle(color: Colors.black, fontSize: 12),
-                  isExpanded: true, // <-- Fuerza al texto largo a cortarse si no cabe
+                  isExpanded: true,
                   items: items.map((String value) {
                     return DropdownMenuItem<String>(
                       value: value,
                       child: Text(
-                        value, 
-                        style: const TextStyle(fontSize: 11), // Un punto menos para asegurar métodos largos
+                        value,
+                        style: const TextStyle(fontSize: 11),
                         overflow: TextOverflow.ellipsis,
                       ),
                     );
@@ -392,10 +555,10 @@ Widget _buildDropdownField(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label, 
-          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), 
-          maxLines: 1, 
-          overflow: TextOverflow.ellipsis
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
         GestureDetector(
@@ -482,9 +645,9 @@ Widget _buildDropdownField(
             Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryDark), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 6),
             ...lines.map((line) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2.0),
-              child: Text(line, style: TextStyle(fontSize: 12, color: iconColor ?? Colors.grey.shade300)),
-            )),
+                  padding: const EdgeInsets.symmetric(vertical: 2.0),
+                  child: Text(line, style: TextStyle(fontSize: 12, color: iconColor ?? Colors.grey.shade300)),
+                )),
             const SizedBox(height: 8),
             Center(
               child: Text(
@@ -544,6 +707,7 @@ Widget _buildDropdownField(
     );
   }
 
+  // --- BARRA INFERIOR CON ACCIÓN DE GUARDAR ---
   Widget _buildBottomActionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -560,7 +724,7 @@ Widget _buildDropdownField(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              onPressed: () => Navigator.pop(context),
+              onPressed: _isSaving ? null : () => Navigator.pop(context),
               child: const Text('Cancelar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ),
@@ -574,8 +738,14 @@ Widget _buildDropdownField(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
-              onPressed: () {},
-              child: const Text('Guardar orden', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              onPressed: _isSaving ? null : _guardarOrden,
+              child: _isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    )
+                  : const Text('Guardar orden', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
