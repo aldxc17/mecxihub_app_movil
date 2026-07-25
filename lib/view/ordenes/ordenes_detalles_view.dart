@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 //import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mecxihub_app_movil/view/ordenes/editar_orden.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
@@ -1213,7 +1214,16 @@ Widget _buildEvidenciasGaleria(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EditarOrden(
+                      docId: docId,  //
+                    ),
+                  ),
+                );
+              },
               icon: const Icon(Icons.edit, size: 16),
               label: const Text(
                 'Editar Orden',
