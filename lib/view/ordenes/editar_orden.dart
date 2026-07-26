@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
 
 class EditarOrden extends StatefulWidget {
   final String docId;
@@ -256,8 +257,10 @@ class _EditarOrdenState extends State<EditarOrden> {
       final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
       final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
+      final String nuevoEstado = _selectedEstado ?? 'Pendiente';
+
       final Map<String, dynamic> datosActualizados = {
-        'estado': _selectedEstado ?? 'Pendiente',
+        'estado': nuevoEstado,
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
         'cliente_email': _clienteEmailController.text.trim(),
@@ -283,10 +286,23 @@ class _EditarOrdenState extends State<EditarOrden> {
         },
       };
 
+      // 1. Actualizar orden en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
           .doc(widget.docId)
           .update(datosActualizados);
+
+      // 2. 🚀 DISPARAR NOTIFICACIÓN SI CAMBIÓ EL ESTADO DE LA ORDEN
+      final String tallerId = _ordenOriginal?['taller_id']?.toString() ?? 'taller_01';
+      final String folio = _ordenOriginal?['folio']?.toString() ?? widget.docId;
+
+      await NotificationService.notificarEstadoCambiado(
+        tallerId: tallerId,
+        folio: folio,
+        marca: _selectedMarca ?? '',
+        modelo: _selectedModelo ?? '',
+        nuevoEstado: nuevoEstado,
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

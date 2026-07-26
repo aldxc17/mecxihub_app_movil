@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
 
 class PerfilView extends StatelessWidget {
   final String tallerId;
@@ -51,6 +52,15 @@ class PerfilView extends StatelessWidget {
           .collection('talleres')
           .doc(idActual)
           .update({'foto_url': base64Image});
+
+      // 🚀 REGISTRAR NOTIFICACIÓN
+      await NotificationService.registrarNotificacion(
+        tallerId: idActual,
+        titulo: 'Perfil de taller actualizado',
+        descripcion: 'Se actualizó la foto principal del taller.',
+        tipo: 'perfil_actualizado',
+        tag: 'Perfil',
+      );
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -113,6 +123,16 @@ class PerfilView extends StatelessWidget {
             .collection('talleres')
             .doc(tallerIdActual)
             .update({'equipo': equipoActualizado});
+
+        // 🚀 REGISTRAR NOTIFICACIÓN
+        final String nombreTrabajador = trabajadorData['nombre'] ?? 'integrante';
+        await NotificationService.registrarNotificacion(
+          tallerId: tallerIdActual,
+          titulo: 'Foto de trabajador actualizada',
+          descripcion: 'Se actualizó la foto de $nombreTrabajador.',
+          tipo: 'equipo_actualizado',
+          tag: 'Equipo',
+        );
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -425,12 +445,22 @@ class PerfilView extends StatelessWidget {
                         };
 
                         try {
+                          // 1. Guardar integrante en Firestore
                           await FirebaseFirestore.instance
                               .collection('talleres')
                               .doc(tallerIdActual)
                               .update({
                             'equipo': FieldValue.arrayUnion([nuevoTrabajador])
                           });
+
+                          // 2. 🚀 REGISTRAR NOTIFICACIÓN
+                          await NotificationService.registrarNotificacion(
+                            tallerId: tallerIdActual,
+                            titulo: 'Nuevo trabajador agregado',
+                            descripcion: 'Se integró a $nombre ($rol) al equipo de trabajo.',
+                            tipo: 'equipo_nuevo',
+                            tag: 'Equipo',
+                          );
 
                           if (context.mounted) {
                             Navigator.pop(sheetContext);
@@ -972,7 +1002,7 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- TARJETA PRINCIPAL DEL TALLER (CON EVENTO TAP PARA VER
+  // --- TARJETA PRINCIPAL DEL TALLER ---
   Widget _buildMainTallerCard(
     BuildContext context,
     Map<String, dynamic> tallerData,
@@ -997,7 +1027,6 @@ class PerfilView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Foto de taller (Mantiene la función para cambiar foto)
           GestureDetector(
             onTap: () => _mostrarOpcionesFoto(context, idActual),
             child: Stack(
@@ -1044,7 +1073,6 @@ class PerfilView extends StatelessWidget {
           ),
           const SizedBox(width: 12),
 
-          // Información central (Hacer clic abre el modal extendido completo)
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
@@ -1104,7 +1132,6 @@ class PerfilView extends StatelessWidget {
             ),
           ),
 
-          // Botón Ver / Editar completo
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
