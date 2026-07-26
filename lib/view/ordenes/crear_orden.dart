@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
 
 class CrearOrden extends StatefulWidget {
   final String tallerId;
@@ -171,7 +172,17 @@ class _CrearOrdenState extends State<CrearOrden> {
         },
       };
 
+      // 1. Guardar orden en Firestore
       await FirebaseFirestore.instance.collection('ordenes_trabajo').add(nuevaOrden);
+
+      // 2. 🚀 DISPARAR NOTIFICACIÓN AUTOMÁTICA
+      await NotificationService.notificarOrdenNueva(
+        tallerId: tallerIdEfectivo,
+        folio: folio,
+        marca: _selectedMarca ?? '',
+        modelo: _selectedModelo ?? '',
+        clienteNombre: _clienteNombreController.text.trim(),
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

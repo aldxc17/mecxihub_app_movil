@@ -5,6 +5,7 @@ import 'package:mecxihub_app_movil/view/asistente_ia/asistente_ia_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
 
 class DashboardView extends StatefulWidget {
   final String tallerId;
@@ -75,6 +76,7 @@ class _DashboardViewState extends State<DashboardView> {
     required BuildContext context,
     required String resenaDocId,
     required String clienteNombre,
+    required String currentTallerId,
     String? respuestaExistente,
   }) {
     final TextEditingController respuestaController =
@@ -187,6 +189,7 @@ class _DashboardViewState extends State<DashboardView> {
                               setModalState(() => isSaving = true);
 
                               try {
+                                // 1. Actualizar la reseña en Firestore
                                 await FirebaseFirestore.instance
                                     .collection('resenas')
                                     .doc(resenaDocId)
@@ -196,6 +199,18 @@ class _DashboardViewState extends State<DashboardView> {
                                     'fecha_respuesta': FieldValue.serverTimestamp(),
                                   }
                                 });
+
+                                // 2. 🚀 NOTIFICAR Y REGISTRAR EN LA COLECCIÓN DE NOTIFICACIONES
+                                await NotificationService.registrarNotificacion(
+                                  tallerId: currentTallerId,
+                                  titulo: respuestaExistente != null
+                                      ? 'Respuesta a reseña actualizada'
+                                      : 'Respuesta publicada',
+                                  descripcion:
+                                      'Se ${respuestaExistente != null ? 'actualizó la' : 'publicó una'} respuesta a la reseña de $clienteNombre.',
+                                  tipo: 'resena_respondida',
+                                  tag: 'Reseñas',
+                                );
 
                                 if (context.mounted) {
                                   Navigator.pop(sheetContext);
@@ -591,6 +606,7 @@ class _DashboardViewState extends State<DashboardView> {
                                     return _buildReviewCard(
                                       context: context,
                                       resenaDocId: doc.id,
+                                      currentTallerId: currentTallerId,
                                       nombre: nombre,
                                       nombreTaller: nombreTaller,
                                       fecha: fechaTexto,
@@ -734,6 +750,7 @@ class _DashboardViewState extends State<DashboardView> {
   Widget _buildReviewCard({
     required BuildContext context,
     required String resenaDocId,
+    required String currentTallerId,
     required String nombre,
     required String nombreTaller,
     required String fecha,
@@ -856,6 +873,7 @@ class _DashboardViewState extends State<DashboardView> {
                 context: context,
                 resenaDocId: resenaDocId,
                 clienteNombre: nombre,
+                currentTallerId: currentTallerId,
                 respuestaExistente: tieneRespuesta ? textoRespuesta : null,
               ),
               borderRadius: BorderRadius.circular(8),

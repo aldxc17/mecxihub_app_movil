@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/view/ordenes/editar_orden.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
 
 class OrdenesDetallesView extends StatelessWidget {
   // Parámetros recibidos desde OrdenesView
@@ -19,16 +20,31 @@ class OrdenesDetallesView extends StatelessWidget {
     required this.orden,
   });
 
-  // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE ---
+  // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE Y NOTIFICAR ---
   Future<void> _actualizarEstadoInFirestore(
     BuildContext context,
     String nuevoEstado,
+    Map<String, dynamic> currentData,
   ) async {
     try {
+      // 1. Actualizar estado en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
           .doc(docId)
           .update({'estado': nuevoEstado});
+
+      // 2. 🚀 DISPARAR NOTIFICACIÓN PUSH Y LOCAL
+      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
+      final String folio = currentData['folio']?.toString() ?? docId;
+      final Map<String, dynamic>? vehiculo = currentData['vehiculo'] as Map<String, dynamic>?;
+
+      await NotificationService.notificarEstadoCambiado(
+        tallerId: tallerId,
+        folio: folio,
+        marca: vehiculo?['marca']?.toString() ?? '',
+        modelo: vehiculo?['modelo']?.toString() ?? '',
+        nuevoEstado: nuevoEstado,
+      );
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -51,13 +67,13 @@ class OrdenesDetallesView extends StatelessWidget {
     }
   }
 
-// --- SUBIR FOTO A FIRESTORE COMO BASE64 (SIN NECESIDAD DE FIREBASE STORAGE) ---
-  Future<void> _subirFotoVehiculo(BuildContext context, ImageSource source) async {
+  // --- SUBIR FOTO A FIRESTORE COMO BASE64 Y NOTIFICAR ---
+  Future<void> _subirFotoVehiculo(BuildContext context, ImageSource source, Map<String, dynamic> currentData) async {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
       imageQuality: 35, // Comprimimos más para mantener el tamaño liviano en Firestore
-      maxWidth: 600,     // Dimensiones óptimas para tarjetas móviles
+      maxWidth: 600,    // Dimensiones óptimas para tarjetas móviles
     );
 
     if (pickedFile == null) return;
@@ -87,6 +103,20 @@ class OrdenesDetallesView extends StatelessWidget {
         'vehiculo.foto_url': base64Image,
       });
 
+      // 4. 🚀 REGISTRAR NOTIFICACIÓN
+      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
+      final String folio = currentData['folio']?.toString() ?? docId;
+      final Map<String, dynamic>? vehiculo = currentData['vehiculo'] as Map<String, dynamic>?;
+      final String vehiculoInfo = '${vehiculo?['marca'] ?? ''} ${vehiculo?['modelo'] ?? ''}'.trim();
+
+      await NotificationService.registrarNotificacion(
+        tallerId: tallerId,
+        titulo: 'Foto de vehículo actualizada',
+        descripcion: 'Se actualizó la fotografía del vehículo para la orden #$folio ($vehiculoInfo).',
+        tipo: 'foto_vehiculo_actualizada',
+        tag: 'Órdenes',
+      );
+
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -106,101 +136,115 @@ class OrdenesDetallesView extends StatelessWidget {
       }
     }
   }
-// --- SUBIR FOTO A EVIDENCIAS (LISTA DE IMÁGENES BASE64) ---
-Future<void> _subirFotoEvidencia(BuildContext context, ImageSource source) async {
-  final ImagePicker picker = ImagePicker();
-  final XFile? pickedFile = await picker.pickImage(
-    source: source,
-    imageQuality: 35,
-    maxWidth: 600,
-  );
 
-  if (pickedFile == null) return;
+  // --- SUBIR FOTO A EVIDENCIAS Y NOTIFICAR ---
+  Future<void> _subirFotoEvidencia(BuildContext context, ImageSource source, Map<String, dynamic> currentData) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(
+      source: source,
+      imageQuality: 35,
+      maxWidth: 600,
+    );
 
-  try {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Guardando evidencia...'),
-          backgroundColor: Colors.blue,
-          duration: Duration(seconds: 2),
-        ),
+    if (pickedFile == null) return;
+
+    try {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Guardando evidencia...'),
+            backgroundColor: Colors.blue,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      final List<int> imageBytes = await pickedFile.readAsBytes();
+      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+
+      // Agrega la nueva imagen Base64 al arreglo 'evidencias' en Firestore
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(docId)
+          .update({
+        'evidencias': FieldValue.arrayUnion([base64Image]),
+      });
+
+      // 🚀 REGISTRAR NOTIFICACIÓN
+      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
+      final String folio = currentData['folio']?.toString() ?? docId;
+
+      await NotificationService.registrarNotificacion(
+        tallerId: tallerId,
+        titulo: 'Nueva evidencia fotográfica',
+        descripcion: 'Se añadió una nueva evidencia fotográfica a la orden #$folio.',
+        tipo: 'evidencia_agregada',
+        tag: 'Órdenes',
       );
-    }
 
-    final List<int> imageBytes = await pickedFile.readAsBytes();
-    final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
-
-    // Agrega la nueva imagen Base64 al arreglo 'evidencias' en Firestore
-    await FirebaseFirestore.instance
-        .collection('ordenes_trabajo')
-        .doc(docId)
-        .update({
-      'evidencias': FieldValue.arrayUnion([base64Image]),
-    });
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Evidencia guardada con éxito!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    }
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al guardar evidencia: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Evidencia guardada con éxito!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar evidencia: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
-}
 
-// --- MODAL PARA SELECCIONAR ORIGEN DE LA EVIDENCIA ---
-void _mostrarOpcionesEvidencia(BuildContext context) {
-  showModalBottomSheet(
-    context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (sheetContext) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Agregar Evidencia de la Orden',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
-            ),
-            const SizedBox(height: 15),
-            ListTile(
-              leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-              title: const Text('Tomar foto con la cámara'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _subirFotoEvidencia(context, ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-              title: const Text('Elegir de la galería'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _subirFotoEvidencia(context, ImageSource.gallery);
-              },
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-  // --- MODAL PARA ELEGIR CÁMARA O GALERÍA ---
-  void _mostrarOpcionesFoto(BuildContext context) {
+  // --- MODAL PARA SELECCIONAR ORIGEN DE LA EVIDENCIA ---
+  void _mostrarOpcionesEvidencia(BuildContext context, Map<String, dynamic> currentData) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Agregar Evidencia de la Orden',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+              ),
+              const SizedBox(height: 15),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+                title: const Text('Tomar foto con la cámara'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoEvidencia(context, ImageSource.camera, currentData);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _subirFotoEvidencia(context, ImageSource.gallery, currentData);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- MODAL PARA ELEGIR CÁMARA O GALERÍA (FOTO VEHÍCULO) ---
+  void _mostrarOpcionesFoto(BuildContext context, Map<String, dynamic> currentData) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -222,7 +266,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 title: const Text('Tomar foto con la cámara'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _subirFotoVehiculo(context, ImageSource.camera);
+                  _subirFotoVehiculo(context, ImageSource.camera, currentData);
                 },
               ),
               ListTile(
@@ -230,7 +274,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 title: const Text('Elegir de la galería'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _subirFotoVehiculo(context, ImageSource.gallery);
+                  _subirFotoVehiculo(context, ImageSource.gallery, currentData);
                 },
               ),
             ],
@@ -241,7 +285,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
   }
 
   // --- MODAL DE SELECCIÓN DE ESTATUS ---
-  void _mostrarDialogoEstatus(BuildContext context) {
+  void _mostrarDialogoEstatus(BuildContext context, Map<String, dynamic> currentData) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -269,6 +313,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 titulo: 'Pendiente',
                 icono: Icons.access_time,
                 color: Colors.orange,
+                currentData: currentData,
               ),
               _buildOpcionEstatus(
                 context: sheetContext,
@@ -276,6 +321,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 titulo: 'En reparación',
                 icono: Icons.build_outlined,
                 color: Colors.blue,
+                currentData: currentData,
               ),
               _buildOpcionEstatus(
                 context: sheetContext,
@@ -283,6 +329,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 titulo: 'Listo',
                 icono: Icons.check_circle_outline,
                 color: Colors.green,
+                currentData: currentData,
               ),
               _buildOpcionEstatus(
                 context: sheetContext,
@@ -290,6 +337,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                 titulo: 'Cancelado',
                 icono: Icons.cancel_outlined,
                 color: Colors.red,
+                currentData: currentData,
               ),
             ],
           ),
@@ -304,6 +352,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
     required String titulo,
     required IconData icono,
     required Color color,
+    required Map<String, dynamic> currentData,
   }) {
     return ListTile(
       leading: CircleAvatar(
@@ -316,7 +365,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
       ),
       onTap: () {
         Navigator.pop(context);
-        _actualizarEstadoInFirestore(parentContext, titulo);
+        _actualizarEstadoInFirestore(parentContext, titulo, currentData);
       },
     );
   }
@@ -534,17 +583,6 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                                 _buildEvidenciasGaleria(context, currentData),
                                 const SizedBox(height: 14),
 
-                                // 6. SECCIÓN: DIAGNÓSTICO E IA
-                                // _buildSectionHeader(
-                                //   Icons.assignment_outlined,
-                                //   'Diagnóstico',
-                                // ),
-                                // _buildDiagnosticoIaCard(
-                                //   currentData,
-                                //   accentBlue,
-                                // ),
-                                const SizedBox(height: 14),
-
                                 // 7. SECCIÓN: LÍNEA DE TIEMPO Y PROGRESO
                                 _buildSectionHeader(
                                   Icons.analytics_outlined,
@@ -570,6 +608,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                           context,
                           accentBlue,
                           primaryDark,
+                          currentData,
                         ),
                       ],
                     );
@@ -875,7 +914,7 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => _mostrarOpcionesFoto(context),
+            onTap: () => _mostrarOpcionesFoto(context, currentData),
             child: Stack(
               children: [
                 Container(
@@ -884,7 +923,6 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
                   decoration: BoxDecoration(
                     color: Colors.grey.shade100,
                     borderRadius: BorderRadius.circular(10),
-                    // Busca la propiedad image del Container dentro de _buildVehiculoCard y cámbiala por esta validación:
                     image: fotoUrl != null && fotoUrl.isNotEmpty
                         ? (fotoUrl.startsWith('data:image')
                             ? DecorationImage(
@@ -986,71 +1024,68 @@ void _mostrarOpcionesEvidencia(BuildContext context) {
     );
   }
 
-Widget _buildEvidenciasGaleria(
-  BuildContext context,
-  Map<String, dynamic> currentData,
-) {
-  // Extraemos la lista de evidencias guardadas en Firestore
-  final List<dynamic> evidenciasList = currentData['evidencias'] as List<dynamic>? ?? [];
+  Widget _buildEvidenciasGaleria(
+    BuildContext context,
+    Map<String, dynamic> currentData,
+  ) {
+    final List<dynamic> evidenciasList = currentData['evidencias'] as List<dynamic>? ?? [];
 
-  return SizedBox(
-    height: 90,
-    child: ListView.builder(
-      scrollDirection: Axis.horizontal,
-      // Se agrega 1 elemento extra al final para el botón de 'Agregar (+)'
-      itemCount: evidenciasList.length + 1,
-      itemBuilder: (context, index) {
-        // Caso A: Mostrar las fotos que ya fueron cargadas
-        if (index < evidenciasList.length) {
-          final String fotoUrl = evidenciasList[index].toString();
+    return SizedBox(
+      height: 90,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: evidenciasList.length + 1,
+        itemBuilder: (context, index) {
+          if (index < evidenciasList.length) {
+            final String fotoUrl = evidenciasList[index].toString();
 
-          return Container(
-            width: 100,
-            margin: const EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(12),
-              image: fotoUrl.startsWith('data:image')
-                  ? DecorationImage(
-                      image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                      fit: BoxFit.cover,
-                    )
-                  : DecorationImage(
-                      image: NetworkImage(fotoUrl),
-                      fit: BoxFit.cover,
-                    ),
+            return Container(
+              width: 100,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(12),
+                image: fotoUrl.startsWith('data:image')
+                    ? DecorationImage(
+                        image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                        fit: BoxFit.cover,
+                      )
+                    : DecorationImage(
+                        image: NetworkImage(fotoUrl),
+                        fit: BoxFit.cover,
+                      ),
+              ),
+            );
+          }
+
+          return GestureDetector(
+            onTap: () => _mostrarOpcionesEvidencia(context, currentData),
+            child: Container(
+              width: 100,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.4), style: BorderStyle.solid),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: const [
+                  Icon(Icons.add_a_photo_outlined, color: Color(0xFF0066FF), size: 24),
+                  SizedBox(height: 4),
+                  Text(
+                    'Agregar',
+                    style: TextStyle(fontSize: 10, color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
           );
-        }
+        },
+      ),
+    );
+  }
 
-        // Caso B: El último recuadro con ícono '+' para agregar una nueva evidencia
-        return GestureDetector(
-          onTap: () => _mostrarOpcionesEvidencia(context),
-          child: Container(
-            width: 100,
-            margin: const EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(
-              color: Colors.blue.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.4), style: BorderStyle.solid),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(Icons.add_a_photo_outlined, color: Color(0xFF0066FF), size: 24),
-                SizedBox(height: 4),
-                Text(
-                  'Agregar',
-                  style: TextStyle(fontSize: 10, color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
-}
   Widget _buildTimelineProgress(Color accentBlue, String currentStatus) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
@@ -1168,6 +1203,7 @@ Widget _buildEvidenciasGaleria(
     BuildContext context,
     Color accentBlue,
     Color primaryDark,
+    Map<String, dynamic> currentData,
   ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1194,7 +1230,7 @@ Widget _buildEvidenciasGaleria(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
-              onPressed: () => _mostrarDialogoEstatus(context),
+              onPressed: () => _mostrarDialogoEstatus(context, currentData),
               icon: const Icon(Icons.assignment_turned_in_outlined, size: 16),
               label: const Text(
                 'Actualizar Estatus',
@@ -1219,7 +1255,7 @@ Widget _buildEvidenciasGaleria(
                   context,
                   MaterialPageRoute(
                     builder: (context) => EditarOrden(
-                      docId: docId,  //
+                      docId: docId,
                     ),
                   ),
                 );

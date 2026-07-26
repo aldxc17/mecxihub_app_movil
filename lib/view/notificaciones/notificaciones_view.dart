@@ -1,10 +1,83 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
-class NotificacionesView extends StatelessWidget {
-  const NotificacionesView({super.key});
+class NotificacionesView extends StatefulWidget {
+  final String tallerId;
+
+  const NotificacionesView({
+    super.key,
+    this.tallerId = 'taller_01',
+  });
+
+  @override
+  State<NotificacionesView> createState() => _NotificacionesViewState();
+}
+
+class _NotificacionesViewState extends State<NotificacionesView> {
+  String _filtroSeleccionado = 'Todas';
+
+  // --- OBTENER TALLER ID DE SHAREDPREFERENCES (SEGURO CONTRA NULL) ---
+  Future<String> _getTallerIdEfectivo() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedId = prefs.getString('taller_id');
+      if (savedId != null && savedId.isNotEmpty) {
+        return savedId;
+      }
+    } catch (_) {}
+
+    return widget.tallerId.isNotEmpty ? widget.tallerId : 'taller_01';
+  }
+
+  // --- FORMATEADOR DE HORA ---
+  String _formatearHora(Timestamp? timestamp) {
+    if (timestamp == null) return 'Ahora';
+    final dt = timestamp.toDate();
+    final hora = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+    final min = dt.minute.toString().padLeft(2, '0');
+    final amPm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$hora:$min $amPm';
+  }
+
+  // --- CONFIGURACIÓN DE ICONOS Y COLORES POR TIPO ---
+  Map<String, dynamic> _getConfigTipo(String tipo) {
+    switch (tipo) {
+      case 'orden_nueva':
+        return {
+          'icon': Icons.assignment_add,
+          'color': const Color(0xFF0066FF),
+          'tagColor': const Color(0xFF0066FF)
+        };
+      case 'estado_actualizado':
+        return {
+          'icon': Icons.sync,
+          'color': Colors.orange,
+          'tagColor': Colors.orange
+        };
+      case 'trabajador_nuevo':
+        return {
+          'icon': Icons.person_add_alt_1_outlined,
+          'color': Colors.green,
+          'tagColor': Colors.green
+        };
+      case 'foto_actualizada':
+        return {
+          'icon': Icons.camera_alt_outlined,
+          'color': Colors.purple,
+          'tagColor': Colors.purple
+        };
+      default:
+        return {
+          'icon': Icons.notifications_none,
+          'color': Colors.blueGrey,
+          'tagColor': Colors.blueGrey
+        };
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,19 +92,15 @@ class NotificacionesView extends StatelessWidget {
         bottom: false,
         child: Column(
           children: [
+            // CABECERA CON LOGO
             const CustomHeader(),
-            
-            // --- TÍTULO DE LA VISTA Y BOTÓN FILTRAR ---
-            
             const SizedBox(height: 8),
 
-            // --- CUERPO BLANCO DESLIZABLE ---
+            // CUERPO DESLIZABLE
             Expanded(
               child: Container(
                 width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: bgLight,
-                ),
+                decoration: const BoxDecoration(color: bgLight),
                 child: ClipRRect(
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(28),
@@ -39,7 +108,7 @@ class NotificacionesView extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // 1. BARRA HORIZONTAL DE FILTROS CORTOS (CATEGORÍAS)
+                      // ENCABEZADO DE PANTALLA
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
                         child: Row(
@@ -51,127 +120,129 @@ class NotificacionesView extends StatelessWidget {
                                 children: const [
                                   Text(
                                     'Notificaciones',
-                                    style: TextStyle(color: Color.fromARGB(255, 0, 0, 0), fontSize: 22, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      color: Color(0xFF002244),
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                   SizedBox(height: 2),
                                   Text(
                                     'Mantente al día con lo que sucede en tu taller.',
-                                    style: TextStyle(color: Color.fromARGB(179, 0, 0, 0), fontSize: 12),
+                                    style: TextStyle(color: Colors.black54, fontSize: 12),
                                   ),
                                 ],
                               ),
                             ),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(alpha: 0.1),
-                                side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              ),
-                              onPressed: () {},
-                              icon: const Icon(Icons.filter_list, size: 14, color: Colors.white),
-                              label: const Text('Filtrar', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ),
                           ],
                         ),
                       ),
+
+                      // FILTROS HORIZONTALES
                       _buildFilterCategories(accentBlue),
 
-                      // 2. LISTADO DE NOTIFICACIONES AGRUPADAS
+                      // CONSULTA Y LISTADO DESDE FIRESTORE EN TIEMPO REAL
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSectionTitle('Hoy'),
-                              _buildNotificationItem(
-                                icon: Icons.calendar_today,
-                                iconColor: Colors.blue,
-                                title: 'Nueva orden asignada',
-                                description: 'Nueva orden #MXH-2024-0018 asignada.\nToyota RAV4 2019 • Juan López',
-                                time: '9:30 AM',
-                                tag: 'Órdenes',
-                                tagColor: Colors.blue,
-                                isUnread: true,
-                              ),
-                              _buildNotificationItem(
-                                icon: Icons.check_circle_outline,
-                                iconColor: Colors.green,
-                                title: 'Presupuesto aprobado',
-                                description: 'Carlos Ramírez aprobó el presupuesto de la orden #MXH-2024-0017.',
-                                time: '9:15 AM',
-                                tag: 'Clientes',
-                                tagColor: Colors.green,
-                                isUnread: true,
-                              ),
-                              _buildNotificationItem(
-                                icon: Icons.directions_car_filled_outlined,
-                                iconColor: Colors.orange,
-                                title: 'Vehículo listo para entrega',
-                                description: 'Honda Civic 2021 está listo para entrega.\nOrden #MXH-2024-0015',
-                                time: '8:45 AM',
-                                tag: 'Órdenes',
-                                tagColor: Colors.orange,
-                                isUnread: true,
-                              ),
-                              _buildNotificationItem(
-                                icon: Icons.edit_calendar_outlined,
-                                iconColor: Colors.purple,
-                                title: 'Recordatorio de cita',
-                                description: 'Tienes 2 citas programadas para hoy.\nRevisa tu agenda.',
-                                time: '8:00 AM',
-                                tag: 'Sistema',
-                                tagColor: Colors.purple,
-                                isUnread: false,
-                              ),
+                        child: FutureBuilder<String>(
+                          future: _getTallerIdEfectivo(),
+                          builder: (context, idSnapshot) {
+                            final currentTallerId = idSnapshot.data ?? 'taller_01';
 
-                              _buildSectionTitle('Ayer'),
-                              _buildNotificationItem(
-                                icon: Icons.inventory_2_outlined,
-                                iconColor: Colors.blueGrey,
-                                title: 'Refacción disponible',
-                                description: 'Las pastillas de freno para Toyota Corolla 2020 ya están disponibles en inventario.',
-                                time: '5:30 PM',
-                                tag: 'Sistema',
-                                tagColor: Colors.blueGrey,
-                                isUnread: false,
-                              ),
-                              _buildNotificationItem(
-                                icon: Icons.auto_awesome_outlined,
-                                iconColor: Colors.indigo,
-                                title: 'Análisis IA completado',
-                                description: 'El análisis de la orden #MXH-2024-0016 está listo. Revisa las recomendaciones.',
-                                time: '4:20 PM',
-                                tag: 'IA',
-                                tagColor: Colors.indigo,
-                                isUnread: true,
-                              ),
-                              _buildNotificationItem(
-                                icon: Icons.access_time,
-                                iconColor: Colors.deepOrange,
-                                title: 'Pago recibido',
-                                description: 'Pago recibido de \$3,850 MXN por la orden #MXH-2024-0014.',
-                                time: '3:10 PM',
-                                tag: 'Clientes',
-                                tagColor: Colors.deepOrange,
-                                isUnread: false,
-                              ),
+                            return StreamBuilder<QuerySnapshot>(
+                              stream: FirebaseFirestore.instance
+                                  .collection('notificaciones')
+                                  .where('taller_id', isEqualTo: currentTallerId)
+                                  .snapshots(),
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState == ConnectionState.waiting) {
+                                  return const Center(child: CircularProgressIndicator());
+                                }
 
-                              _buildSectionTitle('Este mes'),
-                              _buildNotificationItem(
-                                icon: Icons.campaign_outlined,
-                                iconColor: Colors.teal,
-                                title: 'Nueva funcionalidad',
-                                description: 'Hemos agregado nuevas mejoras en el Asistente IA. ¡Pruébalas!',
-                                time: '18 may 2024',
-                                tag: 'Sistema',
-                                tagColor: Colors.teal,
-                                isUnread: false,
-                              ),
-                              SizedBox(height: 10),
-                            ],
-                          ),
+                                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                                  return const Center(
+                                    child: Text(
+                                      'No hay notificaciones registradas.',
+                                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                                    ),
+                                  );
+                                }
+
+                                final docs = snapshot.data!.docs;
+
+                                // Ordenamiento por fecha descendente
+                                docs.sort((a, b) {
+                                  final aFecha = (a.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
+                                  final bFecha = (b.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
+                                  if (aFecha == null || bFecha == null) return 0;
+                                  return bFecha.compareTo(aFecha);
+                                });
+
+                                // Filtrado local por la etiqueta (tag) seleccionada
+                                final docsFiltrados = docs.where((doc) {
+                                  final data = doc.data() as Map<String, dynamic>;
+                                  if (_filtroSeleccionado == 'Todas') return true;
+                                  return (data['tag']?.toString() ?? '') == _filtroSeleccionado;
+                                }).toList();
+
+                                if (docsFiltrados.isEmpty) {
+                                  return const Center(
+                                    child: Text(
+                                      'No hay notificaciones en este filtro.',
+                                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                                    ),
+                                  );
+                                }
+
+                                // Agrupación temporal: Hoy, Ayer, Anteriores
+                                final DateTime hoy = DateTime.now();
+                                final List<QueryDocumentSnapshot> notifHoy = [];
+                                final List<QueryDocumentSnapshot> notifAyer = [];
+                                final List<QueryDocumentSnapshot> notifAnteriores = [];
+
+                                for (var doc in docsFiltrados) {
+                                  final data = doc.data() as Map<String, dynamic>;
+                                  final fechaRaw = data['fecha'];
+                                  if (fechaRaw is Timestamp) {
+                                    final dt = fechaRaw.toDate();
+                                    final diffDias = hoy.difference(dt).inDays;
+
+                                    if (dt.day == hoy.day && dt.month == hoy.month && dt.year == hoy.year) {
+                                      notifHoy.add(doc);
+                                    } else if (diffDias == 1 || (dt.day == hoy.day - 1 && dt.month == hoy.month)) {
+                                      notifAyer.add(doc);
+                                    } else {
+                                      notifAnteriores.add(doc);
+                                    }
+                                  } else {
+                                    notifHoy.add(doc);
+                                  }
+                                }
+
+                                return SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (notifHoy.isNotEmpty) ...[
+                                        _buildSectionTitle('Hoy'),
+                                        ...notifHoy.map((doc) => _renderNotificationCard(doc)),
+                                      ],
+                                      if (notifAyer.isNotEmpty) ...[
+                                        _buildSectionTitle('Ayer'),
+                                        ...notifAyer.map((doc) => _renderNotificationCard(doc)),
+                                      ],
+                                      if (notifAnteriores.isNotEmpty) ...[
+                                        _buildSectionTitle('Anteriores'),
+                                        ...notifAnteriores.map((doc) => _renderNotificationCard(doc)),
+                                      ],
+                                      const SizedBox(height: 20),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -186,32 +257,58 @@ class NotificacionesView extends StatelessWidget {
     );
   }
 
-  // --- WIDGETS DE SOPORTE INTERNO ---
+  // TARJETA INDIVIDUAL DE NOTIFICACIÓN
+  Widget _renderNotificationCard(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final config = _getConfigTipo(data['tipo']?.toString() ?? '');
 
+    return GestureDetector(
+      onTap: () {
+        if (data['leido'] == false) {
+          FirebaseFirestore.instance.collection('notificaciones').doc(doc.id).update({'leido': true});
+        }
+      },
+      child: _buildNotificationItem(
+        icon: config['icon'],
+        iconColor: config['color'],
+        title: data['titulo'] ?? 'Notificación',
+        description: data['descripcion'] ?? '',
+        time: _formatearHora(data['fecha'] as Timestamp?),
+        tag: data['tag'] ?? 'General',
+        tagColor: config['tagColor'],
+        isUnread: !(data['leido'] ?? true),
+      ),
+    );
+  }
+
+  // BARRA DE FILTROS CORTOS
   Widget _buildFilterCategories(Color accentBlue) {
+    final List<String> categorias = ['Todas', 'Órdenes', 'Perfil'];
+
     return Container(
       height: 55,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
-          children: [
-            _buildFilterChip('Todas', '12', true, accentBlue),
-            _buildFilterChip('Órdenes', '5', false, accentBlue),
-            _buildFilterChip('Clientes', '2', false, accentBlue),
-            _buildFilterChip('Sistema', '3', false, accentBlue),
-            _buildFilterChip('IA', '2', false, accentBlue),
-          ],
+          children: categorias.map((cat) {
+            final isSelected = _filtroSeleccionado == cat;
+            return GestureDetector(
+              onTap: () => setState(() => _filtroSeleccionado = cat),
+              child: _buildFilterChip(cat, isSelected, accentBlue),
+            );
+          }).toList(),
         ),
       ),
     );
   }
 
-  Widget _buildFilterChip(String title, String count, bool isSelected, Color accentBlue) {
+  Widget _buildFilterChip(String title, bool isSelected, Color accentBlue) {
     return Container(
       margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
         color: isSelected ? accentBlue : Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -223,33 +320,13 @@ class NotificacionesView extends StatelessWidget {
           )
         ],
       ),
-      child: Row(
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : Colors.black54,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: isSelected ? Colors.white.withValues(alpha: 0.2) : Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              count,
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : Colors.grey.shade600,
-              ),
-            ),
-          ),
-        ],
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: isSelected ? Colors.white : Colors.black54,
+        ),
       ),
     );
   }
@@ -282,8 +359,9 @@ class NotificacionesView extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isUnread ? const Color(0xFFF0F5FF) : Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: isUnread ? Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.3)) : null,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.015),
@@ -295,15 +373,12 @@ class NotificacionesView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Icono con fondo atenuado suave
           CircleAvatar(
             radius: 18,
             backgroundColor: iconColor.withValues(alpha: 0.1),
             child: Icon(icon, color: iconColor, size: 18),
           ),
           const SizedBox(width: 12),
-          
-          // Contenido principal
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,7 +406,6 @@ class NotificacionesView extends StatelessWidget {
                   style: const TextStyle(fontSize: 11, color: Colors.black54, height: 1.3),
                 ),
                 const SizedBox(height: 6),
-                // Badge de Categoría Inferior
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -350,8 +424,6 @@ class NotificacionesView extends StatelessWidget {
               ],
             ),
           ),
-          
-          // Punto indicador de no leído
           if (isUnread)
             Padding(
               padding: const EdgeInsets.only(left: 8.0, top: 4.0),

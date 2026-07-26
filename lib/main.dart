@@ -2,14 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/auth/login_view.dart';
-import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart'; // Ajusta la ruta si cambia en tu proyecto
+import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
+import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 Importación del servicio
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // 1. Inicializar Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // 2. Obtener el taller_id guardado previamente para suscribir las notificaciones push
+  final prefs = await SharedPreferences.getInstance();
+  final String savedTallerId = prefs.getString('taller_id') ?? 'taller_01';
+
+  // 3. Inicializar el servicio de Notificaciones (Push y Locales)
+  await NotificationService.initialize(defaultTallerId: savedTallerId);
 
   runApp(const MyApp());
 }
