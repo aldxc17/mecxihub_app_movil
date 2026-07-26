@@ -301,6 +301,12 @@ class _DashboardViewState extends State<DashboardView> {
                                 final String estado =
                                     data['estado']?.toString() ?? 'Pendiente';
 
+                                // 🔴 EXCLUIR SI ESTÁ CANCELADA
+                                if (estado == 'Cancelado' || estado == 'Cancelada') {
+                                  continue;
+                                }
+
+                                // Conteo por estado activo
                                 if (estado == 'En reparación') {
                                   enReparacionCount++;
                                 } else if (estado == 'Pendiente') {
@@ -321,6 +327,7 @@ class _DashboardViewState extends State<DashboardView> {
                                   }
                                 }
 
+                                // Solo sumar a vehiculos/ingresos de HOY si NO está cancelada
                                 if (esDeHoy) {
                                   vehiculosHoyCount++;
                                   final presupuesto = data['presupuesto']
@@ -470,7 +477,7 @@ class _DashboardViewState extends State<DashboardView> {
 
                         const SizedBox(height: 16),
 
-                        // --- 2. SECCIÓN DE RESEÑAS RECIENTES (POR DEFECTO HOY / VER TODAS) ---
+                        // --- 2. SECCIÓN DE RESEÑAS RECIENTES ---
                         _buildSectionHeader(
                           'Reseñas recientes',
                           showButton: true,
@@ -527,7 +534,6 @@ class _DashboardViewState extends State<DashboardView> {
 
                                 final allReviews = resenasSnapshot.data!.docs;
 
-                                // Ordenamos por fecha descendente
                                 allReviews.sort((a, b) {
                                   final aData = a.data() as Map<String, dynamic>;
                                   final bData = b.data() as Map<String, dynamic>;
@@ -537,7 +543,6 @@ class _DashboardViewState extends State<DashboardView> {
                                   return bFecha.compareTo(aFecha);
                                 });
 
-                                // FILTRADO: Por defecto filtramos las de HOY
                                 final DateTime hoy = DateTime.now();
                                 final todayReviews = allReviews.where((doc) {
                                   final data = doc.data() as Map<String, dynamic>;
@@ -551,7 +556,6 @@ class _DashboardViewState extends State<DashboardView> {
                                   return false;
                                 }).toList();
 
-                                // Si es 'Ver todas', muestra todas. Si no, muestra las de hoy (o fallback a las 3 más recientes)
                                 final displayedDocs = _showAllReviews
                                     ? allReviews
                                     : (todayReviews.isNotEmpty
@@ -726,7 +730,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET TARJETA DE RESEÑA CON NOMBRE DINÁMICO DEL TALLER ---
+  // --- WIDGET TARJETA DE RESEÑA ---
   Widget _buildReviewCard({
     required BuildContext context,
     required String resenaDocId,
@@ -801,7 +805,6 @@ class _DashboardViewState extends State<DashboardView> {
             style: const TextStyle(color: Colors.black87, fontSize: 12),
           ),
 
-          // --- MOSTRAR RESPUESTA DEL TALLER CON SU NOMBRE ---
           if (tieneRespuesta) ...[
             const SizedBox(height: 10),
             Container(
@@ -846,7 +849,6 @@ class _DashboardViewState extends State<DashboardView> {
 
           const SizedBox(height: 8),
 
-          // --- BOTÓN COMENTAR / EDITAR RESPUESTA ---
           Align(
             alignment: Alignment.centerRight,
             child: InkWell(
