@@ -23,7 +23,7 @@ class CustomHeader extends StatelessWidget {
     const Color primaryDark = Color(0xFF002244);
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
+      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
       decoration: const BoxDecoration(color: primaryDark),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -40,33 +40,32 @@ class CustomHeader extends StatelessWidget {
             },
           ),
 
-          // LOGO Y TÍTULO CENTRADOS
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/images/logo.png',
-                  height: 32,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.build_circle,
-                    color: Colors.orange,
-                    size: 28,
+          // LOGO CIRCULAR CON FONDO BLANCO (ESTILO MENÚ)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 50,
+                height: 80,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(5.0),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => const Icon(
+                      Icons.build_circle,
+                      color: primaryDark,
+                      size: 20,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                const Text(
-                  'MecXiHub',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
 
           // ÍCONO DE CAMPANA CON CONTADOR EN TIEMPO REAL
@@ -78,7 +77,6 @@ class CustomHeader extends StatelessWidget {
               return StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
                     .collection('notificaciones')
-                    .where('taller_id', isEqualTo: currentTallerId)
                     .where('leido', isEqualTo: false)
                     .snapshots(),
                 builder: (context, snapshot) {
