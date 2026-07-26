@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
+import 'package:mecxihub_app_movil/services/notification_service.dart';
 
 class CrearOrden extends StatefulWidget {
   final String tallerId;
@@ -41,7 +43,7 @@ class _CrearOrdenState extends State<CrearOrden> {
   DateTime? _fechaIngresoDT;
   DateTime? _fechaEntregaDT;
 
-  // --- VARIABLES DE ESTADO PARA SELECCIONES ---
+  // --- VARIABLES DE ESTADO PARA SELECCIONES E IMÁGENES ---
   String? _selectedMarca;
   String? _selectedModelo;
   String? _selectedAnio;
@@ -50,6 +52,9 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedPrioridad;
   String? _selectedEstado;
   String? _selectedMetodoPago;
+
+  String? _fotoVehiculoBase64; // 👈 Foto principal del vehículo
+  final List<String> _evidenciasBase64 = []; // 👈 Galería de evidencias
 
   bool _isSaving = false;
 
@@ -66,7 +71,6 @@ class _CrearOrdenState extends State<CrearOrden> {
   @override
   void initState() {
     super.initState();
-    // Fecha de ingreso por defecto: hoy
     _fechaIngresoDT = DateTime.now();
     _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
     _selectedEstado = 'Pendiente';
@@ -113,9 +117,102 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
+  // --- 📸 SELECCIONAR FOTO DEL VEHÍCULO ---
+  Future<void> _capturarFotoVehiculo(ImageSource source) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
+    if (image != null) {
+      final bytes = await image.readAsBytes();
+      setState(() {
+        _fotoVehiculoBase64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      });
+    }
+  }
+
+  void _mostrarOpcionesFotoVehiculo(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Foto del Vehículo', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const SizedBox(height: 15),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+                title: const Text('Tomar foto con la cámara'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _capturarFotoVehiculo(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _capturarFotoVehiculo(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- 📸 SELECCIONAR FOTO DE EVIDENCIA ---
+  Future<void> _capturarEvidencia(ImageSource source) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
+    if (image != null) {
+      final bytes = await image.readAsBytes();
+      setState(() {
+        _evidenciasBase64.add('data:image/jpeg;base64,${base64Encode(bytes)}');
+      });
+    }
+  }
+
+  void _mostrarOpcionesEvidencia(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Agregar Evidencia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const SizedBox(height: 15),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
+                title: const Text('Tomar foto con la cámara'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _capturarEvidencia(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _capturarEvidencia(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // --- GUARDAR ORDEN EN FIRESTORE VINCULADA AL TALLER ---
   Future<void> _guardarOrden() async {
-    // Validaciones de campos requeridos
     if (_clienteNombreController.text.trim().isEmpty ||
         _clienteTelefonoController.text.trim().isEmpty ||
         _selectedMarca == null ||
@@ -140,11 +237,10 @@ class _CrearOrdenState extends State<CrearOrden> {
       final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
       final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
-      // Generar un Folio Único
       final String folio = 'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
 
       final Map<String, dynamic> nuevaOrden = {
-        'taller_id': tallerIdEfectivo, // 👈 VÍNCULO OBLIGATORIO CON EL TALLER
+        'taller_id': tallerIdEfectivo,
         'folio': folio,
         'estado': _selectedEstado ?? 'Pendiente',
         'cliente_nombre': _clienteNombreController.text.trim(),
@@ -159,6 +255,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
           'color': _selectedColor ?? 'No especificado',
+          'foto_url': _fotoVehiculoBase64 ?? '', // 👈 Se guarda la foto principal del vehículo
         },
         'falla': {
           'descripcion': _fallaDescripcionController.text.trim(),
@@ -170,12 +267,11 @@ class _CrearOrdenState extends State<CrearOrden> {
           'anticipo': anticipo,
           'metodo_pago': _selectedMetodoPago ?? 'Efectivo',
         },
+        'evidencias': _evidenciasBase64, // 👈 Se guarda la lista de evidencias
       };
 
-      // 1. Guardar orden en Firestore
       await FirebaseFirestore.instance.collection('ordenes_trabajo').add(nuevaOrden);
 
-      // 2. 🚀 DISPARAR NOTIFICACIÓN AUTOMÁTICA
       await NotificationService.notificarOrdenNueva(
         tallerId: tallerIdEfectivo,
         folio: folio,
@@ -253,59 +349,73 @@ class _CrearOrdenState extends State<CrearOrden> {
                             _buildStepTitle('1', 'Información del cliente'),
                             Row(
                               children: [
-                                Expanded(
-                                  child: _buildTextField('Nombre *', 'Nombre', Icons.person_outline, controller: _clienteNombreController),
-                                ),
+                                Expanded(child: _buildTextField('Nombre *', 'Nombre', Icons.person_outline, controller: _clienteNombreController)),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildTextField('Teléfono *', 'Teléfono', Icons.phone_outlined, controller: _clienteTelefonoController, keyboardType: TextInputType.phone),
-                                ),
+                                Expanded(child: _buildTextField('Teléfono *', 'Teléfono', Icons.phone_outlined, controller: _clienteTelefonoController, keyboardType: TextInputType.phone)),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildTextField('Correo', 'Correo', Icons.email_outlined, controller: _clienteEmailController, keyboardType: TextInputType.emailAddress),
-                                ),
+                                Expanded(child: _buildTextField('Correo', 'Correo', Icons.email_outlined, controller: _clienteEmailController, keyboardType: TextInputType.emailAddress)),
                               ],
                             ),
                             const SizedBox(height: 20),
 
-                            // SECCIÓN 2: INFORMACIÓN DEL VEHÍCULO
+                            // SECCIÓN 2: INFORMACIÓN DEL VEHÍCULO (CON SELECTOR DE FOTO)
                             _buildStepTitle('2', 'Información del vehículo'),
                             Row(
                               children: [
-                                Expanded(
-                                  child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) {
-                                    setState(() => _selectedMarca = val);
-                                  }),
-                                ),
+                                Expanded(child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) => setState(() => _selectedMarca = val))),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) {
-                                    setState(() => _selectedModelo = val);
-                                  }),
-                                ),
+                                Expanded(child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) => setState(() => _selectedModelo = val))),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) {
-                                    setState(() => _selectedAnio = val);
-                                  }),
-                                ),
+                                Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
                               ],
                             ),
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                Expanded(
-                                  child: _buildTextField('Placas *', 'Placas', Icons.badge_outlined, controller: _placasController),
-                                ),
+                                Expanded(child: _buildTextField('Placas *', 'Placas', Icons.badge_outlined, controller: _placasController)),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildTextField('KM *', 'KM', Icons.speed_outlined, controller: _kmController, suffixText: 'km', keyboardType: TextInputType.number),
-                                ),
+                                Expanded(child: _buildTextField('KM *', 'KM', Icons.speed_outlined, controller: _kmController, suffixText: 'km', keyboardType: TextInputType.number)),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) {
-                                    setState(() => _selectedColor = val);
-                                  }),
+                                Expanded(child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) => setState(() => _selectedColor = val))),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            // Botón o miniatura para subir foto del vehículo
+                            Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: () => _mostrarOpcionesFotoVehiculo(context),
+                                  child: Container(
+                                    width: 70,
+                                    height: 70,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.grey.shade300),
+                                      image: _fotoVehiculoBase64 != null
+                                          ? DecorationImage(
+                                              image: MemoryImage(base64Decode(_fotoVehiculoBase64!.split(',').last)),
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null,
+                                    ),
+                                    child: _fotoVehiculoBase64 == null
+                                        ? Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(Icons.camera_alt, color: accentBlue, size: 20),
+                                              const Text('Foto auto', style: TextStyle(fontSize: 8, color: Colors.grey)),
+                                            ],
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'Toca el recuadro para adjuntar la foto principal del vehículo recibido.',
+                                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                                  ),
                                 ),
                               ],
                             ),
@@ -323,9 +433,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   flex: 1,
-                                  child: _buildDropdownField('Categoría *', _selectedCategoria, _categorias, Icons.category_outlined, (val) {
-                                    setState(() => _selectedCategoria = val);
-                                  }),
+                                  child: _buildDropdownField('Categoría *', _selectedCategoria, _categorias, Icons.category_outlined, (val) => setState(() => _selectedCategoria = val)),
                                 ),
                               ],
                             ),
@@ -334,9 +442,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               children: [
                                 Expanded(
                                   flex: 2,
-                                  child: _buildDropdownField('Prioridad *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) {
-                                    setState(() => _selectedPrioridad = val);
-                                  }),
+                                  child: _buildDropdownField('Prioridad *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -369,7 +475,6 @@ class _CrearOrdenState extends State<CrearOrden> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // SECCIÓN 5: FECHAS Y ESTADO
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,14 +484,11 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       const SizedBox(height: 10),
                                       _buildDateField('Fecha estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false)),
                                       const SizedBox(height: 10),
-                                      _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) {
-                                        setState(() => _selectedEstado = val);
-                                      }),
+                                      _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
                                     ],
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                // SECCIÓN 6: PRESUPUESTO
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,9 +498,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       const SizedBox(height: 10),
                                       _buildTextField('Anticipo recibido', 'Monto', Icons.attach_money, controller: _anticipoController, suffixText: 'MXN', keyboardType: TextInputType.number),
                                       const SizedBox(height: 10),
-                                      _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) {
-                                        setState(() => _selectedMetodoPago = val);
-                                      }),
+                                      _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
                                     ],
                                   ),
                                 ),
@@ -406,7 +506,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                             ),
                             const SizedBox(height: 24),
 
-                            // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
+                            // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS (GALERÍA DINÁMICA)
                             _buildStepTitle('7', 'Evidencias fotográficas'),
                             _buildEvidenciasGrid(),
                             const SizedBox(height: 16),
@@ -467,12 +567,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         Container(
           height: 44,
@@ -514,20 +609,11 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         Container(
           height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
           padding: const EdgeInsets.only(left: 6, right: 2),
           child: Row(
             children: [
@@ -544,11 +630,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                   items: items.map((String value) {
                     return DropdownMenuItem<String>(
                       value: value,
-                      child: Text(
-                        value,
-                        style: const TextStyle(fontSize: 11),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(value, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
                     );
                   }).toList(),
                   onChanged: onChanged,
@@ -565,12 +647,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         GestureDetector(
           onTap: onTap,
@@ -673,47 +750,49 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
+  // --- GRID DE EVIDENCIAS FOTOGRÁFICAS DINÁMICO ---
   Widget _buildEvidenciasGrid() {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.grey.shade300),
+    return SizedBox(
+      height: 80,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _evidenciasBase64.length + 1,
+        itemBuilder: (context, index) {
+          if (index < _evidenciasBase64.length) {
+            final foto = _evidenciasBase64[index];
+            return Container(
+              width: 80,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                image: DecorationImage(
+                  image: MemoryImage(base64Decode(foto.split(',').last)),
+                  fit: BoxFit.cover,
+                ),
+              ),
+            );
+          }
+          return GestureDetector(
+            onTap: () => _mostrarOpcionesEvidencia(context),
+            child: Container(
+              width: 80,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEDF2F7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accentBlue.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_a_photo_outlined, color: accentBlue, size: 18),
+                  const SizedBox(height: 2),
+                  Text('Agregar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentBlue)),
+                ],
+              ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.camera_alt_outlined, color: accentBlue, size: 18),
-                const SizedBox(height: 2),
-                Text('Fotos', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentBlue)),
-                Text('JPG, PNG', style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        _buildBlankPhotoSlot(),
-        const SizedBox(width: 6),
-        _buildBlankPhotoSlot(),
-        const SizedBox(width: 6),
-        _buildBlankPhotoSlot(),
-      ],
-    );
-  }
-
-  Widget _buildBlankPhotoSlot() {
-    return Expanded(
-      child: Container(
-        height: 80,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEDF2F7),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(Icons.add, color: accentBlue, size: 16),
+          );
+        },
       ),
     );
   }
