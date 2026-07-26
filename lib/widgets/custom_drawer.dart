@@ -47,7 +47,7 @@ class CustomDrawer extends StatelessWidget {
                 ),
               ),
               accountName: const Text(
-                'MecXiHub Taller',
+                'MecXiHub',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               accountEmail: null,
@@ -72,20 +72,20 @@ class CustomDrawer extends StatelessWidget {
                 },
               ),
             ),
-            const Divider(height: 1),
+            // const Divider(height: 1),
 
-            // Opción: Ajustes
-            Material(
-              child: ListTile(
-                leading: const Icon(Icons.settings, color: primaryDark),
-                title: const Text(
-                  'Ajustes',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                onTap: () {},
-              ),
-            ),
-            const Divider(height: 1),
+            // // Opción: Ajustes
+            // Material(
+            //   child: ListTile(
+            //     leading: const Icon(Icons.settings, color: primaryDark),
+            //     title: const Text(
+            //       'Ajustes',
+            //       style: TextStyle(fontWeight: FontWeight.w600),
+            //     ),
+            //     onTap: () {},
+            //   ),
+            // ),
+            // const Divider(height: 1),
 
             // Opción: Cerrar Sesión
             Material(
