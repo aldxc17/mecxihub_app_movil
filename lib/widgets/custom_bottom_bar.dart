@@ -3,7 +3,6 @@ import 'package:mecxihub_app_movil/view/asistente_ia/asistente_ia_view.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
 import 'package:mecxihub_app_movil/view/estadisticas/estadisticas_view.dart';
 import 'package:mecxihub_app_movil/view/ordenes/ordenes_view.dart';
-//import 'package:mecxihub_app_movil/view/vehiculos/vehiculos_view.dart';
 
 class CustomBottomBar extends StatelessWidget {
   final int currentIndex;
@@ -13,7 +12,7 @@ class CustomBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 98,
+      height: 75,
       decoration: const BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -26,111 +25,96 @@ class CustomBottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 40.0),
+          padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 10.0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(
-                context,
-                Icons.home,
-                'Dashboard',
-                currentIndex == 0,
-                () {
-                  if (currentIndex != 0) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const DashboardView(tallerId: 'taller_01',),
-                      ),
-                    );
-                  }
-                },
-              ),
-              const SizedBox(width: 38),
-              _buildNavItem(
-                context,
-                Icons.calendar_month,
-                'Órdenes',
-                currentIndex == 1,
-                () {
-                  if (currentIndex != 1) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const OrdenesView(),
-                      ),
-                    );
-                  }
-                },
+              // 🏠 1. DASHBOARD / HOME (SIEMPRE NAVEGA O HACE POP SI HAY RUTAS APILADAS)
+              Expanded(
+                child: _buildNavItem(
+                  context,
+                  Icons.home,
+                  'Dashboard',
+                  currentIndex == 0,
+                  () {
+                    // Si se puede hacer pop (estamos en Notificaciones o pantalla secundaria)
+                    if (Navigator.canPop(context)) {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    } else if (currentIndex != 0) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DashboardView(tallerId: 'taller_01'),
+                        ),
+                        (route) => false,
+                      );
+                    }
+                  },
+                ),
               ),
 
-              // const SizedBox(width: 31),
-              // _buildNavItem(
-              //   context,
-              //   Icons.directions_car,
-              //   'Vehículos',
-              //   currentIndex == 2,
-              //   () {
-              //     if (currentIndex != 2) {
-              //       Navigator.pushReplacement(
-              //         context,
-              //         MaterialPageRoute(
-              //           builder: (context) => const VehiculosView(),
-              //         ),
-              //       );
-              //     }
-              //   },
-              // ),
-              const SizedBox(width: 38),
-              _buildNavItem(
-                context,
-                Icons.bar_chart,
-                'Estadísticas',
-                currentIndex == 3,
-                () {
-                  if (currentIndex != 3) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const EstadisticasView(),
-                      ),
-                    );
-                  }
-                },
+              // 📅 2. ÓRDENES
+              Expanded(
+                child: _buildNavItem(
+                  context,
+                  Icons.calendar_month,
+                  'Órdenes',
+                  currentIndex == 1,
+                  () {
+                    if (currentIndex != 1 || Navigator.canPop(context)) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const OrdenesView(),
+                        ),
+                        (route) => false,
+                      );
+                    }
+                  },
+                ),
               ),
-              const SizedBox(width: 38),
-              _buildNavItem(
-                context,
-                Icons.smart_toy_outlined,
-                'Asistente IA',
-                currentIndex == 4,
-                () {
-                  if (currentIndex != 4) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const AsistenteIAView(),
-                      ),
-                    );
-                  }
-                },
+
+              // 📊 3. ESTADÍSTICAS
+              Expanded(
+                child: _buildNavItem(
+                  context,
+                  Icons.bar_chart,
+                  'Estadísticas',
+                  currentIndex == 3,
+                  () {
+                    if (currentIndex != 3 || Navigator.canPop(context)) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const EstadisticasView(),
+                        ),
+                        (route) => false,
+                      );
+                    }
+                  },
+                ),
               ),
-              // const SizedBox(width: 31),
-              // _buildNavItem(
-              //   context,
-              //   Icons.settings,
-              //   'Ajustes',
-              //   currentIndex == 5,
-              //   () {},
-              // ),
-              // const SizedBox(width: 31),
-              // _buildNavItem(
-              //   context,
-              //   Icons.person,
-              //   'Perfil',
-              //   currentIndex == 6,
-              //   () {},
-              // ),
+
+              // 🤖 4. ASISTENTE IA
+              Expanded(
+                child: _buildNavItem(
+                  context,
+                  Icons.smart_toy_outlined,
+                  'Asistente IA',
+                  currentIndex == 4,
+                  () {
+                    if (currentIndex != 4 || Navigator.canPop(context)) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AsistenteIAView(),
+                        ),
+                        (route) => false,
+                      );
+                    }
+                  },
+                ),
+              ),
             ],
           ),
         ),
@@ -147,18 +131,22 @@ class CustomBottomBar extends StatelessWidget {
   ) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: isActive ? Colors.blue : Colors.black38, size: 24),
-          const SizedBox(height: 4),
+          Icon(icon, color: isActive ? const Color(0xFF0066FF) : Colors.black38, size: 22),
+          const SizedBox(height: 3),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              color: isActive ? Colors.blue : Colors.black38,
+              fontSize: 10,
+              color: isActive ? const Color(0xFF0066FF) : Colors.black38,
               fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

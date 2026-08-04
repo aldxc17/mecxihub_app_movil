@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
+import 'package:mecxihub_app_movil/services/notification_service.dart';
 
 class PerfilView extends StatelessWidget {
   final String tallerId;
@@ -53,7 +53,6 @@ class PerfilView extends StatelessWidget {
           .doc(idActual)
           .update({'foto_url': base64Image});
 
-      // 🚀 REGISTRAR NOTIFICACIÓN
       await NotificationService.registrarNotificacion(
         tallerId: idActual,
         titulo: 'Perfil de taller actualizado',
@@ -124,7 +123,6 @@ class PerfilView extends StatelessWidget {
             .doc(tallerIdActual)
             .update({'equipo': equipoActualizado});
 
-        // 🚀 REGISTRAR NOTIFICACIÓN
         final String nombreTrabajador = trabajadorData['nombre'] ?? 'integrante';
         await NotificationService.registrarNotificacion(
           tallerId: tallerIdActual,
@@ -155,8 +153,8 @@ class PerfilView extends StatelessWidget {
     }
   }
 
-  // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER ---
-  void _mostrarDetalleTaller(BuildContext context, Map<String, dynamic> tallerData) {
+  // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER Y RESEÑAS DINÁMICAS ---
+  void _mostrarDetalleTaller(BuildContext context, Map<String, dynamic> tallerData, String promedioRating, int totalResenas) {
     final String fotoUrl = tallerData['foto_url'] ?? '';
 
     showModalBottomSheet(
@@ -240,17 +238,17 @@ class PerfilView extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
-                  // Calificación
+                  // Calificación Dinámica de las Reseñas
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(Icons.star, color: Colors.amber, size: 16),
                       Text(
-                        ' ${tallerData['rating'] ?? '4.7'}',
+                        ' $promedioRating',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       Text(
-                        ' (${tallerData['resenas_count'] ?? 0} reseñas)',
+                        ' ($totalResenas reseñas)',
                         style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ],
@@ -445,7 +443,6 @@ class PerfilView extends StatelessWidget {
                         };
 
                         try {
-                          // 1. Guardar integrante en Firestore
                           await FirebaseFirestore.instance
                               .collection('talleres')
                               .doc(tallerIdActual)
@@ -453,7 +450,6 @@ class PerfilView extends StatelessWidget {
                             'equipo': FieldValue.arrayUnion([nuevoTrabajador])
                           });
 
-                          // 2. 🚀 REGISTRAR NOTIFICACIÓN
                           await NotificationService.registrarNotificacion(
                             tallerId: tallerIdActual,
                             titulo: 'Nuevo trabajador agregado',
@@ -936,57 +932,90 @@ class PerfilView extends StatelessWidget {
                             tallerData = snapshot.data!.data() as Map<String, dynamic>;
                           }
 
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: const [
-                                        Text(
-                                          'Perfil del taller',
-                                          style: TextStyle(
-                                            color: Colors.black,
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                          // 🚀 CONSULTA DIRECTA A LA COLECCIÓN "resenas" EN LA RAÍZ FILTRANDO POR taller_id
+                          return StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance
+                                .collection('resenas')
+                                .where('taller_id', isEqualTo: targetTallerId)
+                                .snapshots(),
+                            builder: (context, resenasSnapshot) {
+                              int totalResenas = 0;
+                              String promedioRating = '0.0';
+
+                              if (resenasSnapshot.hasData && resenasSnapshot.data!.docs.isNotEmpty) {
+                                final docs = resenasSnapshot.data!.docs;
+                                totalResenas = docs.length;
+
+                                double sumaRating = 0.0;
+                                for (var doc in docs) {
+                                  final data = doc.data() as Map<String, dynamic>;
+                                  final num calificacion = data['calificacion'] ?? data['rating'] ?? 0;
+                                  sumaRating += calificacion.toDouble();
+                                }
+
+                                if (totalResenas > 0) {
+                                  promedioRating = (sumaRating / totalResenas).toStringAsFixed(1);
+                                }
+                              } else {
+                                promedioRating = (tallerData['rating'] ?? '0.0').toString();
+                                totalResenas = (tallerData['resenas_count'] as num?)?.toInt() ?? 0;
+                              }
+
+                              return SingleChildScrollView(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Column(
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: const [
+                                            Text(
+                                              'Perfil del taller',
+                                              style: TextStyle(
+                                                color: Colors.black,
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            SizedBox(height: 2),
+                                            Text(
+                                              'Administra la información de tu taller.',
+                                              style: TextStyle(
+                                                color: Colors.black54,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        SizedBox(height: 2),
-                                        Text(
-                                          'Administra la información de tu taller.',
-                                          style: TextStyle(
-                                            color: Colors.black54,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+
+                                    _buildMainTallerCard(
+                                      context,
+                                      tallerData,
+                                      targetTallerId,
+                                      accentBlue,
+                                      primaryDark,
+                                      promedioRating,
+                                      totalResenas,
+                                    ),
+                                    const SizedBox(height: 14),
+
+                                    _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark),
+                                    const SizedBox(height: 14),
+
+                                    _buildEquipoCard(context, tallerData, targetTallerId, accentBlue, primaryDark),
+                                    const SizedBox(height: 14),
+
+                                    _buildPlanCard(tallerData, accentBlue),
+                                    const SizedBox(height: 14),
+                                  ],
                                 ),
-
-                                _buildMainTallerCard(
-                                  context,
-                                  tallerData,
-                                  targetTallerId,
-                                  accentBlue,
-                                  primaryDark,
-                                ),
-                                const SizedBox(height: 14),
-
-                                _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark),
-                                const SizedBox(height: 14),
-
-                                _buildEquipoCard(context, tallerData, targetTallerId, accentBlue, primaryDark),
-                                const SizedBox(height: 14),
-
-                                _buildPlanCard(tallerData, accentBlue),
-                                const SizedBox(height: 14),
-                              ],
-                            ),
+                              );
+                            },
                           );
                         },
                       ),
@@ -1009,6 +1038,8 @@ class PerfilView extends StatelessWidget {
     String idActual,
     Color accentBlue,
     Color primaryDark,
+    String promedioRating,
+    int totalResenas,
   ) {
     final String fotoUrl = tallerData['foto_url'] ?? '';
 
@@ -1076,7 +1107,7 @@ class PerfilView extends StatelessWidget {
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: () => _mostrarDetalleTaller(context, tallerData),
+              onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1084,7 +1115,7 @@ class PerfilView extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          tallerData['nombre'] ?? 'Taller MecxiHub',
+                          tallerData['nombre'] ?? 'Taller MexciHub',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
@@ -1105,11 +1136,11 @@ class PerfilView extends StatelessWidget {
                     children: [
                       const Icon(Icons.star, color: Colors.amber, size: 14),
                       Text(
-                        ' ${tallerData['rating'] ?? '4.7'}',
+                        ' $promedioRating',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                       Text(
-                        ' (${tallerData['resenas_count'] ?? 0} reseñas)',
+                        ' ($totalResenas reseñas)',
                         style: const TextStyle(fontSize: 11, color: Colors.grey),
                       ),
                     ],
@@ -1138,7 +1169,7 @@ class PerfilView extends StatelessWidget {
               side: BorderSide(color: Colors.grey.shade300),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            onPressed: () => _mostrarDetalleTaller(context, tallerData),
+            onPressed: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
             child: Row(
               children: [
                 Icon(Icons.visibility_outlined, size: 12, color: accentBlue),
@@ -1425,7 +1456,7 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- SECCIÓN DINÁMICA: PLAN Y SUSCRIPCIÓN ---
+  // --- SECCIÓN DINÁMICA: PLAN Y SUSCRIPCIÓN (SIN BOTÓN) ---
   Widget _buildPlanCard(Map<String, dynamic> tallerData, Color accentBlue) {
     final Map<String, dynamic> planMap = Map<String, dynamic>.from(tallerData['plan'] as Map? ?? {});
 
@@ -1447,6 +1478,7 @@ class PerfilView extends StatelessWidget {
     }
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(
@@ -1460,41 +1492,22 @@ class PerfilView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(planNombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.purple)),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(6)),
-                        child: Text(planEstado, style: const TextStyle(color: Colors.purple, fontSize: 8, fontWeight: FontWeight.bold)),
-                      )
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text('Vence el $vencimientoTexto', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  Text(planNombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.purple)),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(6)),
+                    child: Text(planEstado, style: const TextStyle(color: Colors.purple, fontSize: 8, fontWeight: FontWeight.bold)),
+                  )
                 ],
               ),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.grey.shade300),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                onPressed: () {},
-                child: Row(
-                  children: [
-                    Icon(Icons.card_membership_outlined, size: 14, color: accentBlue),
-                    const SizedBox(width: 4),
-                    const Text('Administrar suscripción', style: TextStyle(fontSize: 10, color: Color(0xFF002244), fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              )
+              const SizedBox(height: 4),
+              Text('Vence el $vencimientoTexto', style: const TextStyle(fontSize: 11, color: Colors.black54)),
             ],
           )
         ],

@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart';
+import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 
 class EditarOrden extends StatefulWidget {
   final String docId;
+  final Map<String, dynamic> datosOrden;
 
   const EditarOrden({
     super.key,
     required this.docId,
+    required this.datosOrden,
   });
 
   @override
@@ -23,13 +25,7 @@ class _EditarOrdenState extends State<EditarOrden> {
   final Color bgLight = const Color(0xFFF4F7FA);
   final Color accentBlue = const Color(0xFF0066FF);
 
-  // --- FORM KEY PARA VALIDACIONES ---
   final _formKey = GlobalKey<FormState>();
-
-  // Estados de carga
-  bool _isLoading = true;
-  bool _isSaving = false;
-  Map<String, dynamic>? _ordenOriginal;
 
   // --- CONTROLADORES PARA CAMPOS DE TEXTO ---
   late TextEditingController _clienteNombreController;
@@ -47,10 +43,25 @@ class _EditarOrdenState extends State<EditarOrden> {
   late TextEditingController _fechaIngresoController;
   late TextEditingController _fechaEntregaController;
 
+  // --- FOCUS NODES PARA MOVER EL CURSOR POR VOZ ---
+  final FocusNode _nombreFocus = FocusNode();
+  final FocusNode _telefonoFocus = FocusNode();
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _placasFocus = FocusNode();
+  final FocusNode _kmFocus = FocusNode();
+  final FocusNode _fallaFocus = FocusNode();
+  final FocusNode _costoFocus = FocusNode();
+  final FocusNode _anticipoFocus = FocusNode();
+
+  // --- SERVICIO DE DICTADO POR VOZ ---
+  final VoiceDictationService _voiceService = VoiceDictationService();
+  bool _isListening = false;
+  String _textoEscuchadoTemp = '';
+
   DateTime? _fechaIngresoDT;
   DateTime? _fechaEntregaDT;
 
-  // --- VARIABLES DE ESTADO PARA SELECCIONES E IMÁGENES ---
+  // --- VARIABLES DE ESTADO ---
   String? _selectedMarca;
   String? _selectedModelo;
   String? _selectedAnio;
@@ -61,7 +72,9 @@ class _EditarOrdenState extends State<EditarOrden> {
   String? _selectedMetodoPago;
 
   String? _fotoVehiculoBase64;
-  final List<String> _evidenciasBase64 = [];
+  List<String> _evidenciasBase64 = [];
+
+  bool _isSaving = false;
 
   // --- LISTAS DE OPCIONES ---
   final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
@@ -76,155 +89,209 @@ class _EditarOrdenState extends State<EditarOrden> {
   @override
   void initState() {
     super.initState();
-    _fetchOrdenFromFirestore();
+    _cargarDatosIniciales();
   }
 
-  // --- CONSULTA DIRECTA A FIRESTORE POR ID ---
-  Future<void> _fetchOrdenFromFirestore() async {
-    try {
-      final docSnapshot = await FirebaseFirestore.instance
-          .collection('ordenes_trabajo')
-          .doc(widget.docId)
-          .get();
+  void _cargarDatosIniciales() {
+    final data = widget.datosOrden;
+    final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
+    final falla = data['falla'] as Map<String, dynamic>? ?? {};
+    final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
 
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        _ordenOriginal = docSnapshot.data()!;
-        _poblarCampos(_ordenOriginal!);
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No se encontró la orden en la base de datos.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al cargar la orden: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
+    _clienteNombreController = TextEditingController(text: data['cliente_nombre'] ?? '');
+    _clienteTelefonoController = TextEditingController(text: data['cliente_telefono'] ?? '');
+    _clienteEmailController = TextEditingController(text: data['cliente_email'] ?? '');
 
-  // --- POBLAR FORMULARIOS CON LA INFORMACIÓN RECUPERADA ---
-  void _poblarCampos(Map<String, dynamic> data) {
-    final Map<String, dynamic> vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
-    final Map<String, dynamic> falla = data['falla'] as Map<String, dynamic>? ?? {};
-    final Map<String, dynamic> presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
+    _placasController = TextEditingController(text: vehiculo['placas'] ?? '');
+    _kmController = TextEditingController(text: vehiculo['kilometraje'] ?? '');
 
-    // 1. Cliente
-    _clienteNombreController = TextEditingController(text: data['cliente_nombre']?.toString() ?? '');
-    _clienteTelefonoController = TextEditingController(text: data['cliente_telefono']?.toString() ?? '');
-    _clienteEmailController = TextEditingController(text: data['cliente_email']?.toString() ?? '');
+    _fallaDescripcionController = TextEditingController(text: falla['descripcion'] ?? '');
 
-    // 2. Vehículo
-    _placasController = TextEditingController(text: vehiculo['placas']?.toString() ?? '');
-    _kmController = TextEditingController(text: vehiculo['kilometraje']?.toString() ?? '');
-    _fotoVehiculoBase64 = vehiculo['foto_url']?.toString();
+    _costoEstimadoController = TextEditingController(text: (presupuesto['costo_estimado'] ?? 0.0).toString());
+    _anticipoController = TextEditingController(text: (presupuesto['anticipo'] ?? 0.0).toString());
 
-    // 3. Falla
-    _fallaDescripcionController = TextEditingController(text: falla['descripcion']?.toString() ?? '');
-
-    // 4. Presupuesto
-    _costoEstimadoController = TextEditingController(text: presupuesto['costo_estimado']?.toString() ?? '');
-    _anticipoController = TextEditingController(text: presupuesto['anticipo']?.toString() ?? '');
-
-    // 5. Evidencias
-    if (data['evidencias'] is List) {
-      _evidenciasBase64.addAll((data['evidencias'] as List).map((e) => e.toString()));
-    }
-
-    // --- CARGA DE DROPDOWNS ---
-    final String? marcaVal = vehiculo['marca']?.toString();
-    if (marcaVal != null && marcaVal.isNotEmpty) {
-      if (!_marcas.contains(marcaVal)) _marcas.add(marcaVal);
-      _selectedMarca = marcaVal;
-    }
-
-    final String? modeloVal = vehiculo['modelo']?.toString();
-    if (modeloVal != null && modeloVal.isNotEmpty) {
-      if (!_modelos.contains(modeloVal)) _modelos.add(modeloVal);
-      _selectedModelo = modeloVal;
-    }
-
-    final String? anioVal = vehiculo['anio']?.toString();
-    if (anioVal != null && anioVal.isNotEmpty) {
-      if (!_anios.contains(anioVal)) _anios.add(anioVal);
-      _selectedAnio = anioVal;
-    }
-
-    final String? colorVal = vehiculo['color']?.toString();
-    if (colorVal != null && colorVal.isNotEmpty) {
-      if (!_colores.contains(colorVal)) _colores.add(colorVal);
-      _selectedColor = colorVal;
-    }
-
-    final String? catVal = falla['categoria']?.toString();
-    if (catVal != null && catVal.isNotEmpty) {
-      if (!_categorias.contains(catVal)) _categorias.add(catVal);
-      _selectedCategoria = catVal;
-    }
-
-    final String? prioVal = falla['prioridad']?.toString();
-    if (prioVal != null && prioVal.isNotEmpty) {
-      final String prioFormateada = prioVal[0].toUpperCase() + prioVal.substring(1).toLowerCase();
-      if (!_prioridades.contains(prioFormateada)) _prioridades.add(prioFormateada);
-      _selectedPrioridad = prioFormateada;
-    }
-
-    final String? estadoVal = data['estado']?.toString();
-    if (estadoVal != null && estadoVal.isNotEmpty) {
-      if (!_estados.contains(estadoVal)) _estados.add(estadoVal);
-      _selectedEstado = estadoVal;
-    }
-
-    final String? pagoVal = presupuesto['metodo_pago']?.toString();
-    if (pagoVal != null && pagoVal.isNotEmpty) {
-      if (!_metodosPago.contains(pagoVal)) _metodosPago.add(pagoVal);
-      _selectedMetodoPago = pagoVal;
-    }
-
-    // --- FECHAS ---
-    if (data['fecha_orden'] is Timestamp) {
+    // Cargar fechas
+    if (data['fecha_orden'] != null && data['fecha_orden'] is Timestamp) {
       _fechaIngresoDT = (data['fecha_orden'] as Timestamp).toDate();
-    }
-    if (data['fecha_entrega_estimada'] is Timestamp) {
-      _fechaEntregaDT = (data['fecha_entrega_estimada'] as Timestamp).toDate();
+      _fechaIngresoController = TextEditingController(text: "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}");
+    } else {
+      _fechaIngresoDT = DateTime.now();
+      _fechaIngresoController = TextEditingController(text: "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}");
     }
 
-    _fechaIngresoController = TextEditingController(
-      text: _fechaIngresoDT != null ? "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}" : '',
-    );
-    _fechaEntregaController = TextEditingController(
-      text: _fechaEntregaDT != null ? "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}" : '',
-    );
+    if (data['fecha_entrega_estimada'] != null && data['fecha_entrega_estimada'] is Timestamp) {
+      _fechaEntregaDT = (data['fecha_entrega_estimada'] as Timestamp).toDate();
+      _fechaEntregaController = TextEditingController(text: "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}");
+    } else {
+      _fechaEntregaController = TextEditingController();
+    }
+
+    // Cargar selecciones
+    _selectedMarca = VoiceDictationService.buscarCoincidencia(vehiculo['marca'] ?? '', _marcas);
+    _selectedModelo = VoiceDictationService.buscarCoincidencia(vehiculo['modelo'] ?? '', _modelos);
+    _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio'] ?? '', _anios);
+    _selectedColor = VoiceDictationService.buscarCoincidencia(vehiculo['color'] ?? '', _colores);
+
+    _selectedCategoria = VoiceDictationService.buscarCoincidencia(falla['categoria'] ?? '', _categorias);
+    _selectedPrioridad = VoiceDictationService.buscarCoincidencia(falla['prioridad'] ?? '', _prioridades);
+
+    _selectedEstado = VoiceDictationService.buscarCoincidencia(data['estado'] ?? 'Pendiente', _estados);
+    _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago'] ?? 'Efectivo', _metodosPago);
+
+    _fotoVehiculoBase64 = vehiculo['foto_url'];
+    if (data['evidencias'] != null && data['evidencias'] is List) {
+      _evidenciasBase64 = List<String>.from(data['evidencias']);
+    }
   }
 
   @override
   void dispose() {
-    if (!_isLoading) {
-      _clienteNombreController.dispose();
-      _clienteTelefonoController.dispose();
-      _clienteEmailController.dispose();
-      _placasController.dispose();
-      _kmController.dispose();
-      _fallaDescripcionController.dispose();
-      _costoEstimadoController.dispose();
-      _anticipoController.dispose();
-      _fechaIngresoController.dispose();
-      _fechaEntregaController.dispose();
-    }
+    _clienteNombreController.dispose();
+    _clienteTelefonoController.dispose();
+    _clienteEmailController.dispose();
+    _placasController.dispose();
+    _kmController.dispose();
+    _fallaDescripcionController.dispose();
+    _costoEstimadoController.dispose();
+    _anticipoController.dispose();
+    _fechaIngresoController.dispose();
+    _fechaEntregaController.dispose();
+
+    _nombreFocus.dispose();
+    _telefonoFocus.dispose();
+    _emailFocus.dispose();
+    _placasFocus.dispose();
+    _kmFocus.dispose();
+    _fallaFocus.dispose();
+    _costoFocus.dispose();
+    _anticipoFocus.dispose();
     super.dispose();
+  }
+
+  // --- MÉTODOS DE DICTADO POR VOZ CONTINUO MULTICAMPO ---
+  void _toggleDictado() async {
+    if (_isListening) {
+      _voiceService.detener();
+      setState(() => _isListening = false);
+    } else {
+      final ok = await _voiceService.inicializar();
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Permiso de micrófono denegado'), backgroundColor: Colors.red),
+          );
+        }
+        return;
+      }
+
+      setState(() {
+        _isListening = true;
+        _textoEscuchadoTemp = 'Dictado activo para edición...';
+      });
+
+      _voiceService.escucharMulticampo(
+        onResult: (comandos, textoCompleto) {
+          setState(() {
+            _textoEscuchadoTemp = textoCompleto;
+          });
+
+          for (var cmd in comandos) {
+            _aplicarComandoEnTiempoReal(cmd);
+          }
+        },
+        onListeningEnd: () {
+          if (mounted) setState(() => _isListening = false);
+        },
+      );
+    }
+  }
+
+  void _aplicarComandoEnTiempoReal(ComandoDetectado cmd) {
+    setState(() {
+      switch (cmd.campo) {
+        case CampoComando.nombre:
+          _clienteNombreController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_nombreFocus);
+          break;
+        case CampoComando.telefono:
+          _clienteTelefonoController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_telefonoFocus);
+          break;
+        case CampoComando.email:
+          _clienteEmailController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_emailFocus);
+          break;
+        case CampoComando.placas:
+          _placasController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_placasFocus);
+          break;
+        case CampoComando.kilometraje:
+          _kmController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_kmFocus);
+          break;
+        case CampoComando.marca:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _marcas);
+          if (match != null) _selectedMarca = match;
+          break;
+        case CampoComando.modelo:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _modelos);
+          if (match != null) _selectedModelo = match;
+          break;
+        case CampoComando.anio:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _anios);
+          if (match != null) _selectedAnio = match;
+          break;
+        case CampoComando.color:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _colores);
+          if (match != null) _selectedColor = match;
+          break;
+        case CampoComando.falla:
+          _fallaDescripcionController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_fallaFocus);
+          break;
+        case CampoComando.categoria:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _categorias);
+          if (match != null) _selectedCategoria = match;
+          break;
+        case CampoComando.prioridad:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _prioridades);
+          if (match != null) _selectedPrioridad = match;
+          break;
+        case CampoComando.estado:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _estados);
+          if (match != null) _selectedEstado = match;
+          break;
+        case CampoComando.costo:
+          _costoEstimadoController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_costoFocus);
+          break;
+        case CampoComando.anticipo:
+          _anticipoController.text = cmd.valor;
+          FocusScope.of(context).requestFocus(_anticipoFocus);
+          break;
+        case CampoComando.metodoPago:
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _metodosPago);
+          if (match != null) _selectedMetodoPago = match;
+          break;
+        case CampoComando.entrega:
+          _procesarFechaEntregaDictada(cmd.valor);
+          break;
+      }
+    });
+  }
+
+  void _procesarFechaEntregaDictada(String textoFecha) {
+    int diasAAgregar = 1;
+    final t = textoFecha.toLowerCase();
+
+    if (t.contains('hoy')) diasAAgregar = 0;
+    if (t.contains('pasado mañana')) diasAAgregar = 2;
+    if (t.contains('tres días') || t.contains('3 días')) diasAAgregar = 3;
+    if (t.contains('una semana') || t.contains('1 semana')) diasAAgregar = 7;
+
+    final nuevaFecha = DateTime.now().add(Duration(days: diasAAgregar));
+    _fechaEntregaDT = nuevaFecha;
+    _fechaEntregaController.text = "${nuevaFecha.day}/${nuevaFecha.month}/${nuevaFecha.year}";
   }
 
   Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso) async {
@@ -338,7 +405,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  // --- ACTUALIZAR EN FIRESTORE EN ORDENES_TRABAJO ---
   Future<void> _actualizarOrden() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -350,30 +416,19 @@ class _EditarOrdenState extends State<EditarOrden> {
       return;
     }
 
-    if (_selectedMarca == null || _selectedModelo == null || _selectedAnio == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona Marca, Modelo y Año del vehículo'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
     setState(() => _isSaving = true);
 
     try {
       final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
       final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
-      final String nuevoEstado = _selectedEstado ?? 'Pendiente';
 
       final Map<String, dynamic> datosActualizados = {
-        'estado': nuevoEstado,
+        'estado': _selectedEstado ?? 'Pendiente',
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
         'cliente_email': _clienteEmailController.text.trim(),
-        'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : _ordenOriginal?['fecha_orden'],
-        'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : _ordenOriginal?['fecha_entrega_estimada'],
+        'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : FieldValue.serverTimestamp(),
+        'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : null,
         'vehiculo': {
           'marca': _selectedMarca,
           'modelo': _selectedModelo,
@@ -396,23 +451,10 @@ class _EditarOrdenState extends State<EditarOrden> {
         'evidencias': _evidenciasBase64,
       };
 
-      // 1. Actualizar orden en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
           .doc(widget.docId)
           .update(datosActualizados);
-
-      // 2. 🚀 DISPARAR NOTIFICACIÓN SI CAMBIÓ EL ESTADO DE LA ORDEN
-      final String tallerId = _ordenOriginal?['taller_id']?.toString() ?? 'taller_01';
-      final String folio = _ordenOriginal?['folio']?.toString() ?? widget.docId;
-
-      await NotificationService.notificarEstadoCambiado(
-        tallerId: tallerId,
-        folio: folio,
-        marca: _selectedMarca ?? '',
-        modelo: _selectedModelo ?? '',
-        nuevoEstado: nuevoEstado,
-      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -439,17 +481,6 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: primaryDark,
-        body: const Center(
-          child: CircularProgressIndicator(color: Colors.white),
-        ),
-      );
-    }
-
-    final String folioDisplay = _ordenOriginal?['folio'] ?? widget.docId;
-
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -465,6 +496,33 @@ class _EditarOrdenState extends State<EditarOrden> {
                 decoration: BoxDecoration(color: bgLight),
                 child: Column(
                   children: [
+                    // BANNER FLOTANTE DE DICTADO POR VOZ
+                    if (_isListening)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        color: Colors.red.shade600,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.mic, color: Colors.white, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _textoEscuchadoTemp,
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, color: Colors.white, size: 16),
+                              onPressed: _toggleDictado,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                            )
+                          ],
+                        ),
+                      ),
+
                     Expanded(
                       child: SingleChildScrollView(
                         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -476,21 +534,37 @@ class _EditarOrdenState extends State<EditarOrden> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12.0, left: 4.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      'Editar orden $folioDisplay',
-                                      style: const TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Editar Orden (${widget.datosOrden['folio'] ?? '---'})',
+                                          style: const TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.bold),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        const Text(
+                                          'Modifica o actualiza los datos del servicio.',
+                                          style: TextStyle(color: Colors.black54, fontSize: 11),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 2),
-                                    const Text(
-                                      'Modifica los detalles del servicio registrado.',
-                                      style: TextStyle(color: Colors.black54, fontSize: 11),
+                                    // 🎙️ BOTÓN PRINCIPAL DE DICTADO POR VOZ
+                                    IconButton(
+                                      onPressed: _toggleDictado,
+                                      icon: Icon(
+                                        _isListening ? Icons.mic : Icons.mic_none,
+                                        color: _isListening ? Colors.red : accentBlue,
+                                        size: 26,
+                                      ),
+                                      tooltip: 'Dictado por voz',
                                     ),
                                   ],
                                 ),
                               ),
+                              const SizedBox(height: 10),
 
                               // SECCIÓN 1: INFORMACIÓN DEL CLIENTE
                               _buildStepTitle('1', 'Información del cliente'),
@@ -502,6 +576,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Nombre',
                                       Icons.person_outline,
                                       controller: _clienteNombreController,
+                                      focusNode: _nombreFocus,
                                       validator: (value) {
                                         if (value == null || value.trim().isEmpty) return 'Requerido';
                                         if (value.trim().length < 3) return 'Mín 3 caracteres';
@@ -516,11 +591,12 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       '10 dígitos',
                                       Icons.phone_outlined,
                                       controller: _clienteTelefonoController,
+                                      focusNode: _telefonoFocus,
                                       keyboardType: TextInputType.phone,
                                       maxLength: 10,
                                       validator: (value) {
                                         if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        if (value.trim().length != 10) return '10 dígitos';
+                                        if (value.trim().length != 10) return 'Deben ser 10 dígitos';
                                         if (int.tryParse(value.trim()) == null) return 'Solo números';
                                         return null;
                                       },
@@ -530,14 +606,15 @@ class _EditarOrdenState extends State<EditarOrden> {
                                   Expanded(
                                     child: _buildTextField(
                                       'Correo',
-                                      'Opcional',
+                                      'Correo opcional',
                                       Icons.email_outlined,
                                       controller: _clienteEmailController,
+                                      focusNode: _emailFocus,
                                       keyboardType: TextInputType.emailAddress,
                                       validator: (value) {
                                         if (value != null && value.trim().isNotEmpty) {
                                           if (!value.contains('@') || !value.contains('.')) {
-                                            return 'Inválido';
+                                            return 'Correo inválido';
                                           }
                                         }
                                         return null;
@@ -568,10 +645,11 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Placas',
                                       Icons.badge_outlined,
                                       controller: _placasController,
+                                      focusNode: _placasFocus,
                                       validator: (value) {
                                         if (value == null || value.trim().isEmpty) return 'Requerido';
                                         final cleanValue = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-                                        if (cleanValue.length < 5 || cleanValue.length > 8) return '5 a 8 carac.';
+                                        if (cleanValue.length < 5 || cleanValue.length > 8) return 'De 5 a 8 caracteres';
                                         return null;
                                       },
                                     ),
@@ -583,6 +661,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Kilometraje',
                                       Icons.speed_outlined,
                                       controller: _kmController,
+                                      focusNode: _kmFocus,
                                       suffixText: 'km',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
@@ -629,7 +708,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                   const SizedBox(width: 10),
                                   const Expanded(
                                     child: Text(
-                                      'Toca el recuadro para actualizar la foto principal del vehículo.',
+                                      'Toca el recuadro para cambiar la foto principal del vehículo.',
                                       style: TextStyle(fontSize: 11, color: Colors.grey),
                                     ),
                                   ),
@@ -649,6 +728,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Describe el síntoma',
                                       Icons.build_circle_outlined,
                                       controller: _fallaDescripcionController,
+                                      focusNode: _fallaFocus,
                                       maxLines: 1,
                                       validator: (value) {
                                         if (value == null || value.trim().isEmpty) return 'Requerido';
@@ -680,12 +760,13 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       child: OutlinedButton.icon(
                                         style: OutlinedButton.styleFrom(
                                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                                          side: BorderSide(color: accentBlue),
+                                          backgroundColor: _isListening ? Colors.red.shade50 : Colors.transparent,
+                                          side: BorderSide(color: _isListening ? Colors.red : accentBlue),
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                         ),
-                                        onPressed: () {},
-                                        icon: Icon(Icons.mic, color: accentBlue, size: 14),
-                                        label: Text('Voz', style: TextStyle(color: accentBlue, fontSize: 11, fontWeight: FontWeight.bold)),
+                                        onPressed: _toggleDictado,
+                                        icon: Icon(_isListening ? Icons.mic : Icons.mic_none, color: _isListening ? Colors.red : accentBlue, size: 14),
+                                        label: Text(_isListening ? 'Escuchando' : 'Voz', style: TextStyle(color: _isListening ? Colors.red : accentBlue, fontSize: 11, fontWeight: FontWeight.bold)),
                                       ),
                                     ),
                                   ),
@@ -721,6 +802,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _costoEstimadoController,
+                                      focusNode: _costoFocus,
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
@@ -738,6 +820,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _anticipoController,
+                                      focusNode: _anticipoFocus,
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
@@ -810,6 +893,7 @@ class _EditarOrdenState extends State<EditarOrden> {
     String hint,
     IconData icon, {
     TextEditingController? controller,
+    FocusNode? focusNode,
     String? suffixText,
     int maxLines = 1,
     int? maxLength,
@@ -823,6 +907,7 @@ class _EditarOrdenState extends State<EditarOrden> {
         const SizedBox(height: 4),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           keyboardType: keyboardType,
           maxLines: maxLines,
           maxLength: maxLength,
@@ -869,7 +954,7 @@ class _EditarOrdenState extends State<EditarOrden> {
               const SizedBox(width: 4),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  initialValue: items.contains(currentValue) ? currentValue : null,
+                  initialValue: currentValue,
                   hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 12)),
                   icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
@@ -929,9 +1014,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  // ===========================================================================
-  // SECCIÓN DE ANÁLISIS CON INTELIGENCIA ARTIFICIAL (IA) — CÓDIGO COMENTADO
-  // ===========================================================================
   Widget _buildIaAnalysisBlock() {
     return Container(
       padding: const EdgeInsets.all(10),
@@ -963,9 +1045,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
-              onPressed: () {
-                // TODO: Implementar llamada al servicio de IA utilizando _fallaDescripcionController.text
-              },
+              onPressed: () {},
               icon: const Icon(Icons.auto_awesome, size: 12),
               label: const Text('Analizar nuevamente con IA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
             ),
@@ -1003,7 +1083,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  // --- GRID DE EVIDENCIAS FOTOGRÁFICAS DINÁMICO ---
   Widget _buildEvidenciasGrid() {
     return SizedBox(
       height: 80,
@@ -1050,7 +1129,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  // --- BARRA INFERIOR DE ACCIONES ---
   Widget _buildBottomActionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1088,7 +1166,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                       height: 16,
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                     )
-                  : const Text('Actualizar orden', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  : const Text('Guardar cambios', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ),
           ),
         ],

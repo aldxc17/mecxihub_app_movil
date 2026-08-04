@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    
+    <!-- 🎙️ Permisos para Micrófono, Audio y Bluetooth (Sintaxis corregida) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.BLUETOOTH"/>
 
     <application
         android:label="MecXiHub"
@@ -43,11 +47,15 @@
             android:value="2" />
     </application>
 
-    <!-- Consulta de actividades del sistema -->
+    <!-- Consulta de actividades del sistema y Reconocimiento de Voz -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- 🎙️ Necesario en Android 11+ para Speech-to-Text -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 </manifest>

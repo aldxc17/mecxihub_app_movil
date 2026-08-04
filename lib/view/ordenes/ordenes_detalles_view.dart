@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/view/ordenes/editar_orden.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
+import 'package:mecxihub_app_movil/services/notification_service.dart';
 
 class OrdenesDetallesView extends StatelessWidget {
   // Parámetros recibidos desde OrdenesView
@@ -1251,11 +1251,13 @@ class OrdenesDetallesView extends StatelessWidget {
                 elevation: 0,
               ),
               onPressed: () {
+                // 🚀 CORREGIDO: Se envía 'docId' y el Map 'datosOrden' requerido por EditarOrden
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => EditarOrden(
                       docId: docId,
+                      datosOrden: currentData,
                     ),
                   ),
                 );
