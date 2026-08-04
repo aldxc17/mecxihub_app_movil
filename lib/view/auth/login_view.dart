@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart'; // Ajusta la ruta si es necesario
+import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -28,7 +29,7 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
-  // --- MÉTODO: LÓGICA DE INICIO DE SESIÓN CON FIRESTORE Y PREFERENCES ---
+  // --- LÓGICA DE INICIO DE SESIÓN CON FIREBASE AUTHENTICATION ---
   Future<void> _iniciarSesion() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -38,45 +39,69 @@ class _LoginViewState extends State<LoginView> {
     final String inputPassword = _passwordController.text.trim();
 
     try {
-      // 1. Buscar coincidencia en la colección 'usuarios'
-      final QuerySnapshot userQuery = await FirebaseFirestore.instance
-          .collection('usuarios')
-          .where('email', isEqualTo: inputEmail)
-          .where('password', isEqualTo: inputPassword)
-          .limit(1)
-          .get();
+      // 1. Autenticar credenciales contra Firebase Auth
+      final UserCredential userCredential = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(
+        email: inputEmail,
+        password: inputPassword,
+      );
 
-      if (userQuery.docs.isEmpty) {
-        if (mounted) {
-          _mostrarSnackBar('Correo o contraseña incorrectos.', Colors.red);
-        }
+      final User? user = userCredential.user;
+
+      if (user == null) {
+        if (mounted) _mostrarSnackBar('Error al autenticar el usuario.', Colors.red);
         return;
       }
 
-      final userData = userQuery.docs.first.data() as Map<String, dynamic>;
+      // 2. Buscar información del perfil en Firestore
+      // Se intenta buscar primero por el ID del documento igual al UID del usuario autenticado
+      DocumentSnapshot userDoc = await FirebaseFirestore.instance
+          .collection('usuarios')
+          .doc(user.uid)
+          .get();
 
-      if (userData['activo'] == false) {
-        if (mounted) {
-          _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
+      Map<String, dynamic>? userData;
+
+      if (userDoc.exists) {
+        userData = userDoc.data() as Map<String, dynamic>?;
+      } else {
+        // Si el documento en Firestore tiene un ID manual (ej. 'usuarios_01'), buscamos por correo
+        final QuerySnapshot userQuery = await FirebaseFirestore.instance
+            .collection('usuarios')
+            .where('email', isEqualTo: inputEmail)
+            .limit(1)
+            .get();
+
+        if (userQuery.docs.isNotEmpty) {
+          userData = userQuery.docs.first.data() as Map<String, dynamic>?;
         }
+      }
+
+      if (userData == null) {
+        if (mounted) _mostrarSnackBar('No se encontraron datos de perfil para este usuario.', Colors.red);
+        return;
+      }
+
+      // 3. Validar si la cuenta está activa
+      if (userData['activo'] == false) {
+        await FirebaseAuth.instance.signOut(); // Cerramos la sesión de auth
+        if (mounted) _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
         return;
       }
 
       final String? tallerId = userData['taller_id'];
 
       if (tallerId == null || tallerId.isEmpty) {
-        if (mounted) {
-          _mostrarSnackBar('El usuario no tiene un taller asignado.', Colors.orange);
-        }
+        if (mounted) _mostrarSnackBar('El usuario no tiene un taller asignado.', Colors.orange);
         return;
       }
 
-      // 2. Guardar la sesión activa localmente en el dispositivo
+      // 4. Guardar sesión activa localmente
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('taller_id', tallerId);
       await prefs.setBool('is_logged_in', true);
 
-      // 3. Redirigir al DashboardView pasando el tallerId
+      // 5. Redirigir al DashboardView
       if (mounted) {
         _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
 
@@ -87,14 +112,22 @@ class _LoginViewState extends State<LoginView> {
           ),
         );
       }
+    } on FirebaseAuthException catch (e) {
+      String mensaje = 'Error al iniciar sesión.';
+
+      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        mensaje = 'Correo o contraseña incorrectos.';
+      } else if (e.code == 'invalid-email') {
+        mensaje = 'El formato de correo no es válido.';
+      } else if (e.code == 'user-disabled') {
+        mensaje = 'Esta cuenta ha sido deshabilitada.';
+      }
+
+      if (mounted) _mostrarSnackBar(mensaje, Colors.red);
     } catch (e) {
-      if (mounted) {
-        _mostrarSnackBar('Error de conexión: $e', Colors.red);
-      }
+      if (mounted) _mostrarSnackBar('Error de conexión: $e', Colors.red);
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -199,7 +232,7 @@ class _LoginViewState extends State<LoginView> {
 
                         const SizedBox(height: 22),
 
-                        // --- INPUT: CONTRASEÑA ---
+                        // --- CONTRASEÑA ---
                         _buildLabel('Contraseña'),
                         const SizedBox(height: 6),
                         _buildInputField(

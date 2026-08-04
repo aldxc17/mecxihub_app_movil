@@ -46,6 +46,8 @@ dependencies:
     sdk: flutter
   flutter_test:
     sdk: flutter
+  bcrypt: ^1.2.0
+  firebase_auth: ^5.7.0
 
 dev_dependencies:
   flutter_launcher_icons: ^0.13.1
