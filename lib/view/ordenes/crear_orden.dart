@@ -24,7 +24,11 @@ class _CrearOrdenState extends State<CrearOrden> {
   final Color bgLight = const Color(0xFFF4F7FA);
   final Color accentBlue = const Color(0xFF0066FF);
 
+  // --- FORM KEY PARA VALIDACIONES ---
+  final _formKey = GlobalKey<FormState>();
+
   // --- CONTROLADORES PARA CAMPOS DE TEXTO ---
+  final TextEditingController _buscarPlacaController = TextEditingController();
   final TextEditingController _clienteNombreController = TextEditingController();
   final TextEditingController _clienteTelefonoController = TextEditingController();
   final TextEditingController _clienteEmailController = TextEditingController();
@@ -53,10 +57,11 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedEstado;
   String? _selectedMetodoPago;
 
-  String? _fotoVehiculoBase64; // 👈 Foto principal del vehículo
-  final List<String> _evidenciasBase64 = []; // 👈 Galería de evidencias
+  String? _fotoVehiculoBase64;
+  final List<String> _evidenciasBase64 = [];
 
   bool _isSaving = false;
+  bool _isSearchingVehicle = false;
 
   // --- LISTAS DE OPCIONES ---
   final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
@@ -78,6 +83,7 @@ class _CrearOrdenState extends State<CrearOrden> {
 
   @override
   void dispose() {
+    _buscarPlacaController.dispose();
     _clienteNombreController.dispose();
     _clienteTelefonoController.dispose();
     _clienteEmailController.dispose();
@@ -96,6 +102,66 @@ class _CrearOrdenState extends State<CrearOrden> {
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getString('taller_id');
     return (savedId != null && savedId.isNotEmpty) ? savedId : widget.tallerId;
+  }
+
+  // --- 🔍 BUSCADOR INTELIGENTE PRINCIPAL POR PLACAS ---
+  Future<void> _buscarVehiculoEnSistema(String placaQuery) async {
+    if (placaQuery.trim().isEmpty) return;
+
+    setState(() => _isSearchingVehicle = true);
+
+    try {
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .where('vehiculo.placas', isEqualTo: placaQuery.trim().toUpperCase())
+          .limit(1)
+          .get();
+
+      if (querySnapshot.docs.isNotEmpty) {
+        final data = querySnapshot.docs.first.data();
+        final vehiculoData = data['vehiculo'] as Map<String, dynamic>?;
+
+        setState(() {
+          if (vehiculoData != null) {
+            _selectedMarca = vehiculoData['marca'];
+            _selectedModelo = vehiculoData['modelo'];
+            _selectedAnio = vehiculoData['anio'];
+            _selectedColor = vehiculoData['color'];
+            _fotoVehiculoBase64 = vehiculoData['foto_url'];
+            _placasController.text = vehiculoData['placas'] ?? placaQuery.toUpperCase();
+            _kmController.text = vehiculoData['kilometraje'] ?? '';
+          }
+          _clienteNombreController.text = data['cliente_nombre'] ?? '';
+          _clienteTelefonoController.text = data['cliente_telefono'] ?? '';
+          _clienteEmailController.text = data['cliente_email'] ?? '';
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('¡Vehículo encontrado! Se autocompletaron los datos.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _placasController.text = placaQuery.toUpperCase();
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Vehículo no registrado previamente. Completa los campos.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error en búsqueda: $e');
+    } finally {
+      if (mounted) setState(() => _isSearchingVehicle = false);
+    }
   }
 
   Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso) async {
@@ -117,7 +183,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
-  // --- 📸 SELECCIONAR FOTO DEL VEHÍCULO ---
   Future<void> _capturarFotoVehiculo(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
@@ -164,7 +229,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- 📸 SELECCIONAR FOTO DE EVIDENCIA ---
   Future<void> _capturarEvidencia(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
@@ -211,19 +275,21 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- GUARDAR ORDEN EN FIRESTORE VINCULADA AL TALLER ---
   Future<void> _guardarOrden() async {
-    if (_clienteNombreController.text.trim().isEmpty ||
-        _clienteTelefonoController.text.trim().isEmpty ||
-        _selectedMarca == null ||
-        _selectedModelo == null ||
-        _selectedAnio == null ||
-        _placasController.text.trim().isEmpty ||
-        _fallaDescripcionController.text.trim().isEmpty ||
-        _costoEstimadoController.text.trim().isEmpty) {
+    if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor completa los campos obligatorios (*)'),
+          content: Text('Por favor corrige los errores en el formulario'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (_selectedMarca == null || _selectedModelo == null || _selectedAnio == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona Marca, Modelo y Año del vehículo'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -255,7 +321,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
           'color': _selectedColor ?? 'No especificado',
-          'foto_url': _fotoVehiculoBase64 ?? '', // 👈 Se guarda la foto principal del vehículo
+          'foto_url': _fotoVehiculoBase64 ?? '',
         },
         'falla': {
           'descripcion': _fallaDescripcionController.text.trim(),
@@ -267,7 +333,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           'anticipo': anticipo,
           'metodo_pago': _selectedMetodoPago ?? 'Efectivo',
         },
-        'evidencias': _evidenciasBase64, // 👈 Se guarda la lista de evidencias
+        'evidencias': _evidenciasBase64,
       };
 
       await FirebaseFirestore.instance.collection('ordenes_trabajo').add(nuevaOrden);
@@ -324,193 +390,354 @@ class _CrearOrdenState extends State<CrearOrden> {
                       child: SingleChildScrollView(
                         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 16.0, left: 4.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: const [
-                                  Text(
-                                    'Nueva orden de trabajo',
-                                    style: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12.0, left: 4.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: const [
+                                    Text(
+                                      'Nueva orden de trabajo',
+                                      style: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Registra los detalles del servicio que realizará el taller.',
+                                      style: TextStyle(color: Colors.black54, fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              // --- BUSCADOR RÁPIDO SUPERIOR ---
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.blue.shade200),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      '🔍 Búsqueda rápida por Placas',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            controller: _buscarPlacaController,
+                                            style: const TextStyle(fontSize: 12),
+                                            decoration: InputDecoration(
+                                              hintText: 'Ingresa placa para autocompletar...',
+                                              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                                              filled: true,
+                                              fillColor: Colors.white,
+                                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                                            ),
+                                            onSubmitted: (val) => _buscarVehiculoEnSistema(val),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          height: 38,
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: accentBlue,
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              elevation: 0,
+                                            ),
+                                            onPressed: _isSearchingVehicle ? null : () => _buscarVehiculoEnSistema(_buscarPlacaController.text),
+                                            child: _isSearchingVehicle
+                                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                                : const Text('Buscar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+
+                              // SECCIÓN 1: INFORMACIÓN DEL CLIENTE
+                              _buildStepTitle('1', 'Información del cliente'),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Nombre *',
+                                      'Nombre',
+                                      Icons.person_outline,
+                                      controller: _clienteNombreController,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        if (value.trim().length < 3) return 'Mín 3 caracteres';
+                                        return null;
+                                      },
+                                    ),
                                   ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Registra los detalles del servicio que realizará el taller.',
-                                    style: TextStyle(color: Colors.black54, fontSize: 11),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Teléfono *',
+                                      '10 dígitos',
+                                      Icons.phone_outlined,
+                                      controller: _clienteTelefonoController,
+                                      keyboardType: TextInputType.phone,
+                                      maxLength: 10,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        if (value.trim().length != 10) return 'Deben ser 10 dígitos';
+                                        if (int.tryParse(value.trim()) == null) return 'Solo números';
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Correo',
+                                      'Correo opcional',
+                                      Icons.email_outlined,
+                                      controller: _clienteEmailController,
+                                      keyboardType: TextInputType.emailAddress,
+                                      validator: (value) {
+                                        if (value != null && value.trim().isNotEmpty) {
+                                          if (!value.contains('@') || !value.contains('.')) {
+                                            return 'Correo inválido';
+                                          }
+                                        }
+                                        return null;
+                                      },
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
+                              const SizedBox(height: 20),
 
-                            // SECCIÓN 1: INFORMACIÓN DEL CLIENTE
-                            _buildStepTitle('1', 'Información del cliente'),
-                            Row(
-                              children: [
-                                Expanded(child: _buildTextField('Nombre *', 'Nombre', Icons.person_outline, controller: _clienteNombreController)),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('Teléfono *', 'Teléfono', Icons.phone_outlined, controller: _clienteTelefonoController, keyboardType: TextInputType.phone)),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('Correo', 'Correo', Icons.email_outlined, controller: _clienteEmailController, keyboardType: TextInputType.emailAddress)),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-
-                            // SECCIÓN 2: INFORMACIÓN DEL VEHÍCULO (CON SELECTOR DE FOTO)
-                            _buildStepTitle('2', 'Información del vehículo'),
-                            Row(
-                              children: [
-                                Expanded(child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) => setState(() => _selectedMarca = val))),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) => setState(() => _selectedModelo = val))),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(child: _buildTextField('Placas *', 'Placas', Icons.badge_outlined, controller: _placasController)),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildTextField('KM *', 'KM', Icons.speed_outlined, controller: _kmController, suffixText: 'km', keyboardType: TextInputType.number)),
-                                const SizedBox(width: 6),
-                                Expanded(child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) => setState(() => _selectedColor = val))),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            // Botón o miniatura para subir foto del vehículo
-                            Row(
-                              children: [
-                                GestureDetector(
-                                  onTap: () => _mostrarOpcionesFotoVehiculo(context),
-                                  child: Container(
-                                    width: 70,
-                                    height: 70,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.grey.shade300),
-                                      image: _fotoVehiculoBase64 != null
-                                          ? DecorationImage(
-                                              image: MemoryImage(base64Decode(_fotoVehiculoBase64!.split(',').last)),
-                                              fit: BoxFit.cover,
+                              // SECCIÓN 2: INFORMACIÓN DEL VEHÍCULO
+                              _buildStepTitle('2', 'Información del vehículo'),
+                              Row(
+                                children: [
+                                  Expanded(child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) => setState(() => _selectedMarca = val))),
+                                  const SizedBox(width: 6),
+                                  Expanded(child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) => setState(() => _selectedModelo = val))),
+                                  const SizedBox(width: 6),
+                                  Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Placas *',
+                                      'Placas',
+                                      Icons.badge_outlined,
+                                      controller: _placasController,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        final cleanValue = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+                                        if (cleanValue.length < 5 || cleanValue.length > 8) return 'De 5 a 8 caracteres';
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'KM *',
+                                      'Kilometraje',
+                                      Icons.speed_outlined,
+                                      controller: _kmController,
+                                      suffixText: 'km',
+                                      keyboardType: TextInputType.number,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        if (int.tryParse(value.trim()) == null) return 'Solo números';
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) => setState(() => _selectedColor = val))),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => _mostrarOpcionesFotoVehiculo(context),
+                                    child: Container(
+                                      width: 70,
+                                      height: 70,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: Colors.grey.shade300),
+                                        image: _fotoVehiculoBase64 != null
+                                            ? DecorationImage(
+                                                image: MemoryImage(base64Decode(_fotoVehiculoBase64!.split(',').last)),
+                                                fit: BoxFit.cover,
+                                              )
+                                            : null,
+                                      ),
+                                      child: _fotoVehiculoBase64 == null
+                                          ? Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(Icons.camera_alt, color: accentBlue, size: 20),
+                                                const Text('Foto auto', style: TextStyle(fontSize: 8, color: Colors.grey)),
+                                              ],
                                             )
                                           : null,
                                     ),
-                                    child: _fotoVehiculoBase64 == null
-                                        ? Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Icon(Icons.camera_alt, color: accentBlue, size: 20),
-                                              const Text('Foto auto', style: TextStyle(fontSize: 8, color: Colors.grey)),
-                                            ],
-                                          )
-                                        : null,
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                const Expanded(
-                                  child: Text(
-                                    'Toca el recuadro para adjuntar la foto principal del vehículo recibido.',
-                                    style: TextStyle(fontSize: 11, color: Colors.grey),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-
-                            // SECCIÓN 3: INFORMACIÓN DE LA FALLA
-                            _buildStepTitle('3', 'Información de la falla'),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: _buildTextField('Descripción de la falla *', 'Describe el síntoma del vehículo', Icons.build_circle_outlined, controller: _fallaDescripcionController, maxLines: 1),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  flex: 1,
-                                  child: _buildDropdownField('Categoría *', _selectedCategoria, _categorias, Icons.category_outlined, (val) => setState(() => _selectedCategoria = val)),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: _buildDropdownField('Prioridad *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  flex: 1,
-                                  child: Container(
-                                    height: 44,
-                                    margin: const EdgeInsets.only(top: 16),
-                                    child: OutlinedButton.icon(
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                                        side: BorderSide(color: accentBlue),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                      ),
-                                      onPressed: () {},
-                                      icon: Icon(Icons.mic, color: accentBlue, size: 14),
-                                      label: Text('Voz', style: TextStyle(color: accentBlue, fontSize: 11, fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 10),
+                                  const Expanded(
+                                    child: Text(
+                                      'Toca el recuadro para adjuntar la foto principal del vehículo recibido.',
+                                      style: TextStyle(fontSize: 11, color: Colors.grey),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
 
-                            // SECCIÓN 4: ANÁLISIS CON IA
-                            _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
-                            _buildIaAnalysisBlock(),
-                            const SizedBox(height: 24),
-
-                            // FILA DE SECCIÓN 5 Y 6 (FECHAS Y PRESUPUESTO)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      _buildStepTitle('5', 'Fechas y estado'),
-                                      _buildDateField('Fecha de ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true)),
-                                      const SizedBox(height: 10),
-                                      _buildDateField('Fecha estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false)),
-                                      const SizedBox(height: 10),
-                                      _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
-                                    ],
+                              // SECCIÓN 3: INFORMACIÓN DE LA FALLA
+                              _buildStepTitle('3', 'Información de la falla'),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 2,
+                                    child: _buildTextField(
+                                      'Descripción de la falla *',
+                                      'Describe el síntoma',
+                                      Icons.build_circle_outlined,
+                                      controller: _fallaDescripcionController,
+                                      maxLines: 1,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        if (value.trim().length < 5) return 'Mín 5 caracteres';
+                                        return null;
+                                      },
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      _buildStepTitle('6', 'Presupuesto'),
-                                      _buildTextField('Costo estimado *', 'Monto', Icons.attach_money, controller: _costoEstimadoController, suffixText: 'MXN', keyboardType: TextInputType.number),
-                                      const SizedBox(height: 10),
-                                      _buildTextField('Anticipo recibido', 'Monto', Icons.attach_money, controller: _anticipoController, suffixText: 'MXN', keyboardType: TextInputType.number),
-                                      const SizedBox(height: 10),
-                                      _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
-                                    ],
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    flex: 1,
+                                    child: _buildDropdownField('Categoría *', _selectedCategoria, _categorias, Icons.category_outlined, (val) => setState(() => _selectedCategoria = val)),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 2,
+                                    child: _buildDropdownField('Prioridad *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    flex: 1,
+                                    child: Container(
+                                      height: 44,
+                                      margin: const EdgeInsets.only(top: 16),
+                                      child: OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                                          side: BorderSide(color: accentBlue),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                        onPressed: () {},
+                                        icon: Icon(Icons.mic, color: accentBlue, size: 14),
+                                        label: Text('Voz', style: TextStyle(color: accentBlue, fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
 
-                            // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS (GALERÍA DINÁMICA)
-                            _buildStepTitle('7', 'Evidencias fotográficas'),
-                            _buildEvidenciasGrid(),
-                            const SizedBox(height: 16),
-                          ],
+                              // SECCIÓN 4: ANÁLISIS CON IA (ASISTENTE)
+                              _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
+                              _buildIaAnalysisBlock(),
+                              const SizedBox(height: 24),
+
+                              // SECCIÓN 5: FECHAS Y ESTADO (TÍTULO CAMBIADO A "Entrega estimada *")
+                              _buildStepTitle('5', 'Fechas y estado'),
+                              Row(
+                                children: [
+                                  Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true))),
+                                  const SizedBox(width: 6),
+                                  Expanded(child: _buildDateField('Entrega estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false))),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
+                              const SizedBox(height: 24),
+
+                              // SECCIÓN 6: PRESUPUESTO
+                              _buildStepTitle('6', 'Presupuesto'),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Costo estimado *',
+                                      'Monto',
+                                      Icons.attach_money,
+                                      controller: _costoEstimadoController,
+                                      suffixText: 'MXN',
+                                      keyboardType: TextInputType.number,
+                                      validator: (value) {
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        final parsed = double.tryParse(value.trim());
+                                        if (parsed == null || parsed < 0) return 'Monto inválido';
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Anticipo',
+                                      'Monto',
+                                      Icons.attach_money,
+                                      controller: _anticipoController,
+                                      suffixText: 'MXN',
+                                      keyboardType: TextInputType.number,
+                                      validator: (value) {
+                                        if (value != null && value.trim().isNotEmpty) {
+                                          final parsed = double.tryParse(value.trim());
+                                          if (parsed == null || parsed < 0) return 'Inválido';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
+                              const SizedBox(height: 24),
+
+                              // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
+                              _buildStepTitle('7', 'Evidencias fotográficas'),
+                              _buildEvidenciasGrid(),
+                              const SizedBox(height: 16),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -562,37 +789,35 @@ class _CrearOrdenState extends State<CrearOrden> {
     TextEditingController? controller,
     String? suffixText,
     int maxLines = 1,
+    int? maxLength,
     TextInputType keyboardType = TextInputType.text,
+    String? Function(String?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
-        Container(
-          height: 44,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            children: [
-              Icon(icon, size: 14, color: Colors.grey),
-              const SizedBox(width: 4),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  keyboardType: keyboardType,
-                  maxLines: maxLines,
-                  style: const TextStyle(fontSize: 12),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                    border: InputBorder.none,
-                    isDense: true,
-                  ),
-                ),
-              ),
-              if (suffixText != null) Text(suffixText, style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold)),
-            ],
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          maxLength: maxLength,
+          validator: validator,
+          style: const TextStyle(fontSize: 12),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+            prefixIcon: Icon(icon, size: 16, color: Colors.grey),
+            suffixText: suffixText,
+            counterText: "",
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+            errorStyle: const TextStyle(fontSize: 10, height: 0.8),
           ),
         ),
       ],
@@ -681,6 +906,9 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
+  // ===========================================================================
+  // SECCIÓN DE ANÁLISIS CON INTELIGENCIA ARTIFICIAL (IA) — CÓDIGO COMENTADO
+  // ===========================================================================
   Widget _buildIaAnalysisBlock() {
     return Container(
       padding: const EdgeInsets.all(10),
@@ -712,7 +940,9 @@ class _CrearOrdenState extends State<CrearOrden> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
-              onPressed: () {},
+              onPressed: () {
+                // TODO: Implementar llamada al servicio de IA utilizando _fallaDescripcionController.text
+              },
               icon: const Icon(Icons.auto_awesome, size: 12),
               label: const Text('Analizar nuevamente con IA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
             ),
@@ -750,7 +980,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- GRID DE EVIDENCIAS FOTOGRÁFICAS DINÁMICO ---
   Widget _buildEvidenciasGrid() {
     return SizedBox(
       height: 80,
@@ -797,7 +1026,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- BARRA INFERIOR CON ACCIÓN DE GUARDAR ---
   Widget _buildBottomActionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
