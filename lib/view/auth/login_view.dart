@@ -174,14 +174,14 @@ class _LoginViewState extends State<LoginView> {
                                   color: Color.fromRGBO(254, 255, 255, 1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Image.asset(
-                                  'assets/images/logo.png',
-                                  height: 35,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) => const Icon(
-                                    Icons.build_circle,
-                                    color: Colors.orange,
-                                    size: 28,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6.0),
+                                  child: Image.asset(
+                                    "assets/images/logo.png",
+                                    height: 35,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        const Icon(Icons.build_circle, size: 28),
                                   ),
                                 ),
                               ),

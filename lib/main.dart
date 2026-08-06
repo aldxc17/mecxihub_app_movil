@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/auth/login_view.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 Importación del servicio
+import 'package:mecxihub_app_movil/services/notification_service.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -51,10 +51,37 @@ class MyApp extends StatelessWidget {
         future: _obtenerPantallaInicial(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              backgroundColor: Color(0xFF002244),
+            return Scaffold(
+              backgroundColor: const Color(0xFF002244),
               body: Center(
-                child: CircularProgressIndicator(color: Colors.white),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // --- LOGO RECORTADO EN CÍRCULO PERFECTO ---
+                    ClipOval(
+                      child: Container(
+                        width: 90,
+                        height: 90,
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(12),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => const Icon(
+                            Icons.build_circle,
+                            color: Colors.orange,
+                            size: 45,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 3,
+                    ),
+                  ],
+                ),
               ),
             );
           }
