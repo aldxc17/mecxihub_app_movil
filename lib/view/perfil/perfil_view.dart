@@ -1247,31 +1247,11 @@ class PerfilView extends StatelessWidget {
           const SizedBox(height: 6),
           _buildInfoRowItem(Icons.badge_outlined, 'Nombre del taller', tallerData['nombre'] ?? 'Taller MexciHub'),
           _buildInfoRowItem(Icons.description_outlined, 'Descripción', tallerData['descripcion'] ?? 'Sin descripción disponible.'),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.bolt, size: 14, color: Colors.grey),
-                const SizedBox(width: 8),
-                const SizedBox(width: 100, child: Text('Especialidades', style: TextStyle(fontSize: 11, color: Colors.black54))),
-                Expanded(
-                  child: Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: especialidades.isEmpty
-                        ? [const Text('Sin especialidades', style: TextStyle(fontSize: 10, color: Colors.grey))]
-                        : especialidades.map((esp) => _buildChip(esp.toString())).toList(),
-                  ),
-                ),
-                const Icon(Icons.chevron_right, size: 14, color: Colors.grey),
-              ],
-            ),
-          ),
-          _buildInfoRowItem(Icons.access_time, 'Horario de atención', tallerData['horario'] ?? 'No especificado', hasArrow: true),
+          // 🛑 Se cambió `hasArrow: true` a `hasArrow: false` para quitar el icono de mayor que
+          _buildInfoRowItem(Icons.access_time, 'Horario de atención', tallerData['horario'] ?? 'No especificado', hasArrow: false),
           _buildInfoRowItem(
             Icons.handyman_outlined, 
-            'Servicios que ofreces', 
+            'Servicios', 
             'Ver todos ($totalServicios)', 
             hasArrow: true, 
             colorValue: accentBlue,

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/asistente_ia/asistente_ia_view.dart';
+import 'package:mecxihub_app_movil/view/estadisticas/estadisticas_view.dart';
+import 'package:mecxihub_app_movil/view/ordenes/ordenes_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
-import 'package:mecxihub_app_movil/services/notification_service.dart'; // 👈 IMPORTACIÓN AGREGADA
+import 'package:mecxihub_app_movil/services/notification_service.dart';
 
 class DashboardView extends StatefulWidget {
   final String tallerId;
@@ -78,7 +80,25 @@ class _DashboardViewState extends State<DashboardView> {
     required String clienteNombre,
     required String currentTallerId,
     String? respuestaExistente,
+    Timestamp? fechaRespuestaTimestamp,
   }) {
+    // Validación de las 24 horas para edición
+    if (respuestaExistente != null && fechaRespuestaTimestamp != null) {
+      final DateTime fechaRespuesta = fechaRespuestaTimestamp.toDate();
+      final Duration diferencia = DateTime.now().difference(fechaRespuesta);
+
+      if (diferencia.inHours >= 24) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ya pasaron más de 24 horas; la respuesta ya no se puede editar.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+    }
+
     final TextEditingController respuestaController =
         TextEditingController(text: respuestaExistente ?? '');
     bool isSaving = false;
@@ -189,7 +209,6 @@ class _DashboardViewState extends State<DashboardView> {
                               setModalState(() => isSaving = true);
 
                               try {
-                                // 1. Actualizar la reseña en Firestore
                                 await FirebaseFirestore.instance
                                     .collection('resenas')
                                     .doc(resenaDocId)
@@ -200,7 +219,6 @@ class _DashboardViewState extends State<DashboardView> {
                                   }
                                 });
 
-                                // 2. 🚀 NOTIFICAR Y REGISTRAR EN LA COLECCIÓN DE NOTIFICACIONES
                                 await NotificationService.registrarNotificacion(
                                   tallerId: currentTallerId,
                                   titulo: respuestaExistente != null
@@ -260,6 +278,36 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
+  // --- REDIRECCIÓN A ÓRDENES CON FILTRO DE ESTADO ---
+  void _navegarAOrdenesConFiltro(BuildContext context, String? estadoFiltro) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrdenesView(
+          filtroEstado: estadoFiltro,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  // --- REDIRECCIÓN A ESTADÍSTICAS (Ingresos del día -> Por Días y posicionado en hoy) ---
+  void _navegarAEstadisticas(BuildContext context) {
+    final int diaActualIndex = DateTime.now().day - 1;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EstadisticasView(
+          tallerId: widget.tallerId,
+          vistaModoInicial: 'Por Días',
+          barraSeleccionadaInicial: diaActualIndex,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color bgLight = const Color(0xFFF4F7FA);
@@ -304,7 +352,6 @@ class _DashboardViewState extends State<DashboardView> {
                             int enReparacionCount = 0;
                             int pendientesCount = 0;
                             int listasCount = 0;
-                            int vehiculosHoyCount = 0;
                             double ingresosHoy = 0.0;
 
                             if (ordenesSnapshot.hasData) {
@@ -342,9 +389,8 @@ class _DashboardViewState extends State<DashboardView> {
                                   }
                                 }
 
-                                // Solo sumar a vehiculos/ingresos de HOY si NO está cancelada
+                                // Solo sumar a ingresos de HOY si NO está cancelada
                                 if (esDeHoy) {
-                                  vehiculosHoyCount++;
                                   final presupuesto = data['presupuesto']
                                           as Map<String, dynamic>? ??
                                       {};
@@ -380,6 +426,7 @@ class _DashboardViewState extends State<DashboardView> {
                                   mainAxisSpacing: 12,
                                   childAspectRatio: 1.4,
                                   children: [
+                                    // 2.1. ÓRDENES ACTIVAS -> Muestra órdenes en reparación
                                     _buildMetricCard(
                                       icon: Icons.assignment_outlined,
                                       iconColor: Colors.blue,
@@ -387,7 +434,9 @@ class _DashboardViewState extends State<DashboardView> {
                                       value: '$enReparacionCount',
                                       subtitle: 'En reparación',
                                       bgIcon: Icons.directions_car_filled_outlined,
+                                      onTap: () => _navegarAOrdenesConFiltro(context, 'En reparación'),
                                     ),
+                                    // 2.2. PENDIENTES -> Muestra órdenes pendientes
                                     _buildMetricCard(
                                       icon: Icons.access_time,
                                       iconColor: Colors.orange,
@@ -395,15 +444,19 @@ class _DashboardViewState extends State<DashboardView> {
                                       value: '$pendientesCount',
                                       subtitle: 'Por iniciar',
                                       bgIcon: Icons.build_outlined,
+                                      onTap: () => _navegarAOrdenesConFiltro(context, 'Pendiente'),
                                     ),
+                                    // 2.3. VEHÍCULOS ATENDIDOS -> Muestra cantidad de vehículos listos
                                     _buildMetricCard(
                                       icon: Icons.directions_car,
                                       iconColor: Colors.green,
                                       title: 'Vehículos atendidos',
-                                      value: '$vehiculosHoyCount',
-                                      subtitle: 'Hoy',
+                                      value: '$listasCount',
+                                      subtitle: 'Listos para entrega',
                                       bgIcon: Icons.directions_car_outlined,
+                                      onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
                                     ),
+                                    // 2.4. INGRESOS DEL DÍA -> Redirige a Estadísticas filtrando el día de hoy
                                     _buildMetricCard(
                                       icon: Icons.monetization_on_outlined,
                                       iconColor: Colors.amber,
@@ -412,6 +465,7 @@ class _DashboardViewState extends State<DashboardView> {
                                       subtitle: 'MXN acumulados hoy',
                                       subtitleColor: Colors.green,
                                       bgIcon: Icons.bar_chart,
+                                      onTap: () => _navegarAEstadisticas(context),
                                     ),
                                   ],
                                 ),
@@ -466,18 +520,21 @@ class _DashboardViewState extends State<DashboardView> {
                                               'En reparación',
                                               '$enReparacionCount',
                                               pctReparacion,
+                                              onTap: () => _navegarAOrdenesConFiltro(context, 'En reparación'),
                                             ),
                                             _buildStatusRow(
                                               Colors.orange,
                                               'Pendientes',
                                               '$pendientesCount',
                                               pctPendientes,
+                                              onTap: () => _navegarAOrdenesConFiltro(context, 'Pendiente'),
                                             ),
                                             _buildStatusRow(
                                               Colors.green,
                                               'Listas para entregar',
                                               '$listasCount',
                                               pctListas,
+                                              onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
                                             ),
                                           ],
                                         ),
@@ -765,6 +822,9 @@ class _DashboardViewState extends State<DashboardView> {
     final String fechaRespuesta = tieneRespuesta
         ? _formatearFechaResena(respuestaMap['fecha_respuesta'])
         : '';
+    final Timestamp? fechaRespuestaTs = respuestaMap != null
+        ? (respuestaMap['fecha_respuesta'] as Timestamp?)
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -875,6 +935,7 @@ class _DashboardViewState extends State<DashboardView> {
                 clienteNombre: nombre,
                 currentTallerId: currentTallerId,
                 respuestaExistente: tieneRespuesta ? textoRespuesta : null,
+                fechaRespuestaTimestamp: fechaRespuestaTs,
               ),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
@@ -907,7 +968,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET TARJETA DE MÉTRICAS ---
+  // --- WIDGET TARJETA DE MÉTRICAS CON SOPORTE ONTAP ---
   Widget _buildMetricCard({
     required IconData icon,
     required Color iconColor,
@@ -916,78 +977,83 @@ class _DashboardViewState extends State<DashboardView> {
     required String subtitle,
     Color? subtitleColor,
     required IconData bgIcon,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            bottom: -10,
-            right: -10,
-            child: Icon(
-              bgIcon,
-              size: 64,
-              color: iconColor.withValues(alpha: 0.05),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, color: iconColor, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                        fontWeight: FontWeight.w600,
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              bottom: -10,
+              right: -10,
+              child: Icon(
+                bgIcon,
+                size: 64,
+                color: iconColor.withValues(alpha: 0.05),
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: iconColor, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: subtitleColor ?? Colors.black38,
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: subtitleColor ?? Colors.black38,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1040,50 +1106,55 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET FILA DE ESTADO ---
+  // --- WIDGET FILA DE ESTADO CON ONTAP ---
   Widget _buildStatusRow(
     Color color,
     String label,
     String count,
-    String percentage,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: Colors.black),
+    String percentage, {
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-          ),
-          Text(
-            count,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              percentage,
-              style: TextStyle(
-                fontSize: 11,
-                color: color,
-                fontWeight: FontWeight.bold,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: Colors.black),
               ),
             ),
-          ),
-        ],
+            Text(
+              count,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                percentage,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -7,7 +7,15 @@ import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
 class EstadisticasView extends StatefulWidget {
   final String tallerId;
-  const EstadisticasView({super.key, this.tallerId = 'taller_01'});
+  final String? vistaModoInicial; // Parámetro opcional para forzar 'Por Días'
+  final int? barraSeleccionadaInicial; // Parámetro opcional para seleccionar el día exacto (ej. hoy)
+
+  const EstadisticasView({
+    super.key,
+    this.tallerId = 'taller_01',
+    this.vistaModoInicial,
+    this.barraSeleccionadaInicial,
+  });
 
   @override
   State<EstadisticasView> createState() => _EstadisticasViewState();
@@ -15,13 +23,13 @@ class EstadisticasView extends StatefulWidget {
 
 class _EstadisticasViewState extends State<EstadisticasView> {
   // Modalidad de la gráfica: 'Por Meses' (Anual) o 'Por Días' (Mensual)
-  String _vistaModo = 'Por Meses';
+  late String _vistaModo;
 
   // Fecha de referencia seleccionada por el usuario
   DateTime _fechaSeleccionada = DateTime.now();
 
   // Índice de la barra seleccionada activamente mediante toque/click (-1 = ninguno)
-  int _indiceBarraSeleccionada = -1;
+  late int _indiceBarraSeleccionada;
 
   // --- NOMBRES DE LOS MESES EN ESPAÑOL ---
   final List<String> _mesesNombres = [
@@ -33,6 +41,19 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
     'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Configuramos los valores iniciales recibidos o los predeterminados
+    _vistaModo = widget.vistaModoInicial ?? 'Por Meses';
+    
+    if (widget.barraSeleccionadaInicial != null) {
+      _indiceBarraSeleccionada = widget.barraSeleccionadaInicial!;
+    } else {
+      _indiceBarraSeleccionada = -1;
+    }
+  }
 
   // --- OBTENER TALLER ID DE SHAREDPREFERENCES ---
   Future<String> _getTallerIdEfectivo() async {
@@ -397,7 +418,6 @@ class _EstadisticasViewState extends State<EstadisticasView> {
 
                                   Builder(
                                     builder: (context) {
-                                      // ignore: avoid_types_as_parameter_names
                                       final double totalPeriodo = valoresGrafica.fold(0.0, (sum, item) => sum + item);
                                       final bool haySeleccion = _indiceBarraSeleccionada >= 0 &&
                                           _indiceBarraSeleccionada < valoresGrafica.length;
@@ -577,7 +597,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                 ),
                                 const SizedBox(width: 10),
 
-                                // Card Derecha: Fallas más frecuentes (ALINEACIÓN SUPERIOR COMPACTA)
+                                // Card Derecha: Fallas más frecuentes
                                 Expanded(
                                   child: Container(
                                     padding: const EdgeInsets.all(12),

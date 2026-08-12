@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 //import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/view/ordenes/editar_orden.dart';
@@ -9,8 +10,7 @@ import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/notification_service.dart';
 
-class OrdenesDetallesView extends StatelessWidget {
-  // Parámetros recibidos desde OrdenesView
+class OrdenesDetallesView extends StatefulWidget {
   final String docId;
   final Map<String, dynamic> orden;
 
@@ -20,6 +20,24 @@ class OrdenesDetallesView extends StatelessWidget {
     required this.orden,
   });
 
+  @override
+  State<OrdenesDetallesView> createState() => _OrdenesDetallesViewState();
+}
+
+class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
+  // Estado local para la sección de fallas dinámicas
+  final List<Map<String, dynamic>> _nuevasFallasList = [];
+  bool _isSavingFalla = false;
+
+  // --- OBTENER TALLER ID EFECTIVO ---
+  Future<String> _getTallerIdEfectivo(Map<String, dynamic> currentData) async {
+    final String? tallerIdDirecto = currentData['taller_id']?.toString();
+    if (tallerIdDirecto != null && tallerIdDirecto.isNotEmpty) {
+      return tallerIdDirecto;
+    }
+    return widget.orden['taller_id']?.toString() ?? 'taller_01';
+  }
+
   // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE Y NOTIFICAR ---
   Future<void> _actualizarEstadoInFirestore(
     BuildContext context,
@@ -27,15 +45,13 @@ class OrdenesDetallesView extends StatelessWidget {
     Map<String, dynamic> currentData,
   ) async {
     try {
-      // 1. Actualizar estado en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
-          .doc(docId)
+          .doc(widget.docId)
           .update({'estado': nuevoEstado});
 
-      // 2. 🚀 DISPARAR NOTIFICACIÓN PUSH Y LOCAL
-      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
-      final String folio = currentData['folio']?.toString() ?? docId;
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+      final String folio = currentData['folio']?.toString() ?? widget.docId;
       final Map<String, dynamic>? vehiculo = currentData['vehiculo'] as Map<String, dynamic>?;
 
       await NotificationService.notificarEstadoCambiado(
@@ -72,8 +88,8 @@ class OrdenesDetallesView extends StatelessWidget {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 35, // Comprimimos más para mantener el tamaño liviano en Firestore
-      maxWidth: 600,    // Dimensiones óptimas para tarjetas móviles
+      imageQuality: 35,
+      maxWidth: 600,
     );
 
     if (pickedFile == null) return;
@@ -89,23 +105,18 @@ class OrdenesDetallesView extends StatelessWidget {
         );
       }
 
-      // 1. Leer los bytes de la imagen local
       final List<int> imageBytes = await pickedFile.readAsBytes();
-
-      // 2. Convertir a string Base64 con el prefijo Data URI
       final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
 
-      // 3. Guardar la cadena Base64 directamente en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
-          .doc(docId)
+          .doc(widget.docId)
           .update({
         'vehiculo.foto_url': base64Image,
       });
 
-      // 4. 🚀 REGISTRAR NOTIFICACIÓN
-      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
-      final String folio = currentData['folio']?.toString() ?? docId;
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+      final String folio = currentData['folio']?.toString() ?? widget.docId;
       final Map<String, dynamic>? vehiculo = currentData['vehiculo'] as Map<String, dynamic>?;
       final String vehiculoInfo = '${vehiculo?['marca'] ?? ''} ${vehiculo?['modelo'] ?? ''}'.trim();
 
@@ -162,17 +173,15 @@ class OrdenesDetallesView extends StatelessWidget {
       final List<int> imageBytes = await pickedFile.readAsBytes();
       final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
 
-      // Agrega la nueva imagen Base64 al arreglo 'evidencias' en Firestore
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
-          .doc(docId)
+          .doc(widget.docId)
           .update({
         'evidencias': FieldValue.arrayUnion([base64Image]),
       });
 
-      // 🚀 REGISTRAR NOTIFICACIÓN
-      final String tallerId = currentData['taller_id']?.toString() ?? 'taller_01';
-      final String folio = currentData['folio']?.toString() ?? docId;
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+      final String folio = currentData['folio']?.toString() ?? widget.docId;
 
       await NotificationService.registrarNotificacion(
         tallerId: tallerId,
@@ -284,8 +293,10 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  // --- MODAL DE SELECCIÓN DE ESTATUS ---
+  // --- MODAL DE SELECCIÓN DE ESTATUS CON TODAS LAS OPCIONES VISIBLES PERO BLOQUEADAS SEGÚN EL ESTADO ---
   void _mostrarDialogoEstatus(BuildContext context, Map<String, dynamic> currentData) {
+    final String estatusActual = currentData['estado'] ?? currentData['status'] ?? 'Pendiente';
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -307,37 +318,49 @@ class OrdenesDetallesView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 15),
-              _buildOpcionEstatus(
+              
+              // OPCIÓN: PENDIENTE
+              _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
                 titulo: 'Pendiente',
                 icono: Icons.access_time,
                 color: Colors.orange,
                 currentData: currentData,
+                estatusActual: estatusActual,
               ),
-              _buildOpcionEstatus(
+
+              // OPCIÓN: EN REPARACIÓN
+              _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
                 titulo: 'En reparación',
                 icono: Icons.build_outlined,
                 color: Colors.blue,
                 currentData: currentData,
+                estatusActual: estatusActual,
               ),
-              _buildOpcionEstatus(
+
+              // OPCIÓN: LISTO
+              _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
                 titulo: 'Listo',
                 icono: Icons.check_circle_outline,
                 color: Colors.green,
                 currentData: currentData,
+                estatusActual: estatusActual,
               ),
-              _buildOpcionEstatus(
+
+              // OPCIÓN: CANCELADO
+              _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
                 titulo: 'Cancelado',
                 icono: Icons.cancel_outlined,
                 color: Colors.red,
                 currentData: currentData,
+                estatusActual: estatusActual,
               ),
             ],
           ),
@@ -346,28 +369,318 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  Widget _buildOpcionEstatus({
+  Widget _buildOpcionEstatusInteligente({
     required BuildContext context,
     required BuildContext parentContext,
     required String titulo,
     required IconData icono,
     required Color color,
     required Map<String, dynamic> currentData,
+    required String estatusActual,
   }) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: color.withValues(alpha: 0.1),
-        child: Icon(icono, color: color, size: 20),
+    final bool esActual = estatusActual.toLowerCase() == titulo.toLowerCase() ||
+        (estatusActual.toLowerCase() == 'listas' && titulo.toLowerCase() == 'listo') ||
+        (estatusActual.toLowerCase() == 'cancelada' && titulo.toLowerCase() == 'cancelado');
+
+    bool isBlocked = false;
+    String mensajeBloqueo = '';
+
+    if (estatusActual == 'Cancelado' || estatusActual == 'Cancelada') {
+      isBlocked = true;
+      mensajeBloqueo = 'La orden está cancelada y ya no se puede modificar su estatus.';
+    } else if (esActual) {
+      isBlocked = true;
+      mensajeBloqueo = 'La orden ya se encuentra en este estatus.';
+    } else if (estatusActual == 'Pendiente') {
+      if (titulo == 'Listo') {
+        isBlocked = true;
+        mensajeBloqueo = 'No se puede pasar de Pendiente a Listo de un jalón. Debe pasar primero por "En reparación".';
+      }
+    } else if (estatusActual == 'En reparación') {
+      if (titulo == 'Pendiente' || titulo == 'Cancelado') {
+        isBlocked = true;
+        mensajeBloqueo = 'Una vez en reparación, no se puede regresar a pendiente ni cancelar.';
+      }
+    } else if (estatusActual == 'Listo' || estatusActual == 'Listas') {
+      isBlocked = true;
+      mensajeBloqueo = 'La orden ya está lista; no se puede cambiar de estatus.';
+    }
+
+    return Opacity(
+      opacity: isBlocked ? 0.4 : 1.0,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.1),
+          child: Icon(icono, color: color, size: 20),
+        ),
+        title: Row(
+          children: [
+            Text(
+              titulo,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: esActual ? Colors.grey : Colors.black87,
+              ),
+            ),
+            if (isBlocked) ...[
+              const SizedBox(width: 8),
+              const Text(
+                '(Bloqueado)',
+                style: TextStyle(fontSize: 10, color: Colors.grey, fontStyle: FontStyle.italic),
+              ),
+            ],
+          ],
+        ),
+        onTap: isBlocked
+            ? () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(parentContext).showSnackBar(
+                  SnackBar(
+                    content: Text(mensajeBloqueo),
+                    backgroundColor: Colors.orange,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
+            : () {
+                Navigator.pop(context);
+                _actualizarEstadoInFirestore(parentContext, titulo, currentData);
+              },
       ),
-      title: Text(
-        titulo,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-      ),
-      onTap: () {
-        Navigator.pop(context);
-        _actualizarEstadoInFirestore(parentContext, titulo, currentData);
+    );
+  }
+
+  // --- DIALOGO PARA AGREGAR NUEVA FALLA (FILTRANDO SERVICIOS ACTIVOS) ---
+  Future<void> _mostrarDialogoAgregarFalla(BuildContext context, Map<String, dynamic> currentData) async {
+    final TextEditingController descController = TextEditingController();
+    List<Map<String, dynamic>> serviciosTaller = [];
+    bool isLoadingServicios = true;
+    String? categoriaSeleccionada;
+    double precioServicioSeleccionado = 0.0;
+
+    try {
+      final String tallerIdEfectivo = await _getTallerIdEfectivo(currentData);
+      final docSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .get();
+
+      if (docSnapshot.exists && docSnapshot.data() != null) {
+        final data = docSnapshot.data() as Map<String, dynamic>;
+        if (data['servicios_count'] != null && data['servicios_count'] is List) {
+          final List<dynamic> rawList = data['servicios_count'];
+
+          // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
+          serviciosTaller = rawList
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((servicio) {
+                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
+                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                  return false;
+                }
+                return true;
+              })
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error cargando servicios del taller: $e');
+    } finally {
+      isLoadingServicios = false;
+    }
+
+    if (!context.mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text(
+                'Agregar Falla o Síntoma',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Descripción de la falla *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: descController,
+                      maxLines: 2,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: InputDecoration(
+                        hintText: 'Describe el síntoma (mín. 5 caracteres)...',
+                        hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.all(10),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    isLoadingServicios
+                        ? const Center(child: CircularProgressIndicator())
+                        : DropdownButtonFormField<String>(
+                            initialValue: categoriaSeleccionada,
+                            hint: const Text('Selecciona un servicio activo', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              isDense: true,
+                            ),
+                            isExpanded: true,
+                            items: serviciosTaller.map((servicio) {
+                              final nombreServicio = servicio['nombre'] ?? '';
+                              final precioServicio = servicio['precio'] ?? 0;
+                              return DropdownMenuItem<String>(
+                                value: nombreServicio,
+                                child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 12)),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setStateDialog(() {
+                                  categoriaSeleccionada = val;
+                                  final servicioSel = serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
+                                  if (servicioSel.isNotEmpty) {
+                                    precioServicioSeleccionado = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
+                                  }
+                                });
+                              }
+                            },
+                          ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0066FF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () async {
+                    final String descripcionTexto = descController.text.trim();
+
+                    if (descripcionTexto.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor escribe la descripción de la falla'),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    if (descripcionTexto.length < 5) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('La descripción debe tener al menos 5 caracteres'),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    if (categoriaSeleccionada == null || categoriaSeleccionada!.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor selecciona una categoría o servicio activo'),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+                    await _guardarNuevaFallaFirestore(
+                      descripcionTexto,
+                      categoriaSeleccionada!,
+                      precioServicioSeleccionado,
+                      currentData,
+                    );
+                  },
+                  child: const Text('Guardar falla'),
+                ),
+              ],
+            );
+          },
+        );
       },
     );
+  }
+
+  Future<void> _guardarNuevaFallaFirestore(
+    String desc,
+    String cat,
+    double precio,
+    Map<String, dynamic> currentData,
+  ) async {
+    setState(() => _isSavingFalla = true);
+    try {
+      final nuevaFalla = {
+        'descripcion': desc,
+        'categoria': cat,
+        'precio': precio,
+        'prioridad': 'media',
+      };
+
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(widget.docId)
+          .update({
+        'fallas_multiples': FieldValue.arrayUnion([nuevaFalla]),
+      });
+
+      final List<dynamic> fallasExistentes = currentData['fallas_multiples'] as List<dynamic>? ?? [];
+      double costoTotalActual = 0.0;
+      for (var f in fallasExistentes) {
+        final mapF = f as Map<String, dynamic>? ?? {};
+        costoTotalActual += (mapF['precio'] as num?)?.toDouble() ?? 0.0;
+      }
+      costoTotalActual += precio;
+
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(widget.docId)
+          .update({
+        'presupuesto.costo_estimado': costoTotalActual,
+      });
+
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+      final String folio = currentData['folio']?.toString() ?? widget.docId;
+      await NotificationService.registrarNotificacion(
+        tallerId: tallerId,
+        titulo: 'Nueva falla agregada',
+        descripcion: 'Se añadió un nuevo servicio de "$cat" a la orden #$folio.',
+        tipo: 'falla_agregada',
+        tag: 'Órdenes',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('¡Falla agregada y total recalculado con éxito!'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al guardar falla: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingFalla = false);
+    }
   }
 
   @override
@@ -390,13 +703,13 @@ class OrdenesDetallesView extends StatelessWidget {
                 child: StreamBuilder<DocumentSnapshot>(
                   stream: FirebaseFirestore.instance
                       .collection('ordenes_trabajo')
-                      .doc(docId)
+                      .doc(widget.docId)
                       .snapshots(),
                   builder: (context, snapshot) {
                     final Map<String, dynamic> currentData =
                         (snapshot.hasData && snapshot.data!.data() != null)
                             ? snapshot.data!.data() as Map<String, dynamic>
-                            : orden;
+                            : widget.orden;
 
                     final dynamic fechaFirestore = currentData['fecha_orden'];
                     String fechaTexto = 'Fecha no disponible';
@@ -418,8 +731,8 @@ class OrdenesDetallesView extends StatelessWidget {
                       fechaTexto = '${dt.day} $mes ${dt.year} • $hora:$minutos $amPm';
                     } else if (currentData['dateStr'] != null) {
                       fechaTexto = currentData['dateStr'];
-                    } else if (orden['dateStr'] != null) {
-                      fechaTexto = orden['dateStr'];
+                    } else if (widget.orden['dateStr'] != null) {
+                      fechaTexto = widget.orden['dateStr'];
                     }
 
                     final String status = currentData['estado'] ??
@@ -543,7 +856,7 @@ class OrdenesDetallesView extends StatelessWidget {
                                   ),
                                 ),
 
-                                // 1. TARJETA PRINCIPAL (FOLIO Y BADGES)
+                                // 1. TARJETA PRINCIPAL (INCLUYE BADGE DE PRIORIDAD)
                                 _buildOrderHeaderCard(
                                   currentData,
                                   statusColor,
@@ -572,7 +885,7 @@ class OrdenesDetallesView extends StatelessWidget {
                                   Icons.chat_bubble_outline,
                                   'Falla reportada por el cliente',
                                 ),
-                                _buildFallaCard(currentData),
+                                _buildFallasMultiplesListWithButton(context, currentData),
                                 const SizedBox(height: 14),
 
                                 // 5. SECCIÓN: EVIDENCIAS
@@ -668,28 +981,24 @@ class OrdenesDetallesView extends StatelessWidget {
       fechaTexto = '${dt.day} $mes ${dt.year} • $hora:$minutos $amPm';
     } else if (currentData['dateStr'] != null) {
       fechaTexto = currentData['dateStr'];
-    } else if (orden['dateStr'] != null) {
-      fechaTexto = orden['dateStr'];
+    } else if (widget.orden['dateStr'] != null) {
+      fechaTexto = widget.orden['dateStr'];
     }
 
-    final Map<String, dynamic>? fallaMap =
-        currentData['falla'] as Map<String, dynamic>?;
-    final String categoria =
-        fallaMap?['categoria'] ?? currentData['tags']?[0] ?? 'General';
-    final String prioridad = fallaMap?['prioridad'] ?? 'media';
     final String estatus =
         currentData['estado'] ?? currentData['status'] ?? 'Pendiente';
 
-    Color prioridadBg = Colors.orange.shade100;
-    Color prioridadText = Colors.orange.shade900;
-
+    final String prioridad = currentData['prioridad_general'] ?? 'Media';
+    Color prioridadColor = Colors.blue;
     if (prioridad.toLowerCase() == 'alta') {
-      prioridadBg = Colors.red.shade100;
-      prioridadText = Colors.red.shade900;
+      prioridadColor = Colors.orange;
+    } else if (prioridad.toLowerCase() == 'urgente') {
+      prioridadColor = Colors.red;
     } else if (prioridad.toLowerCase() == 'baja') {
-      prioridadBg = Colors.green.shade100;
-      prioridadText = Colors.green.shade900;
+      prioridadColor = Colors.green;
     }
+
+    final User? user = FirebaseAuth.instance.currentUser;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -745,44 +1054,6 @@ class OrdenesDetallesView extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        categoria,
-                        style: TextStyle(
-                          color: Colors.blue.shade900,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: prioridadBg,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Prioridad $prioridad',
-                        style: TextStyle(
-                          color: prioridadText,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
@@ -805,21 +1076,72 @@ class OrdenesDetallesView extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
+                        color: prioridadColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: const Color.fromARGB(255, 42, 47, 197)
-                              .withValues(alpha: 0.3),
+                          color: prioridadColor.withValues(alpha: 0.3),
                         ),
                       ),
-                      child: const Text(
-                        'Creado: Admin',
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.flag_outlined, size: 10, color: prioridadColor),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Prioridad: $prioridad',
+                            style: TextStyle(
+                              color: prioridadColor,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+
+                    FutureBuilder<QuerySnapshot>(
+                      future: user != null
+                          ? FirebaseFirestore.instance
+                              .collection('usuarios')
+                              .where('email', isEqualTo: user.email)
+                              .limit(1)
+                              .get()
+                          : null,
+                      builder: (context, userSnapshot) {
+                        String nombreMostrado = 'Admin';
+                        String rolMostrado = 'Administrador';
+
+                        if (userSnapshot.hasData && userSnapshot.data!.docs.isNotEmpty) {
+                          final userData = userSnapshot.data!.docs.first.data() as Map<String, dynamic>;
+                          nombreMostrado = userData['nombre_completo'] ?? 'Admin';
+                          rolMostrado = userData['rol'] ?? 'Administrador';
+                        } else if (currentData['creado_por'] != null) {
+                          nombreMostrado = currentData['creado_por'];
+                        }
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: const Color.fromARGB(255, 42, 47, 197)
+                                  .withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Text(
+                            'Creado Por: $nombreMostrado ($rolMostrado)',
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -892,7 +1214,6 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  // --- TARJETA DE VEHÍCULO CON FOTO INTERACTIVA ---
   Widget _buildVehiculoCard(
     BuildContext context,
     Map<String, dynamic> currentData,
@@ -975,11 +1296,6 @@ class OrdenesDetallesView extends StatelessWidget {
                     color: Color(0xFF002244),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Transmisión: ${vehiculoMap?['transmision'] ?? currentData['transmision'] ?? 'Estándar'}',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                ),
                 const SizedBox(height: 4),
                 const Text(
                   'Toca la imagen para cambiar la foto',
@@ -997,30 +1313,104 @@ class OrdenesDetallesView extends StatelessWidget {
     );
   }
 
-  Widget _buildFallaCard(Map<String, dynamic> currentData) {
-    final Map<String, dynamic>? fallaMap =
-        currentData['falla'] as Map<String, dynamic>?;
-    final String desc =
-        fallaMap?['descripcion'] ??
-        currentData['falla_descripcion'] ??
-        'Sin descripción de la falla registrada.';
+  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS Y UN SOLO BOTÓN "Nueva falla" AL FINAL ---
+  Widget _buildFallasMultiplesListWithButton(BuildContext context, Map<String, dynamic> currentData) {
+    List<dynamic> fallasMultiples = currentData['fallas_multiples'] as List<dynamic>? ?? [];
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: const Border(left: BorderSide(color: Colors.blue, width: 4)),
-      ),
-      child: Text(
-        desc,
-        style: const TextStyle(
-          fontSize: 12,
-          color: Colors.black87,
-          height: 1.4,
+    if (fallasMultiples.isEmpty && currentData['falla'] != null) {
+      fallasMultiples = [currentData['falla']];
+    } else if (fallasMultiples.isEmpty && currentData['falla_descripcion'] != null) {
+      fallasMultiples = [{
+        'descripcion': currentData['falla_descripcion'],
+        'categoria': 'General',
+        'precio': 0.0,
+      }];
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (fallasMultiples.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: const Border(left: BorderSide(color: Colors.blue, width: 4)),
+            ),
+            child: const Text(
+              'Sin descripción de la falla registrada.',
+              style: TextStyle(fontSize: 12, color: Colors.black87),
+            ),
+          )
+        else
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: fallasMultiples.length,
+            itemBuilder: (context, index) {
+              final falla = fallasMultiples[index] as Map<String, dynamic>? ?? {};
+              final String desc = falla['descripcion'] ?? 'Sin descripción';
+              final String categoria = falla['categoria'] ?? 'General';
+              
+              final dynamic precioRaw = falla['precio'];
+              final double precio = precioRaw is num ? precioRaw.toDouble() : 0.0;
+              final String precioTexto = precio > 0 ? ' (\$${precio.toStringAsFixed(2)})' : '';
+
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: const Border(left: BorderSide(color: Colors.blue, width: 4)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Falla #${index + 1} • $categoria$precioTexto',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      desc,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black87,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: 4),
+        TextButton.icon(
+          onPressed: () => _mostrarDialogoAgregarFalla(context, currentData),
+          icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0066FF)),
+          label: const Text(
+            'Nueva falla',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+          ),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1251,12 +1641,11 @@ class OrdenesDetallesView extends StatelessWidget {
                 elevation: 0,
               ),
               onPressed: () {
-                // 🚀 CORREGIDO: Se envía 'docId' y el Map 'datosOrden' requerido por EditarOrden
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => EditarOrden(
-                      docId: docId,
+                      docId: widget.docId,
                       datosOrden: currentData,
                     ),
                   ),

@@ -1,9 +1,27 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
+
+// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (SIN PRIORIDAD INDIVIDUAL) ---
+class FallaItemEdit {
+  final TextEditingController descripcionController = TextEditingController();
+  String? categoria;
+  double precioServicio;
+
+  FallaItemEdit({String? descripcion, this.categoria, this.precioServicio = 0.0}) {
+    if (descripcion != null) {
+      descripcionController.text = descripcion;
+    }
+  }
+
+  void dispose() {
+    descripcionController.dispose();
+  }
+}
 
 class EditarOrden extends StatefulWidget {
   final String docId;
@@ -35,13 +53,19 @@ class _EditarOrdenState extends State<EditarOrden> {
   late TextEditingController _placasController;
   late TextEditingController _kmController;
 
-  late TextEditingController _fallaDescripcionController;
-
   late TextEditingController _costoEstimadoController;
   late TextEditingController _anticipoController;
 
   late TextEditingController _fechaIngresoController;
   late TextEditingController _fechaEntregaController;
+
+  // --- LISTA DINÁMICA DE FALLAS Y SERVICIOS DESDE FIRESTORE ---
+  final List<FallaItemEdit> _fallasLista = [];
+  List<Map<String, dynamic>> _serviciosTaller = [];
+  bool _isLoadingServicios = true;
+
+  // Índice activo actual para el dictado por voz y control de tarjetas
+  int _fallaActivaIndex = 0;
 
   // --- FOCUS NODES PARA MOVER EL CURSOR POR VOZ ---
   final FocusNode _nombreFocus = FocusNode();
@@ -49,7 +73,6 @@ class _EditarOrdenState extends State<EditarOrden> {
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _placasFocus = FocusNode();
   final FocusNode _kmFocus = FocusNode();
-  final FocusNode _fallaFocus = FocusNode();
   final FocusNode _costoFocus = FocusNode();
   final FocusNode _anticipoFocus = FocusNode();
 
@@ -66,8 +89,7 @@ class _EditarOrdenState extends State<EditarOrden> {
   String? _selectedModelo;
   String? _selectedAnio;
   String? _selectedColor;
-  String? _selectedCategoria;
-  String? _selectedPrioridad;
+  String? _selectedPrioridad; // PRIORIDAD GENERAL DE LA ORDEN
   String? _selectedEstado;
   String? _selectedMetodoPago;
 
@@ -76,12 +98,11 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   bool _isSaving = false;
 
-  // --- LISTAS DE OPCIONES ---
+  // --- LISTAS FIJAS DE OPCIONES ---
   final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
   final List<String> _modelos = ['Corolla', 'Versa', 'Civic', 'Focus', 'Aveo', 'Jetta', 'Otro'];
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
   final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
-  final List<String> _categorias = ['Frenos', 'Motor', 'Suspensión', 'Eléctrico', 'Afinación', 'Transmisión', 'General'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
   final List<String> _estados = ['Pendiente', 'En reparación', 'Listo', 'Cancelado'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
@@ -92,10 +113,10 @@ class _EditarOrdenState extends State<EditarOrden> {
     _cargarDatosIniciales();
   }
 
-  void _cargarDatosIniciales() {
+  // Carga los datos de la orden a editar y los servicios del taller
+  Future<void> _cargarDatosIniciales() async {
     final data = widget.datosOrden;
     final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
-    final falla = data['falla'] as Map<String, dynamic>? ?? {};
     final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
 
     _clienteNombreController = TextEditingController(text: data['cliente_nombre'] ?? '');
@@ -104,8 +125,6 @@ class _EditarOrdenState extends State<EditarOrden> {
 
     _placasController = TextEditingController(text: vehiculo['placas'] ?? '');
     _kmController = TextEditingController(text: vehiculo['kilometraje'] ?? '');
-
-    _fallaDescripcionController = TextEditingController(text: falla['descripcion'] ?? '');
 
     _costoEstimadoController = TextEditingController(text: (presupuesto['costo_estimado'] ?? 0.0).toString());
     _anticipoController = TextEditingController(text: (presupuesto['anticipo'] ?? 0.0).toString());
@@ -126,14 +145,18 @@ class _EditarOrdenState extends State<EditarOrden> {
       _fechaEntregaController = TextEditingController();
     }
 
-    // Cargar selecciones
+    // Cargar selecciones generales
     _selectedMarca = VoiceDictationService.buscarCoincidencia(vehiculo['marca'] ?? '', _marcas);
     _selectedModelo = VoiceDictationService.buscarCoincidencia(vehiculo['modelo'] ?? '', _modelos);
     _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio'] ?? '', _anios);
     _selectedColor = VoiceDictationService.buscarCoincidencia(vehiculo['color'] ?? '', _colores);
 
-    _selectedCategoria = VoiceDictationService.buscarCoincidencia(falla['categoria'] ?? '', _categorias);
-    _selectedPrioridad = VoiceDictationService.buscarCoincidencia(falla['prioridad'] ?? '', _prioridades);
+    // Cargar prioridad general (usamos la prioridad_general o intentamos heredar de la primera falla si existe)
+    String prioridadPorDefecto = data['prioridad_general'] ?? 'Media';
+    if (data['falla'] != null && data['falla']['prioridad'] != null) {
+      prioridadPorDefecto = data['falla']['prioridad'];
+    }
+    _selectedPrioridad = VoiceDictationService.buscarCoincidencia(prioridadPorDefecto, _prioridades) ?? 'Media';
 
     _selectedEstado = VoiceDictationService.buscarCoincidencia(data['estado'] ?? 'Pendiente', _estados);
     _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago'] ?? 'Efectivo', _metodosPago);
@@ -142,6 +165,120 @@ class _EditarOrdenState extends State<EditarOrden> {
     if (data['evidencias'] != null && data['evidencias'] is List) {
       _evidenciasBase64 = List<String>.from(data['evidencias']);
     }
+
+    // Cargar servicios del taller (categorías y precios)
+    await _cargarServiciosTaller();
+
+    // Cargar las fallas múltiples de la orden
+    List<dynamic> fallasCargadas = data['fallas_multiples'] as List<dynamic>? ?? [];
+    if (fallasCargadas.isEmpty && data['falla'] != null) {
+      fallasCargadas = [data['falla']];
+    } else if (fallasCargadas.isEmpty && data['falla_descripcion'] != null) {
+      fallasCargadas = [{
+        'descripcion': data['falla_descripcion'],
+        'categoria': 'General',
+      }];
+    }
+
+    setState(() {
+      if (fallasCargadas.isNotEmpty) {
+        for (var f in fallasCargadas) {
+          final map = f as Map<String, dynamic>? ?? {};
+          final catGuardada = map['categoria'] ?? 'General';
+          final precioGuardado = (map['precio'] as num?)?.toDouble() ?? 0.0;
+          
+          _fallasLista.add(FallaItemEdit(
+            descripcion: map['descripcion'] ?? '',
+            categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
+            precioServicio: precioGuardado,
+          ));
+        }
+      } else {
+        _agregarFalla();
+      }
+    });
+  }
+
+  // --- CARGAR ÚNICAMENTE SERVICIOS ACTIVOS DESDE LA COLECCIÓN 'talleres' -> 'servicios_count' ---
+  Future<void> _cargarServiciosTaller() async {
+    try {
+      final String tallerIdEfectivo = widget.datosOrden['taller_id'] ?? await _getTallerIdEfectivo();
+      final docSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .get();
+
+      if (docSnapshot.exists && docSnapshot.data() != null) {
+        final data = docSnapshot.data() as Map<String, dynamic>;
+        if (data['servicios_count'] != null && data['servicios_count'] is List) {
+          final List<dynamic> rawList = data['servicios_count'];
+
+          // 🛑 FILTRAR SERVICIOS ACTIVOS (excluye si activo es false o inactivo)
+          final List<Map<String, dynamic>> serviciosActivos = rawList
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((servicio) {
+                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
+                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                  return false;
+                }
+                return true;
+              })
+              .toList();
+
+          _serviciosTaller = serviciosActivos;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error cargando servicios del taller: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingServicios = false);
+      }
+    }
+  }
+
+  Future<String> _getTallerIdEfectivo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getString('taller_id');
+    return (savedId != null && savedId.isNotEmpty) ? savedId : 'taller_01';
+  }
+
+  void _agregarFalla() {
+    setState(() {
+      _fallasLista.add(FallaItemEdit(
+        descripcion: '',
+        categoria: null,
+        precioServicio: 0.0,
+      ));
+      _fallaActivaIndex = _fallasLista.length - 1; // Foco a la nueva
+      _calcularCostoTotal();
+    });
+  }
+
+  void _eliminarFalla(int index) {
+    if (_fallasLista.length > 1) {
+      setState(() {
+        _fallasLista[index].dispose();
+        _fallasLista.removeAt(index);
+        if (_fallaActivaIndex >= _fallasLista.length) {
+          _fallaActivaIndex = _fallasLista.length - 1;
+        }
+        _calcularCostoTotal();
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Debe registrar al menos una falla o síntoma'), backgroundColor: Colors.orange),
+      );
+    }
+  }
+
+  // --- CALCULAR COSTO TOTAL SUMANDO EL PRECIO DE CADA SERVICIO SELECCIONADO ---
+  void _calcularCostoTotal() {
+    double total = 0.0;
+    for (var falla in _fallasLista) {
+      total += falla.precioServicio;
+    }
+    _costoEstimadoController.text = total.toStringAsFixed(2);
   }
 
   @override
@@ -151,18 +288,20 @@ class _EditarOrdenState extends State<EditarOrden> {
     _clienteEmailController.dispose();
     _placasController.dispose();
     _kmController.dispose();
-    _fallaDescripcionController.dispose();
     _costoEstimadoController.dispose();
     _anticipoController.dispose();
     _fechaIngresoController.dispose();
     _fechaEntregaController.dispose();
+
+    for (var f in _fallasLista) {
+      f.dispose();
+    }
 
     _nombreFocus.dispose();
     _telefonoFocus.dispose();
     _emailFocus.dispose();
     _placasFocus.dispose();
     _kmFocus.dispose();
-    _fallaFocus.dispose();
     _costoFocus.dispose();
     _anticipoFocus.dispose();
     super.dispose();
@@ -195,6 +334,9 @@ class _EditarOrdenState extends State<EditarOrden> {
             _textoEscuchadoTemp = textoCompleto;
           });
 
+          // Analizar comandos de voz especiales para la lista dinámica de fallas
+          _interpretarComandosVozFallas(textoCompleto);
+
           for (var cmd in comandos) {
             _aplicarComandoEnTiempoReal(cmd);
           }
@@ -203,6 +345,31 @@ class _EditarOrdenState extends State<EditarOrden> {
           if (mounted) setState(() => _isListening = false);
         },
       );
+    }
+  }
+
+  void _interpretarComandosVozFallas(String textoCompleto) {
+    final t = textoCompleto.toLowerCase();
+
+    // 1. Comando por voz para crear una nueva tarjeta de falla
+    if (t.contains('nueva falla')) {
+      if (_fallasLista.isEmpty || _fallasLista.last.descripcionController.text.trim().isNotEmpty) {
+        _agregarFalla();
+      }
+    }
+
+    // 2. Detección de selección por número de falla ("falla 1", "falla 2", etc.)
+    for (int i = 1; i <= 10; i++) {
+      if (t.contains('falla $i') || t.contains('falla número $i')) {
+        final indiceReal = i - 1;
+        if (indiceReal < _fallasLista.length) {
+          if (_fallaActivaIndex != indiceReal) {
+            setState(() {
+              _fallaActivaIndex = indiceReal;
+            });
+          }
+        }
+      }
     }
   }
 
@@ -246,16 +413,27 @@ class _EditarOrdenState extends State<EditarOrden> {
           if (match != null) _selectedColor = match;
           break;
         case CampoComando.falla:
-          _fallaDescripcionController.text = cmd.valor;
-          FocusScope.of(context).requestFocus(_fallaFocus);
+          if (_fallasLista.isNotEmpty) {
+            if (_fallaActivaIndex >= _fallasLista.length) _fallaActivaIndex = _fallasLista.length - 1;
+            _fallasLista[_fallaActivaIndex].descripcionController.text = cmd.valor;
+          }
           break;
         case CampoComando.categoria:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _categorias);
-          if (match != null) _selectedCategoria = match;
+          final nombresServicios = _serviciosTaller.map((s) => s['nombre'].toString()).toList();
+          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, nombresServicios);
+          if (match != null && _fallasLista.isNotEmpty) {
+            if (_fallaActivaIndex >= _fallasLista.length) _fallaActivaIndex = _fallasLista.length - 1;
+            _fallasLista[_fallaActivaIndex].categoria = match;
+            final servicioEncontrado = _serviciosTaller.firstWhere((s) => s['nombre'] == match, orElse: () => {});
+            if (servicioEncontrado.isNotEmpty) {
+              _fallasLista[_fallaActivaIndex].precioServicio = (servicioEncontrado['precio'] as num?)?.toDouble() ?? 0.0;
+              _calcularCostoTotal();
+            }
+          }
           break;
         case CampoComando.prioridad:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _prioridades);
-          if (match != null) _selectedPrioridad = match;
+          if (match != null) _selectedPrioridad = match; // Se asigna a la prioridad general
           break;
         case CampoComando.estado:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _estados);
@@ -276,6 +454,8 @@ class _EditarOrdenState extends State<EditarOrden> {
         case CampoComando.entrega:
           _procesarFechaEntregaDictada(cmd.valor);
           break;
+        default:
+          break;
       }
     });
   }
@@ -294,12 +474,20 @@ class _EditarOrdenState extends State<EditarOrden> {
     _fechaEntregaController.text = "${nuevaFecha.day}/${nuevaFecha.month}/${nuevaFecha.year}";
   }
 
-  Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso) async {
+  Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso, {bool esFechaEntrega = false}) async {
+    final DateTime hoy = DateTime.now();
+    final DateTime fechaActualLimpia = DateTime(hoy.year, hoy.month, hoy.day);
+
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: isIngreso ? (_fechaIngresoDT ?? DateTime.now()) : (_fechaEntregaDT ?? DateTime.now()),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      initialDate: esFechaEntrega 
+          ? (_fechaEntregaDT ?? fechaActualLimpia)
+          : (_fechaIngresoDT ?? fechaActualLimpia),
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+      firstDate: fechaActualLimpia,
+      lastDate: esFechaEntrega 
+          ? DateTime(2030) 
+          : fechaActualLimpia,
     );
     if (picked != null) {
       setState(() {
@@ -416,14 +604,45 @@ class _EditarOrdenState extends State<EditarOrden> {
       return;
     }
 
+    final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+    final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
+
+    // 🛑 VALIDACIÓN GENERAL DE SEGURIDAD PARA EL ANTICIPO
+    if (anticipo > costoEstimado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El anticipo no puede ser mayor al costo estimado'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    for (int i = 0; i < _fallasLista.length; i++) {
+      if (_fallasLista[i].categoria == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Selecciona un servicio para la Falla #${i + 1}'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() => _isSaving = true);
 
     try {
-      final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
-      final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
+      final List<Map<String, dynamic>> fallasMapeadas = _fallasLista.map((f) => {
+        'descripcion': f.descripcionController.text.trim(),
+        'categoria': f.categoria ?? 'General',
+        'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
+        'precio': f.precioServicio,
+      }).toList();
 
       final Map<String, dynamic> datosActualizados = {
         'estado': _selectedEstado ?? 'Pendiente',
+        'prioridad_general': _selectedPrioridad ?? 'Media',
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
         'cliente_email': _clienteEmailController.text.trim(),
@@ -438,11 +657,8 @@ class _EditarOrdenState extends State<EditarOrden> {
           'color': _selectedColor ?? 'No especificado',
           'foto_url': _fotoVehiculoBase64 ?? '',
         },
-        'falla': {
-          'descripcion': _fallaDescripcionController.text.trim(),
-          'categoria': _selectedCategoria ?? 'General',
-          'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
-        },
+        'falla': fallasMapeadas.isNotEmpty ? fallasMapeadas.first : {},
+        'fallas_multiples': fallasMapeadas,
         'presupuesto': {
           'costo_estimado': costoEstimado,
           'anticipo': anticipo,
@@ -481,6 +697,9 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   @override
   Widget build(BuildContext context) {
+    final String estadoActualOriginal = widget.datosOrden['estado'] ?? widget.datosOrden['status'] ?? 'Pendiente';
+    final bool esCancelado = estadoActualOriginal.toLowerCase() == 'cancelado' || estadoActualOriginal.toLowerCase() == 'cancelada';
+
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -508,7 +727,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _textoEscuchadoTemp,
+                                "$_textoEscuchadoTemp (Editando Falla #${_fallaActivaIndex + 1})",
                                 style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -717,62 +936,173 @@ class _EditarOrdenState extends State<EditarOrden> {
                               const SizedBox(height: 20),
 
                               // SECCIÓN 3: INFORMACIÓN DE LA FALLA
-                              _buildStepTitle('3', 'Información de la falla'),
-                              Row(
+                              Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    flex: 2,
-                                    child: _buildTextField(
-                                      'Descripción de la falla *',
-                                      'Describe el síntoma',
-                                      Icons.build_circle_outlined,
-                                      controller: _fallaDescripcionController,
-                                      focusNode: _fallaFocus,
-                                      maxLines: 1,
-                                      validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        if (value.trim().length < 5) return 'Mín 5 caracteres';
-                                        return null;
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    flex: 1,
-                                    child: _buildDropdownField('Categoría *', _selectedCategoria, _categorias, Icons.category_outlined, (val) => setState(() => _selectedCategoria = val)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    flex: 2,
-                                    child: _buildDropdownField('Prioridad *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    flex: 1,
-                                    child: Container(
-                                      height: 44,
-                                      margin: const EdgeInsets.only(top: 16),
-                                      child: OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                                          backgroundColor: _isListening ? Colors.red.shade50 : Colors.transparent,
-                                          side: BorderSide(color: _isListening ? Colors.red : accentBlue),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  _buildStepTitle('3', 'Información de la falla o síntomas'),
+                                  const SizedBox(height: 4),
+
+                                  _isLoadingServicios
+                                      ? const Center(child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator()))
+                                      : ListView.builder(
+                                          shrinkWrap: true,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          itemCount: _fallasLista.length,
+                                          itemBuilder: (context, index) {
+                                            final fallaItem = _fallasLista[index];
+                                            final bool esActivaPorVoz = _fallaActivaIndex == index;
+
+                                            return GestureDetector(
+                                              onTap: () => setState(() => _fallaActivaIndex = index),
+                                              child: Container(
+                                                margin: const EdgeInsets.only(bottom: 12),
+                                                padding: const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  border: Border.all(
+                                                    color: esActivaPorVoz ? accentBlue : Colors.grey.shade300,
+                                                    width: esActivaPorVoz ? 2 : 1,
+                                                  ),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Row(
+                                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Text(
+                                                              'Falla #${index + 1}',
+                                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primaryDark),
+                                                            ),
+                                                            if (esActivaPorVoz && _isListening) ...[
+                                                              const SizedBox(width: 6),
+                                                              Container(
+                                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
+                                                                child: const Text('Activa (Voz)', style: TextStyle(fontSize: 8, color: Colors.red, fontWeight: FontWeight.bold)),
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                        if (_fallasLista.length > 1)
+                                                          InkWell(
+                                                            onTap: () => _eliminarFalla(index),
+                                                            child: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Descripción *', style: TextStyle(fontSize: 11, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        TextFormField(
+                                                          controller: fallaItem.descripcionController,
+                                                          style: const TextStyle(fontSize: 12),
+                                                          decoration: InputDecoration(
+                                                            hintText: 'Describe el síntoma',
+                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                                                            prefixIcon: const Icon(Icons.build_circle_outlined, size: 16, color: Colors.grey),
+                                                            filled: true,
+                                                            fillColor: bgLight,
+                                                            isDense: true,
+                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                          ),
+                                                          validator: (value) {
+                                                            if (value == null || value.trim().isEmpty) return 'Requerido';
+                                                            if (value.trim().length < 5) return 'Mín 5 caracteres';
+                                                            return null;
+                                                          },
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    // CATEGORÍA (Servicios activos del taller) A TODO EL ANCHO
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 11, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        Container(
+                                                          height: 44,
+                                                          decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+                                                          padding: const EdgeInsets.only(left: 6, right: 2),
+                                                          child: Row(
+                                                            children: [
+                                                              const Icon(Icons.category_outlined, size: 14, color: Colors.grey),
+                                                              const SizedBox(width: 4),
+                                                              Expanded(
+                                                                child: DropdownButtonFormField<String>(
+                                                                  initialValue: fallaItem.categoria,
+                                                                  hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
+                                                                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                                                                  style: const TextStyle(color: Colors.black, fontSize: 12),
+                                                                  isExpanded: true,
+                                                                  items: _serviciosTaller.map((servicio) {
+                                                                    final nombreServicio = servicio['nombre'] ?? '';
+                                                                    final precioServicio = servicio['precio'] ?? 0;
+                                                                    return DropdownMenuItem<String>(
+                                                                      value: nombreServicio,
+                                                                      child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+                                                                    );
+                                                                  }).toList(),
+                                                                  validator: (value) {
+                                                                    if (value == null || value.isEmpty) return 'Selecciona un servicio';
+                                                                    return null;
+                                                                  },
+                                                                  onChanged: (val) {
+                                                                    setState(() {
+                                                                      fallaItem.categoria = val;
+                                                                      final servicioSel = _serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
+                                                                      if (servicioSel.isNotEmpty) {
+                                                                        fallaItem.precioServicio = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
+                                                                      }
+                                                                      _calcularCostoTotal();
+                                                                    });
+                                                                  },
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                        onPressed: _toggleDictado,
-                                        icon: Icon(_isListening ? Icons.mic : Icons.mic_none, color: _isListening ? Colors.red : accentBlue, size: 14),
-                                        label: Text(_isListening ? 'Escuchando' : 'Voz', style: TextStyle(color: _isListening ? Colors.red : accentBlue, fontSize: 11, fontWeight: FontWeight.bold)),
+
+                                  // --- BOTÓN "Nueva falla" ---
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      onPressed: _agregarFalla,
+                                      icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0066FF)),
+                                      label: const Text(
+                                        'Nueva falla',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       ),
                                     ),
                                   ),
+                                    _buildDropdownField('Prioridad general *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
                                 ],
                               ),
-                              const SizedBox(height: 24),
+                            
+                            const SizedBox(height: 16),
 
                               // SECCIÓN 4: ANÁLISIS CON IA (ASISTENTE)
                               _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
@@ -783,13 +1113,19 @@ class _EditarOrdenState extends State<EditarOrden> {
                               _buildStepTitle('5', 'Fechas y estado'),
                               Row(
                                 children: [
-                                  Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true))),
+                                  Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true, esFechaEntrega: false))),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDateField('Entrega estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false))),
+                                  Expanded(child: _buildDateField('Entrega estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false, esFechaEntrega: true))),
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
+                              AbsorbPointer(
+                                absorbing: esCancelado,
+                                child: Opacity(
+                                  opacity: esCancelado ? 0.5 : 1.0,
+                                  child: _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
+                                ),
+                              ),
                               const SizedBox(height: 24),
 
                               // SECCIÓN 6: PRESUPUESTO
@@ -798,7 +1134,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                 children: [
                                   Expanded(
                                     child: _buildTextField(
-                                      'Costo estimado *',
+                                      'Costo estimado * (Automático)',
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _costoEstimadoController,
@@ -825,8 +1161,11 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
                                         if (value != null && value.trim().isNotEmpty) {
-                                          final parsed = double.tryParse(value.trim());
-                                          if (parsed == null || parsed < 0) return 'Inválido';
+                                          final anticipo = double.tryParse(value.trim());
+                                          final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+                                          
+                                          if (anticipo == null || anticipo < 0) return 'Inválido';
+                                          if (anticipo > costoEstimado) return 'No mayor al costo';
                                         }
                                         return null;
                                       },
@@ -841,7 +1180,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                               // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
                               _buildStepTitle('7', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 24),
                             ],
                           ),
                         ),
