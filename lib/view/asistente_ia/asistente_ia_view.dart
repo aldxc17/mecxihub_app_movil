@@ -12,10 +12,6 @@ class AsistenteIAView extends StatelessWidget {
     final Color accentBlue = const Color(0xFF0066FF);
 
     return Scaffold(
-      // =======================================================================
-      // SOLUCIÓN AQUÍ: Se cambió el color de fondo del Scaffold a bgLight (gris claro) 
-      // para evitar que el azul oscuro consuma y tape toda la pantalla inferior.
-      // =======================================================================
       backgroundColor: bgLight,
       drawer: const CustomDrawer(),
       body: SafeArea(
@@ -62,11 +58,15 @@ class AsistenteIAView extends StatelessWidget {
                                                 Text(
                                                   'Asistente IA ✨',
                                                   style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
                                                   'Tu experto mecánico inteligente',
                                                   style: TextStyle(color: Color.fromARGB(179, 90, 88, 88), fontSize: 13),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
                                               ],
                                             ),
@@ -86,12 +86,12 @@ class AsistenteIAView extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              SizedBox(height: 20,),
+                              const SizedBox(height: 20),
                               // BURBUJA DE MENSAJE DEL USUARIO
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: Container(
-                                  width: MediaQuery.of(context).size.width * 0.8,
+                                  width: MediaQuery.of(context).size.width * 0.82,
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
@@ -113,12 +113,12 @@ class AsistenteIAView extends StatelessWidget {
                                           children: const [
                                             Text(
                                               'El cliente comenta que el auto vibra al frenar a altas velocidades y escuchan un chirrido.',
-                                              style: TextStyle(fontSize: 12, color: Colors.black87),
+                                              style: TextStyle(fontSize: 13, color: Colors.black87),
                                             ),
                                             SizedBox(height: 4),
                                             Align(
                                               alignment: Alignment.bottomRight,
-                                              child: Text('9:30 AM', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                                              child: Text('9:30 AM', style: TextStyle(fontSize: 11, color: Colors.grey)),
                                             )
                                           ],
                                         ),
@@ -164,10 +164,10 @@ class AsistenteIAView extends StatelessWidget {
           ],
         ),
       ),
-      // --- BARRA GLOBAL INCLUIDA AUTOMÁTICAMENTE ---
       bottomNavigationBar: const CustomBottomBar(currentIndex: 4), 
     );
   }
+
   // --- COMPONENTES INTERNOS ---
 
   Widget _buildAnalysisCard() {
@@ -185,13 +185,20 @@ class AsistenteIAView extends StatelessWidget {
             children: const [
               Icon(Icons.auto_awesome_outlined, color: Colors.purple, size: 16),
               SizedBox(width: 6),
-              Text('Análisis del asistente IA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244))),
+              Expanded(
+                child: Text(
+                  'Análisis del asistente IA',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF002244)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           const Text(
             'Con base en los síntomas proporcionados, estas son las posibles causas más probables:',
-            style: TextStyle(fontSize: 11, color: Colors.black54),
+            style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 12),
           Row(
@@ -234,20 +241,20 @@ class AsistenteIAView extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 8,
+            radius: 9,
             backgroundColor: const Color(0xFF002244).withValues(alpha: 0.1),
-            child: Text(num, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+            child: Text(num, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               causa,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.black),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text(' $nivel', style: TextStyle(fontSize: 9, color: color, fontWeight: FontWeight.bold)),
+          Text(' $nivel', style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -265,7 +272,14 @@ class AsistenteIAView extends StatelessWidget {
             children: const [
               Icon(Icons.shopping_cart_outlined, color: Colors.green, size: 16),
               SizedBox(width: 6),
-              Text('Refacciones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF002244))),
+              Expanded(
+                child: Text(
+                  'Refacciones',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -283,7 +297,7 @@ class AsistenteIAView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Text('Ver más opciones', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+              Text('Ver más opciones', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
               Icon(Icons.chevron_right, size: 14, color: Colors.grey),
             ],
           )
@@ -296,19 +310,19 @@ class AsistenteIAView extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 28,
-          height: 28,
+          width: 32,
+          height: 32,
           decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(6)),
-          child: const Icon(Icons.layers_outlined, size: 16, color: Colors.grey),
+          child: const Icon(Icons.layers_outlined, size: 18, color: Colors.grey),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(price, style: const TextStyle(fontSize: 9, color: Colors.green, fontWeight: FontWeight.bold)),
+              Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(price, style: const TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
             ],
           ),
         ),
@@ -329,7 +343,14 @@ class AsistenteIAView extends StatelessWidget {
             children: const [
               Icon(Icons.info_outline, color: Colors.blue, size: 16),
               SizedBox(width: 6),
-              Text('Información', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF002244))),
+              Expanded(
+                child: Text(
+                  'Información',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           _buildInfoRow(Icons.report_problem_outlined, 'Urgencia', 'Media', isBadge: true),
@@ -347,19 +368,21 @@ class AsistenteIAView extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 12, color: Colors.grey),
+            Icon(icon, size: 13, color: Colors.grey),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 9, color: Colors.black54)),
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
         const SizedBox(height: 1),
         isBadge
             ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(4)),
-                child: Text(value, style: const TextStyle(color: Colors.orange, fontSize: 9, fontWeight: FontWeight.bold)),
+                child: Text(value, style: const TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.bold)),
               )
-            : Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colorValue ?? const Color(0xFF002244))),
+            : Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colorValue ?? const Color(0xFF002244))),
       ],
     );
   }
@@ -374,8 +397,16 @@ class AsistenteIAView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Text('Checklist sugerido', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002244))),
-              Text('0 / 6 completados', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(
+                  'Checklist sugerido',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF002244)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SizedBox(width: 8),
+              Text('0 / 6 completados', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 10),
@@ -404,7 +435,7 @@ class AsistenteIAView extends StatelessWidget {
                     children: const [
                       Icon(Icons.assignment_turned_in_outlined, color: Colors.blue, size: 24),
                       SizedBox(height: 4),
-                      Text('Sigue estos pasos para un diagnóstico preciso y seguro.', style: TextStyle(fontSize: 8, color: Colors.black), textAlign: TextAlign.center),
+                      Text('Sigue estos pasos para un diagnóstico seguro.', style: TextStyle(fontSize: 10, color: Colors.black87), textAlign: TextAlign.center),
                     ],
                   ),
                 ),
@@ -418,12 +449,12 @@ class AsistenteIAView extends StatelessWidget {
 
   Widget _buildChecklistItem(String text) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.0),
+      padding: const EdgeInsets.symmetric(vertical: 3.0),
       child: Row(
         children: [
-          Icon(Icons.check_box_outline_blank, size: 14, color: Colors.grey.shade400),
+          Icon(Icons.check_box_outline_blank, size: 16, color: Colors.grey.shade400),
           const SizedBox(width: 6),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 10, color: Colors.black), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 12, color: Colors.black87), maxLines: 1, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -441,7 +472,7 @@ class AsistenteIAView extends StatelessWidget {
             children: [
               Expanded(
                 child: Container(
-                  height: 44,
+                  height: 46,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF4F7FA),
@@ -451,6 +482,7 @@ class AsistenteIAView extends StatelessWidget {
                     children: const [
                       Expanded(
                         child: TextField(
+                          style: TextStyle(fontSize: 13),
                           decoration: InputDecoration(
                             hintText: 'Escribe tu mensaje...',
                             hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
@@ -477,10 +509,10 @@ class AsistenteIAView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildUtilityButton(Icons.chat_bubble_outline, 'Diagnóstico', 'Nueva consulta', Colors.blue),
-              _buildUtilityButton(Icons.keyboard_voice_outlined, 'Dictado por voz', 'Describe la falla', Colors.purple),
-              _buildUtilityButton(Icons.camera_alt_outlined, 'Analizar imagen', 'Sube una foto', Colors.orange),
-              _buildUtilityButton(Icons.description_outlined, 'Generar reporte', 'Resumen diagnóstico', Colors.green),
+              _buildUtilityButton(Icons.chat_bubble_outline, 'Diagnóstico', 'Consulta', Colors.blue),
+              _buildUtilityButton(Icons.keyboard_voice_outlined, 'Dictado', 'Voz', Colors.purple),
+              _buildUtilityButton(Icons.camera_alt_outlined, 'Imagen', 'Foto', Colors.orange),
+              _buildUtilityButton(Icons.description_outlined, 'Reporte', 'Resumen', Colors.green),
             ],
           )
         ],
@@ -501,8 +533,8 @@ class AsistenteIAView extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 18),
             const SizedBox(height: 4),
-            Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF002244)), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(subtitle, style: const TextStyle(fontSize: 7, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF002244)), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(subtitle, style: const TextStyle(fontSize: 9, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
           ],
         ),
       ),

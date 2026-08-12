@@ -136,14 +136,14 @@ class CustomBottomBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: isActive ? const Color(0xFF0066FF) : Colors.black38, size: 22),
+          Icon(icon, color: isActive ? const Color(0xFF0066FF) : Colors.black45, size: 22),
           const SizedBox(height: 3),
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
-              color: isActive ? const Color(0xFF0066FF) : Colors.black38,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+              fontSize: 11, // Subido de 10 a 11 sp para cumplir con los estándares de legibilidad
+              color: isActive ? const Color(0xFF0066FF) : Colors.black54,
+              fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

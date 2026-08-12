@@ -146,7 +146,7 @@ class _DashboardViewState extends State<DashboardView> {
                               ? 'Editar respuesta a $clienteNombre'
                               : 'Comentar reseña de $clienteNombre',
                           style: const TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF002244),
                           ),
@@ -162,10 +162,10 @@ class _DashboardViewState extends State<DashboardView> {
                     controller: respuestaController,
                     maxLines: 4,
                     maxLength: 300,
-                    style: const TextStyle(fontSize: 13),
+                    style: const TextStyle(fontSize: 14),
                     decoration: InputDecoration(
                       hintText: 'Escribe tu respuesta pública como taller...',
-                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(color: Colors.grey.shade300),
@@ -180,7 +180,7 @@ class _DashboardViewState extends State<DashboardView> {
 
                   SizedBox(
                     width: double.infinity,
-                    height: 44,
+                    height: 46,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0066FF),
@@ -264,7 +264,7 @@ class _DashboardViewState extends State<DashboardView> {
                                   : 'Publicar comentario',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                                fontSize: 14,
                               ),
                             ),
                     ),
@@ -291,7 +291,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- REDIRECCIÓN A ESTADÍSTICAS (Ingresos del día -> Por Días y posicionado en hoy) ---
+  // --- REDIRECCIÓN A ESTADÍSTICAS ---
   void _navegarAEstadisticas(BuildContext context) {
     final int diaActualIndex = DateTime.now().day - 1;
 
@@ -336,11 +336,12 @@ class _DashboardViewState extends State<DashboardView> {
                           '¡Bienvenido!',
                           style: TextStyle(
                             fontFamily: 'Verdana',
-                            fontSize: 30,
+                            fontSize: 26,
                             fontWeight: FontWeight.bold,
+                            color: Color(0xFF002244),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
 
                         // --- 1. MÉTRICAS Y ESTADOS EN TIEMPO REAL DESDE FIRESTORE ---
                         StreamBuilder<QuerySnapshot>(
@@ -363,12 +364,10 @@ class _DashboardViewState extends State<DashboardView> {
                                 final String estado =
                                     data['estado']?.toString() ?? 'Pendiente';
 
-                                // 🔴 EXCLUIR SI ESTÁ CANCELADA
                                 if (estado == 'Cancelado' || estado == 'Cancelada') {
                                   continue;
                                 }
 
-                                // Conteo por estado activo
                                 if (estado == 'En reparación') {
                                   enReparacionCount++;
                                 } else if (estado == 'Pendiente') {
@@ -389,7 +388,6 @@ class _DashboardViewState extends State<DashboardView> {
                                   }
                                 }
 
-                                // Solo sumar a ingresos de HOY si NO está cancelada
                                 if (esDeHoy) {
                                   final presupuesto = data['presupuesto']
                                           as Map<String, dynamic>? ??
@@ -424,9 +422,8 @@ class _DashboardViewState extends State<DashboardView> {
                                   physics: const NeverScrollableScrollPhysics(),
                                   crossAxisSpacing: 12,
                                   mainAxisSpacing: 12,
-                                  childAspectRatio: 1.4,
+                                  childAspectRatio: 1.35,
                                   children: [
-                                    // 2.1. ÓRDENES ACTIVAS -> Muestra órdenes en reparación
                                     _buildMetricCard(
                                       icon: Icons.assignment_outlined,
                                       iconColor: Colors.blue,
@@ -436,7 +433,6 @@ class _DashboardViewState extends State<DashboardView> {
                                       bgIcon: Icons.directions_car_filled_outlined,
                                       onTap: () => _navegarAOrdenesConFiltro(context, 'En reparación'),
                                     ),
-                                    // 2.2. PENDIENTES -> Muestra órdenes pendientes
                                     _buildMetricCard(
                                       icon: Icons.access_time,
                                       iconColor: Colors.orange,
@@ -446,17 +442,15 @@ class _DashboardViewState extends State<DashboardView> {
                                       bgIcon: Icons.build_outlined,
                                       onTap: () => _navegarAOrdenesConFiltro(context, 'Pendiente'),
                                     ),
-                                    // 2.3. VEHÍCULOS ATENDIDOS -> Muestra cantidad de vehículos listos
                                     _buildMetricCard(
                                       icon: Icons.directions_car,
                                       iconColor: Colors.green,
                                       title: 'Vehículos atendidos',
                                       value: '$listasCount',
-                                      subtitle: 'Listos para entrega',
+                                      subtitle: 'Listos',
                                       bgIcon: Icons.directions_car_outlined,
                                       onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
                                     ),
-                                    // 2.4. INGRESOS DEL DÍA -> Redirige a Estadísticas filtrando el día de hoy
                                     _buildMetricCard(
                                       icon: Icons.monetization_on_outlined,
                                       iconColor: Colors.amber,
@@ -495,7 +489,7 @@ class _DashboardViewState extends State<DashboardView> {
                                               Text(
                                                 '$totalOrdenes',
                                                 style: const TextStyle(
-                                                  fontSize: 18,
+                                                  fontSize: 20,
                                                   fontWeight: FontWeight.bold,
                                                   color: Colors.black,
                                                 ),
@@ -503,7 +497,7 @@ class _DashboardViewState extends State<DashboardView> {
                                               const Text(
                                                 'Total',
                                                 style: TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 11,
                                                   color: Colors.grey,
                                                 ),
                                               ),
@@ -511,7 +505,7 @@ class _DashboardViewState extends State<DashboardView> {
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(width: 20),
+                                      const SizedBox(width: 16),
                                       Expanded(
                                         child: Column(
                                           children: [
@@ -598,7 +592,7 @@ class _DashboardViewState extends State<DashboardView> {
                                       child: Text(
                                         'Aún no hay reseñas registradas para este taller.',
                                         style: TextStyle(
-                                            color: Colors.grey, fontSize: 12),
+                                            color: Colors.grey, fontSize: 13),
                                       ),
                                     ),
                                   );
@@ -750,7 +744,7 @@ class _DashboardViewState extends State<DashboardView> {
                         'En línea',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 10,
+                          fontSize: 11,
                         ),
                       ),
                     ),
@@ -761,14 +755,14 @@ class _DashboardViewState extends State<DashboardView> {
                   'Tu asistente inteligente está listo para ayudarte con diagnósticos, estimaciones y más.',
                   style: TextStyle(
                     color: Colors.white70,
-                    fontSize: 12,
+                    fontSize: 14, // Aumentado a 14 sp para legibilidad óptima
                   ),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentBlue,
-                    minimumSize: const Size(double.infinity, 40),
+                    minimumSize: const Size(double.infinity, 42),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -790,7 +784,7 @@ class _DashboardViewState extends State<DashboardView> {
                     'Abrir Asistente IA',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -852,8 +846,10 @@ class _DashboardViewState extends State<DashboardView> {
                       nombre,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                        fontSize: 14, // Estándar legible
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     Row(
                       children: List.generate(
@@ -862,7 +858,7 @@ class _DashboardViewState extends State<DashboardView> {
                           Icons.star,
                           color:
                               i < estrellas ? Colors.amber : Colors.grey.shade300,
-                          size: 13,
+                          size: 14,
                         ),
                       ),
                     ),
@@ -875,18 +871,21 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           Text(
             comentario,
-            style: const TextStyle(color: Colors.black87, fontSize: 12),
+            style: const TextStyle(
+              color: Colors.black87,
+              fontSize: 14, // 14 sp para el cuerpo de texto principal de reseñas
+            ),
           ),
 
           if (tieneRespuesta) ...[
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFFF0F5FF),
                 borderRadius: BorderRadius.circular(10),
@@ -900,31 +899,36 @@ class _DashboardViewState extends State<DashboardView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Respuesta de $nombreTaller',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF002244),
+                      Expanded(
+                        child: Text(
+                          'Respuesta de $nombreTaller',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF002244),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         fechaRespuesta,
-                        style: const TextStyle(fontSize: 9, color: Colors.grey),
+                        style: const TextStyle(fontSize: 10, color: Colors.grey),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     textoRespuesta,
-                    style: const TextStyle(fontSize: 11, color: Colors.black87),
+                    style: const TextStyle(fontSize: 13, color: Colors.black87),
                   ),
                 ],
               ),
             ),
           ],
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           Align(
             alignment: Alignment.centerRight,
@@ -946,14 +950,14 @@ class _DashboardViewState extends State<DashboardView> {
                   children: [
                     Icon(
                       tieneRespuesta ? Icons.edit_note : Icons.chat_bubble_outline,
-                      size: 14,
+                      size: 16,
                       color: const Color(0xFF0066FF),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       tieneRespuesta ? 'Editar respuesta' : 'Comentar',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: Color(0xFF0066FF),
                         fontWeight: FontWeight.bold,
                       ),
@@ -968,7 +972,7 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET TARJETA DE MÉTRICAS CON SOPORTE ONTAP ---
+  // --- WIDGET TARJETA DE MÉTRICAS ---
   Widget _buildMetricCard({
     required IconData icon,
     required Color iconColor,
@@ -1018,8 +1022,8 @@ class _DashboardViewState extends State<DashboardView> {
                       child: Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.black54,
+                          fontSize: 13, // Subido a 13 sp para legibilidad en tarjetas
+                          color: Colors.black87,
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
@@ -1044,9 +1048,11 @@ class _DashboardViewState extends State<DashboardView> {
                       subtitle,
                       style: TextStyle(
                         fontSize: 11,
-                        color: subtitleColor ?? Colors.black38,
+                        color: subtitleColor ?? Colors.black54,
                         fontWeight: FontWeight.w500,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -1070,12 +1076,16 @@ class _DashboardViewState extends State<DashboardView> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF002244),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF002244),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           if (showButton)
@@ -1086,17 +1096,18 @@ class _DashboardViewState extends State<DashboardView> {
                   Text(
                     buttonText,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: Colors.blue,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  const SizedBox(width: 2),
                   Icon(
                     _showAllReviews
                         ? Icons.keyboard_arrow_up
                         : Icons.chevron_right,
                     color: Colors.blue,
-                    size: 16,
+                    size: 18,
                   ),
                 ],
               ),
@@ -1130,14 +1141,17 @@ class _DashboardViewState extends State<DashboardView> {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 12, color: Colors.black),
+                style: const TextStyle(fontSize: 13, color: Colors.black87), // 13 sp para evitar fatiga visual
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: 4),
             Text(
               count,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
@@ -1147,7 +1161,7 @@ class _DashboardViewState extends State<DashboardView> {
               child: Text(
                 percentage,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: color,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1158,4 +1172,8 @@ class _DashboardViewState extends State<DashboardView> {
       ),
     );
   }
+}
+
+extension on Text {
+  Widget let(Widget Function(Text) cb) => cb(this);
 }

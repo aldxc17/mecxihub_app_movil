@@ -238,14 +238,18 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           fontWeight: FontWeight.bold,
                                           color: Color(0xFF002244),
                                         ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                       SizedBox(height: 4),
                                       Text(
                                         'Resumen del rendimiento de tu taller.',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 13,
                                           color: Colors.black54,
                                         ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
                                   ),
@@ -254,14 +258,14 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                             ),
                             const SizedBox(height: 16),
 
-                            // MINITARJETAS DE MÉTRICAS DEL MES
+                            // MINITARJETAS DE MÉTRICAS DEL MES (Ajustadas a 2x2 para evitar desbordamiento con fuentes legibles)
                             GridView.count(
-                              crossAxisCount: 4,
+                              crossAxisCount: 2,
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              crossAxisSpacing: 6,
-                              mainAxisSpacing: 6,
-                              childAspectRatio: 0.72,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: 1.5,
                               children: [
                                 _buildTopMetricCard(
                                   'Ingresos del mes',
@@ -354,7 +358,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                             value: _vistaModo,
                                             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF002244)),
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.bold,
                                               color: Color(0xFF002244),
                                             ),
@@ -396,14 +400,19 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           onPressed: _retrocederPeriodo,
                                           visualDensity: VisualDensity.compact,
                                         ),
-                                        Text(
-                                          _vistaModo == 'Por Días'
-                                              ? '${_mesesNombres[_fechaSeleccionada.month - 1]} ${_fechaSeleccionada.year}'
-                                              : 'Año ${_fechaSeleccionada.year}',
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF002244),
+                                        Expanded(
+                                          child: Text(
+                                            _vistaModo == 'Por Días'
+                                                ? '${_mesesNombres[_fechaSeleccionada.month - 1]} ${_fechaSeleccionada.year}'
+                                                : 'Año ${_fechaSeleccionada.year}',
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF002244),
+                                            ),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                         IconButton(
@@ -437,7 +446,9 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                         children: [
                                           Text(
                                             etiquetaDetalle,
-                                            style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
+                                            style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
@@ -447,6 +458,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                               fontWeight: FontWeight.w800,
                                               color: Color(0xFF002244),
                                             ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
                                       );
@@ -536,9 +549,11 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           'Órdenes por estado',
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 12,
+                                            fontSize: 13,
                                             color: Color(0xFF002244),
                                           ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 12),
                                         Center(
@@ -552,14 +567,14 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                                   Text(
                                                     '$totalOrdenesCalculadas',
                                                     style: const TextStyle(
-                                                      fontSize: 14,
+                                                      fontSize: 16,
                                                       fontWeight: FontWeight.bold,
                                                     ),
                                                   ),
                                                   const Text(
                                                     'Total',
                                                     style: TextStyle(
-                                                      fontSize: 9,
+                                                      fontSize: 11,
                                                       color: Colors.grey,
                                                     ),
                                                   ),
@@ -611,12 +626,14 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Text(
-                                          'Fallas más frecuentes',
+                                          'Fallas frecuentes',
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 12,
+                                            fontSize: 13,
                                             color: Color(0xFF002244),
                                           ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 12),
                                         Expanded(
@@ -624,7 +641,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                               ? const Center(
                                                   child: Text(
                                                     'Sin fallas registradas',
-                                                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                                                    style: TextStyle(fontSize: 12, color: Colors.grey),
                                                   ),
                                                 )
                                               : SingleChildScrollView(
@@ -690,14 +707,19 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          const Text(
-                                            'Calificación promedio',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                              color: Color(0xFF002244),
+                                          const Expanded(
+                                            child: Text(
+                                              'Calificación promedio',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                                color: Color(0xFF002244),
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
+                                          const SizedBox(width: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
@@ -710,7 +732,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                                   : (promedio >= 3.5 ? 'Bueno' : (promedio > 0 ? 'Regular' : 'Sin reseñas')),
                                               style: const TextStyle(
                                                 color: Colors.green,
-                                                fontSize: 11,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
@@ -730,28 +752,32 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                             ),
                                           ),
                                           const SizedBox(width: 12),
-                                          Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: List.generate(
-                                                  5,
-                                                  (i) => Icon(
-                                                    Icons.star,
-                                                    color: i < promedio.round() ? Colors.amber : Colors.grey.shade300,
-                                                    size: 16,
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: List.generate(
+                                                    5,
+                                                    (i) => Icon(
+                                                      Icons.star,
+                                                      color: i < promedio.round() ? Colors.amber : Colors.grey.shade300,
+                                                      size: 16,
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'En base a $totalResenas reseña${totalResenas == 1 ? '' : 's'} recibidas',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.grey,
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'En base a $totalResenas reseña${totalResenas == 1 ? '' : 's'} recibidas',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.grey,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -805,7 +831,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     IconData icon,
   ) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -825,9 +851,9 @@ class _EstadisticasViewState extends State<EstadisticasView> {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 9,
+              fontSize: 11,
               color: Colors.black54,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -835,18 +861,22 @@ class _EstadisticasViewState extends State<EstadisticasView> {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Color(0xFF002244),
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           Text(
             rate,
             style: const TextStyle(
-              fontSize: 9,
+              fontSize: 10,
               color: Colors.green,
               fontWeight: FontWeight.bold,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -889,7 +919,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
               valorTexto,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 8.5,
+                fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -929,7 +959,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             color: esSeleccionado
                 ? const Color(0xFF0066FF)
                 : (esMaximo ? Colors.green.shade800 : Colors.black54),
@@ -944,22 +974,23 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     return Row(
       children: [
         Container(
-          width: 6,
-          height: 6,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 9, color: Colors.black),
+            style: const TextStyle(fontSize: 11, color: Colors.black87),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        const SizedBox(width: 4),
         Text(
           value,
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -978,14 +1009,15 @@ class _EstadisticasViewState extends State<EstadisticasView> {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(fontSize: 10, color: Colors.black),
+            style: const TextStyle(fontSize: 11, color: Colors.black87),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        const SizedBox(width: 4),
         Text(
           total,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -995,28 +1027,28 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     return Row(
       children: [
         SizedBox(
-          width: 25,
-          child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.black54, fontWeight: FontWeight.w500)),
+          width: 35,
+          child: Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w500)),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: percentage,
-              minHeight: 6,
+              minHeight: 8,
               backgroundColor: Colors.grey.shade100,
               color: Colors.amber,
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         SizedBox(
-          width: 55,
+          width: 65,
           child: Text(
             count,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 10, color: Colors.black54, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.bold),
           ),
         ),
       ],
