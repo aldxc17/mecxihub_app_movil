@@ -121,6 +121,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                         return const Center(
                           child: Text(
                             'Error al cargar las órdenes desde Firebase.',
+                            style: TextStyle(fontSize: 13, color: Colors.red),
                           ),
                         );
                       }
@@ -370,7 +371,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                       Text(
                                         'Administra y da seguimiento a todas las órdenes de tu taller.',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 13, // Sube a 13 sp para legibilidad óptima
                                           color: Colors.black54,
                                         ),
                                       ),
@@ -406,7 +407,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     'Nueva orden',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontSize: 12,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -441,7 +442,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                         });
                                       },
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13, // Legibilidad mejorada
                                         color: Colors.black,
                                       ),
                                       decoration: InputDecoration(
@@ -449,7 +450,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                             'Buscar por cliente, vehículo, placa o folio...',
                                         hintStyle: TextStyle(
                                           color: Colors.grey.shade400,
-                                          fontSize: 12,
+                                          fontSize: 13,
                                         ),
                                         border: InputBorder.none,
                                         isDense: true,
@@ -558,7 +559,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                         color: Colors.black,
                                       ),
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: Colors.black,
                                       ),
                                       onChanged: (String? newValue) {
@@ -579,7 +580,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                           child: Text(
                                             value,
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
@@ -614,11 +615,11 @@ class _OrdenesViewState extends State<OrdenesView> {
                                       color: Colors.grey.shade400,
                                     ),
                                     const SizedBox(height: 8),
-                                    Text(
+                                    const Text(
                                       'No se encontraron órdenes',
                                       style: TextStyle(
                                         fontSize: 14,
-                                        color: Colors.grey.shade600,
+                                        color: Colors.black87,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -627,7 +628,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                       'Intenta cambiar el término de búsqueda o la pestaña seleccionada.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: Colors.grey,
                                       ),
                                     ),
@@ -708,17 +709,17 @@ class _OrdenesViewState extends State<OrdenesView> {
                 Text(
                   text,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12, // Subido de 11 a 12 sp
                     fontWeight: FontWeight.bold,
-                    color: isActive ? Colors.white : Colors.black,
+                    color: isActive ? Colors.white : Colors.black87,
                   ),
                 ),
                 Text(
                   count,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11, // Subido de 10 a 11 sp
                     fontWeight: FontWeight.bold,
-                    color: isActive ? Colors.white70 : Colors.black45,
+                    color: isActive ? Colors.white70 : Colors.black54,
                   ),
                 ),
               ],
@@ -790,14 +791,19 @@ class _OrdenesViewState extends State<OrdenesView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        folio,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF002244),
+                      Expanded(
+                        child: Text(
+                          folio,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15, // Subido a 15 sp
+                            color: Color(0xFF002244),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -811,7 +817,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                           status,
                           style: TextStyle(
                             color: statusColor,
-                            fontSize: 11,
+                            fontSize: 12, // Subido de 11 a 12 sp
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -823,14 +829,21 @@ class _OrdenesViewState extends State<OrdenesView> {
                     client,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: Colors.black,
+                      fontSize: 14, // Subido a 14 sp (estándar de cuerpo)
+                      color: Colors.black87,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     car,
-                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                    style: const TextStyle(
+                      fontSize: 12, // Subido de 11 a 12 sp
+                      color: Colors.black54,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -855,7 +868,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                 tags[index],
                                 style: TextStyle(
                                   color: textTagColors[index],
-                                  fontSize: 10,
+                                  fontSize: 11, // Subido de 10 a 11 sp
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -878,7 +891,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                               Text(
                                 date,
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12, // Subido de 11 a 12 sp
                                   color: Colors.black54,
                                 ),
                               ),
@@ -896,15 +909,16 @@ class _OrdenesViewState extends State<OrdenesView> {
                               Text(
                                 price,
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13, // Subido de 12 a 13 sp
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.black,
+                                  color: Colors.black87,
                                 ),
                               ),
                             ],
                           ),
                         ],
                       ),
+                      const SizedBox(width: 4),
                       const Icon(
                         Icons.chevron_right,
                         color: Colors.grey,

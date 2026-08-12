@@ -77,6 +77,7 @@ class CustomHeader extends StatelessWidget {
               return StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
                     .collection('notificaciones')
+                    .where('taller_id', isEqualTo: currentTallerId)
                     .where('leido', isEqualTo: false)
                     .snapshots(),
                 builder: (context, snapshot) {
@@ -120,7 +121,7 @@ class CustomHeader extends StatelessWidget {
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 9,
+                                fontSize: 11, // Subido de 9 a 11 sp para cumplir con accesibilidad visual
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

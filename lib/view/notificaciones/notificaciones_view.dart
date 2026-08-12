@@ -125,11 +125,15 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   SizedBox(height: 2),
                                   Text(
                                     'Mantente al día con lo que sucede en tu taller.',
-                                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -162,7 +166,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones registradas.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                                      style: TextStyle(color: Colors.grey, fontSize: 13),
                                     ),
                                   );
                                 }
@@ -188,7 +192,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones en este filtro.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                                      style: TextStyle(color: Colors.grey, fontSize: 13),
                                     ),
                                   );
                                 }
@@ -323,9 +327,9 @@ class _NotificacionesViewState extends State<NotificacionesView> {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: isSelected ? Colors.white : Colors.black54,
+          color: isSelected ? Colors.white : Colors.black87,
         ),
       ),
     );
@@ -337,7 +341,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
       child: Text(
         title,
         style: const TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.bold,
           color: Color(0xFF002244),
         ),
@@ -386,24 +390,31 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF002244),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF002244),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       time,
-                      style: const TextStyle(fontSize: 9, color: Colors.grey),
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(fontSize: 11, color: Colors.black54, height: 1.3),
+                  style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.3),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
                 Container(
@@ -416,7 +427,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                     tag,
                     style: TextStyle(
                       color: tagColor,
-                      fontSize: 8,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

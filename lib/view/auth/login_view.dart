@@ -134,7 +134,7 @@ class _LoginViewState extends State<LoginView> {
   void _mostrarSnackBar(String mensaje, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(mensaje),
+        content: Text(mensaje, style: const TextStyle(fontSize: 13)),
         backgroundColor: color,
         duration: const Duration(seconds: 3),
       ),
@@ -194,16 +194,20 @@ class _LoginViewState extends State<LoginView> {
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 1,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
                               const Text(
                                 'Gestión inteligente para tu taller mecánico',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12,
+                                  fontSize: 13, // Subido de 12 a 13 sp
                                   fontWeight: FontWeight.w500,
                                 ),
                                 textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
@@ -297,7 +301,7 @@ class _LoginViewState extends State<LoginView> {
                                 : const Text(
                                     'Iniciar Sesión',
                                     style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 14, // Subido a 14 sp para legibilidad de botones
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.5,
                                     ),
@@ -324,10 +328,12 @@ class _LoginViewState extends State<LoginView> {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 14,
+        fontSize: 13, // Estandarizado a 13 sp
         color: Colors.white,
         fontWeight: FontWeight.bold,
       ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 
@@ -362,7 +368,7 @@ class _LoginViewState extends State<LoginView> {
               validator: validator,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: 13, // Subido a 13 sp para una escritura clara
                 fontWeight: FontWeight.w500,
               ),
               cursorColor: Colors.white,
@@ -370,7 +376,7 @@ class _LoginViewState extends State<LoginView> {
                 hintText: hint,
                 hintStyle: TextStyle(
                   color: Colors.white.withValues(alpha: 0.45),
-                  fontSize: 12,
+                  fontSize: 13,
                 ),
                 border: InputBorder.none,
                 isDense: true,

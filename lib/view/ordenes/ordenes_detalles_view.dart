@@ -231,7 +231,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara'),
+                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoEvidencia(context, ImageSource.camera, currentData);
@@ -239,7 +239,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería'),
+                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoEvidencia(context, ImageSource.gallery, currentData);
@@ -272,7 +272,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara'),
+                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoVehiculo(context, ImageSource.camera, currentData);
@@ -280,7 +280,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería'),
+                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoVehiculo(context, ImageSource.gallery, currentData);
@@ -415,19 +415,23 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         ),
         title: Row(
           children: [
-            Text(
-              titulo,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: esActual ? Colors.grey : Colors.black87,
+            Expanded(
+              child: Text(
+                titulo,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: esActual ? Colors.grey : Colors.black87,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (isBlocked) ...[
               const SizedBox(width: 8),
               const Text(
                 '(Bloqueado)',
-                style: TextStyle(fontSize: 10, color: Colors.grey, fontStyle: FontStyle.italic),
+                style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
               ),
             ],
           ],
@@ -508,27 +512,27 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Descripción de la falla *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    const Text('Descripción de la falla *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     TextField(
                       controller: descController,
                       maxLines: 2,
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: 13),
                       decoration: InputDecoration(
                         hintText: 'Describe el síntoma (mín. 5 caracteres)...',
-                        hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                         contentPadding: const EdgeInsets.all(10),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 4),
                     isLoadingServicios
                         ? const Center(child: CircularProgressIndicator())
                         : DropdownButtonFormField<String>(
                             initialValue: categoriaSeleccionada,
-                            hint: const Text('Selecciona un servicio activo', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                            hint: const Text('Selecciona un servicio activo', style: TextStyle(fontSize: 13, color: Colors.grey)),
                             decoration: InputDecoration(
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -540,9 +544,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                               final precioServicio = servicio['precio'] ?? 0;
                               return DropdownMenuItem<String>(
                                 value: nombreServicio,
-                                child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 12)),
+                                child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
                               );
                             }).toList(),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) return 'Selecciona un servicio';
+                              return null;
+                            },
                             onChanged: (val) {
                               if (val != null) {
                                 setStateDialog(() {
@@ -561,7 +569,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+                  child: const Text('Cancelar', style: TextStyle(fontSize: 13, color: Colors.grey)),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -610,7 +618,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       currentData,
                     );
                   },
-                  child: const Text('Guardar falla'),
+                  child: const Text('Guardar falla', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
               ],
             );
@@ -787,27 +795,30 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: const [
-                                          Text(
-                                            'Detalle de orden',
-                                            style: TextStyle(
-                                              color: Colors.black,
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.bold,
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: const [
+                                            Text(
+                                              'Detalle de orden',
+                                              style: TextStyle(
+                                                color: Colors.black,
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                             ),
-                                          ),
-                                          SizedBox(height: 2),
-                                          Text(
-                                            'Información completa de la orden de trabajo.',
-                                            style: TextStyle(
-                                              color: Colors.black54,
-                                              fontSize: 12,
+                                            SizedBox(height: 2),
+                                            Text(
+                                              'Información completa de la orden de trabajo.',
+                                              style: TextStyle(
+                                                color: Colors.black54,
+                                                fontSize: 13,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
+                                      const SizedBox(width: 8),
                                       Column(
                                         crossAxisAlignment: CrossAxisAlignment.end,
                                         children: [
@@ -824,6 +835,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                               ),
                                             ),
                                             child: Row(
+                                              mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
                                                   statusIcon,
@@ -835,7 +847,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                                   status,
                                                   style: TextStyle(
                                                     color: statusColor,
-                                                    fontSize: 10,
+                                                    fontSize: 12,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
@@ -847,7 +859,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                             fechaTexto,
                                             style: const TextStyle(
                                               color: Colors.black45,
-                                              fontSize: 9,
+                                              fontSize: 11,
                                             ),
                                           ),
                                         ],
@@ -945,12 +957,16 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         children: [
           Icon(icon, size: 16, color: const Color(0xFF002244)),
           const SizedBox(width: 6),
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-              color: Color(0xFF002244),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Color(0xFF002244),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -1007,6 +1023,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
             radius: 22,
@@ -1025,6 +1042,8 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                     fontSize: 16,
                     color: Color(0xFF002244),
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
 
@@ -1036,9 +1055,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       color: Colors.grey,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      fechaTexto,
-                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    Expanded(
+                      child: Text(
+                        fechaTexto,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -1064,7 +1087,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                         estatus,
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 9,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1085,13 +1108,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.flag_outlined, size: 10, color: prioridadColor),
+                          Icon(Icons.flag_outlined, size: 12, color: prioridadColor),
                           const SizedBox(width: 3),
                           Text(
                             'Prioridad: $prioridad',
                             style: TextStyle(
                               color: prioridadColor,
-                              fontSize: 9,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1135,10 +1158,12 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                           child: Text(
                             'Creado Por: $nombreMostrado ($rolMostrado)',
                             style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 9,
+                              color: Colors.black87,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         );
                       },
@@ -1197,14 +1222,18 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   clientName,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: Color(0xFF002244),
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Teléfono: ${currentData['cliente_telefono'] ?? 'Teléfono no registrado'}',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -1292,18 +1321,22 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   carText,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: Color(0xFF002244),
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Toca la imagen para cambiar la foto',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     color: Color(0xFF0066FF),
                     fontWeight: FontWeight.w500,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -1341,7 +1374,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
             ),
             child: const Text(
               'Sin descripción de la falla registrada.',
-              style: TextStyle(fontSize: 12, color: Colors.black87),
+              style: TextStyle(fontSize: 13, color: Colors.black87),
             ),
           )
         else
@@ -1376,7 +1409,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                         Expanded(
                           child: Text(
                             'Falla #${index + 1} • $categoria$precioTexto',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1386,7 +1419,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                     Text(
                       desc,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: Colors.black87,
                         height: 1.4,
                       ),
@@ -1402,7 +1435,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0066FF)),
           label: const Text(
             'Nueva falla',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
           ),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1465,7 +1498,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   SizedBox(height: 4),
                   Text(
                     'Agregar',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1536,12 +1569,14 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         Text(
           label,
           style: TextStyle(
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: isActive || isCompleted
                 ? FontWeight.bold
                 : FontWeight.normal,
             color: isActive ? accentBlue : const Color(0xFF002244),
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
@@ -1571,7 +1606,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           const Text(
             'Total estimado',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               color: Colors.green,
               fontWeight: FontWeight.bold,
             ),
@@ -1624,7 +1659,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               icon: const Icon(Icons.assignment_turned_in_outlined, size: 16),
               label: const Text(
                 'Actualizar Estatus',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -1654,7 +1689,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               icon: const Icon(Icons.edit, size: 16),
               label: const Text(
                 'Editar Orden',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
             ),
           ),

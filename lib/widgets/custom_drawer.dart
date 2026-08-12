@@ -48,7 +48,9 @@ class CustomDrawer extends StatelessWidget {
               ),
               accountName: const Text(
                 'MecXiHub',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               accountEmail: null,
             ),
@@ -61,7 +63,7 @@ class CustomDrawer extends StatelessWidget {
                 tileColor: Colors.transparent,
                 title: const Text(
                   'Perfil',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -80,7 +82,7 @@ class CustomDrawer extends StatelessWidget {
             //     leading: const Icon(Icons.settings, color: primaryDark),
             //     title: const Text(
             //       'Ajustes',
-            //       style: TextStyle(fontWeight: FontWeight.w600),
+            //       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             //     ),
             //     onTap: () {},
             //   ),
@@ -96,6 +98,7 @@ class CustomDrawer extends StatelessWidget {
                   'Cerrar sesión',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
+                    fontSize: 14,
                     color: Colors.redAccent,
                   ),
                 ),
