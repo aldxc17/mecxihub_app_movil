@@ -9,7 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class OrdenesView extends StatefulWidget {
   final String tallerId;
-  const OrdenesView({super.key, this.tallerId = 'taller_01'});
+  final String? filtroEstado; // 👈 Parámetro para recibir el filtro del Dashboard
+
+  const OrdenesView({
+    super.key,
+    this.tallerId = 'taller_01',
+    this.filtroEstado,
+  });
 
   @override
   State<OrdenesView> createState() => _OrdenesViewState();
@@ -51,9 +57,28 @@ class _OrdenesViewState extends State<OrdenesView> {
 
   // Controladores y estados de filtrado
   final TextEditingController _searchController = TextEditingController();
-  String _selectedStatusFilter = 'Todas';
+  late String _selectedStatusFilter;
   String _selectedSort = 'Más recientes';
   String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Mapeo automático del filtro recibido hacia las pestañas de la vista
+    if (widget.filtroEstado != null && widget.filtroEstado!.isNotEmpty) {
+      if (widget.filtroEstado == 'En reparación') {
+        _selectedStatusFilter = 'En rep.';
+      } else if (widget.filtroEstado == 'Pendiente') {
+        _selectedStatusFilter = 'Pendientes';
+      } else if (widget.filtroEstado == 'Listo' || widget.filtroEstado == 'Listas') {
+        _selectedStatusFilter = 'Listas';
+      } else {
+        _selectedStatusFilter = widget.filtroEstado!;
+      }
+    } else {
+      _selectedStatusFilter = 'Todas';
+    }
+  }
 
   @override
   void dispose() {
