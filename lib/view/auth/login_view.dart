@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
 
 class LoginView extends StatefulWidget {
@@ -263,7 +264,54 @@ class _LoginViewState extends State<LoginView> {
                             },
                           ),
                         ),
-
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            const Text(
+                              '¿Olvidaste tu contraseña? ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            GestureDetector(
+                              onTap: () async {
+                                final Uri url = Uri.parse('https://pub.dev/documentation/url_launcher/latest/');
+                                
+                                try {
+                                  // Forzamos la apertura externa sin depender del canLaunchUrl
+                                  await launchUrl(
+                                    url, 
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                } catch (e) {
+                                  debugPrint("No se pudo abrir la URL: $e");
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('No se pudo abrir el enlace: $e'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text(
+                                'Haz clic aquí',
+                                style: TextStyle(
+                                  color: Colors.blue,
+                                  decoration: TextDecoration.underline,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 36),
 
                         // --- BOTÓN INICIAR SESIÓN ---
