@@ -183,7 +183,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Debe registrar al menos una falla o síntoma'), backgroundColor: Colors.orange),
+        const SnackBar(content: Text('Debe registrar al menos una falla o síntoma', style: TextStyle(fontSize: 15)), backgroundColor: Colors.orange),
       );
     }
   }
@@ -234,7 +234,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       if (!ok) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Permiso de micrófono denegado'), backgroundColor: Colors.red),
+            const SnackBar(content: Text('Permiso de micrófono denegado', style: TextStyle(fontSize: 15)), backgroundColor: Colors.red),
           );
         }
         return;
@@ -431,7 +431,7 @@ class _CrearOrdenState extends State<CrearOrden> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('¡Vehículo encontrado! Se autocompletaron los datos.'),
+              content: Text('¡Vehículo encontrado! Se autocompletaron los datos.', style: TextStyle(fontSize: 15)),
               backgroundColor: Colors.green,
             ),
           );
@@ -443,7 +443,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Vehículo no registrado previamente. Completa los campos.'),
+              content: Text('Vehículo no registrado previamente. Completa los campos.', style: TextStyle(fontSize: 15)),
               backgroundColor: Colors.orange,
             ),
           );
@@ -506,11 +506,11 @@ class _CrearOrdenState extends State<CrearOrden> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Foto del Vehículo', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text('Foto del Vehículo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 14)),
+                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarFotoVehiculo(ImageSource.camera);
@@ -518,7 +518,7 @@ class _CrearOrdenState extends State<CrearOrden> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 14)),
+                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarFotoVehiculo(ImageSource.gallery);
@@ -552,11 +552,11 @@ class _CrearOrdenState extends State<CrearOrden> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Agregar Evidencia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text('Agregar Evidencia', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 14)),
+                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarEvidencia(ImageSource.camera);
@@ -564,7 +564,7 @@ class _CrearOrdenState extends State<CrearOrden> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 14)),
+                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarEvidencia(ImageSource.gallery);
@@ -581,7 +581,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor corrige los errores en el formulario'),
+          content: Text('Por favor corrige los errores en el formulario', style: TextStyle(fontSize: 15)),
           backgroundColor: Colors.orange,
         ),
       );
@@ -595,7 +595,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El anticipo no puede ser mayor al costo estimado'),
+          content: Text('El anticipo no puede ser mayor al costo estimado', style: TextStyle(fontSize: 15)),
           backgroundColor: Colors.red,
         ),
       );
@@ -605,7 +605,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     if (_selectedMarca == null || _selectedModelo == null || _selectedAnio == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Selecciona Marca, Modelo y Año del vehículo'),
+          content: Text('Selecciona Marca, Modelo y Año del vehículo', style: TextStyle(fontSize: 15)),
           backgroundColor: Colors.orange,
         ),
       );
@@ -616,7 +616,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       if (_fallasLista[i].categoria == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Selecciona un servicio para la Falla #${i + 1}'),
+            content: Text('Selecciona un servicio para la Falla #${i + 1}', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.orange,
           ),
         );
@@ -680,7 +680,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('¡Orden $folio creada y asignada con éxito!'),
+            content: Text('¡Orden $folio creada y asignada con éxito!', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.green,
           ),
         );
@@ -690,7 +690,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al crear la orden: $e'),
+            content: Text('Error al crear la orden: $e', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.red,
           ),
         );
@@ -730,7 +730,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                             Expanded(
                               child: Text(
                                 "$_textoEscuchadoTemp (Editando Falla #${_fallaActivaIndex + 1})",
-                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -764,14 +764,14 @@ class _CrearOrdenState extends State<CrearOrden> {
                                         children: const [
                                           Text(
                                             'Nueva orden de trabajo',
-                                            style: TextStyle(color: Colors.black, fontSize: 22, fontWeight: FontWeight.bold),
+                                            style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           SizedBox(height: 2),
                                           Text(
                                             'Registra los detalles del servicio que realizará el taller.',
-                                            style: TextStyle(color: Colors.black54, fontSize: 13),
+                                            style: TextStyle(color: Colors.black54, fontSize: 15),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -785,7 +785,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       icon: Icon(
                                         _isListening ? Icons.mic : Icons.mic_none,
                                         color: _isListening ? Colors.red : accentBlue,
-                                        size: 26,
+                                        size: 28,
                                       ),
                                       tooltip: 'Dictado por voz',
                                     ),
@@ -795,7 +795,7 @@ class _CrearOrdenState extends State<CrearOrden> {
 
                               // --- BUSCADOR RÁPIDO SUPERIOR ---
                               Container(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: Colors.blue.shade50,
                                   borderRadius: BorderRadius.circular(12),
@@ -806,7 +806,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                   children: [
                                     const Text(
                                       '🔍 Búsqueda rápida por Placas',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
                                     ),
                                     const SizedBox(height: 6),
                                     Row(
@@ -814,13 +814,13 @@ class _CrearOrdenState extends State<CrearOrden> {
                                         Expanded(
                                           child: TextField(
                                             controller: _buscarPlacaController,
-                                            style: const TextStyle(fontSize: 13),
+                                            style: const TextStyle(fontSize: 15),
                                             decoration: InputDecoration(
                                               hintText: 'Ingresa placa para autocompletar...',
-                                              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                                              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
                                               filled: true,
                                               fillColor: Colors.white,
-                                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                                             ),
                                             onSubmitted: (val) => _buscarVehiculoEnSistema(val),
@@ -828,7 +828,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                         ),
                                         const SizedBox(width: 8),
                                         SizedBox(
-                                          height: 38,
+                                          height: 42,
                                           child: ElevatedButton(
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: accentBlue,
@@ -839,7 +839,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                             onPressed: _isSearchingVehicle ? null : () => _buscarVehiculoEnSistema(_buscarPlacaController.text),
                                             child: _isSearchingVehicle
                                                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                                : const Text('Buscar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                                : const Text('Buscar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                                           ),
                                         ),
                                       ],
@@ -964,8 +964,8 @@ class _CrearOrdenState extends State<CrearOrden> {
                                   GestureDetector(
                                     onTap: () => _mostrarOpcionesFotoVehiculo(context),
                                     child: Container(
-                                      width: 70,
-                                      height: 70,
+                                      width: 75,
+                                      height: 75,
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(10),
@@ -981,8 +981,8 @@ class _CrearOrdenState extends State<CrearOrden> {
                                           ? Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
-                                                Icon(Icons.camera_alt, color: accentBlue, size: 20),
-                                                const Text('Foto auto', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                                                Icon(Icons.camera_alt, color: accentBlue, size: 22),
+                                                const Text('Foto auto', style: TextStyle(fontSize: 11, color: Colors.grey)),
                                               ],
                                             )
                                           : null,
@@ -992,7 +992,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                   const Expanded(
                                     child: Text(
                                       'Toca el recuadro para adjuntar la foto principal del vehículo recibido.',
-                                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                                      style: TextStyle(fontSize: 14, color: Colors.grey),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1022,7 +1022,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                               onTap: () => setState(() => _fallaActivaIndex = index),
                                               child: Container(
                                                 margin: const EdgeInsets.only(bottom: 12),
-                                                padding: const EdgeInsets.all(10),
+                                                padding: const EdgeInsets.all(12),
                                                 decoration: BoxDecoration(
                                                   color: Colors.white,
                                                   borderRadius: BorderRadius.circular(10),
@@ -1041,14 +1041,14 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                           children: [
                                                             Text(
                                                               'Falla #${index + 1}',
-                                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryDark),
+                                                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: primaryDark),
                                                             ),
                                                             if (esActivaPorVoz && _isListening) ...[
                                                               const SizedBox(width: 6),
                                                               Container(
                                                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                                 decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
-                                                                child: const Text('Activa (Voz)', style: TextStyle(fontSize: 10, color: Colors.red, fontWeight: FontWeight.bold)),
+                                                                child: const Text('Activa (Voz)', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
                                                               ),
                                                             ],
                                                           ],
@@ -1056,7 +1056,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                         if (_fallasLista.length > 1)
                                                           InkWell(
                                                             onTap: () => _eliminarFalla(index),
-                                                            child: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                                                            child: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
                                                           ),
                                                       ],
                                                     ),
@@ -1064,19 +1064,19 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
-                                                        const Text('Descripción *', style: TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const Text('Descripción *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
                                                         const SizedBox(height: 4),
                                                         TextFormField(
                                                           controller: fallaItem.descripcionController,
-                                                          style: const TextStyle(fontSize: 13),
+                                                          style: const TextStyle(fontSize: 15),
                                                           decoration: InputDecoration(
                                                             hintText: 'Describe el síntoma',
-                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                                                            prefixIcon: const Icon(Icons.build_circle_outlined, size: 16, color: Colors.grey),
+                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                                                            prefixIcon: const Icon(Icons.build_circle_outlined, size: 18, color: Colors.grey),
                                                             filled: true,
                                                             fillColor: bgLight,
                                                             isDense: true,
-                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
                                                             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
                                                           ),
@@ -1088,35 +1088,35 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                         ),
                                                       ],
                                                     ),
-                                                    const SizedBox(height: 8),
+                                                    const SizedBox(height: 10),
                                                     // CATEGORÍA (Servicio del taller) A TODO EL ANCHO
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
-                                                        const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
                                                         const SizedBox(height: 4),
                                                         Container(
-                                                          height: 44,
+                                                          height: 48,
                                                           decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-                                                          padding: const EdgeInsets.only(left: 6, right: 2),
+                                                          padding: const EdgeInsets.only(left: 8, right: 4),
                                                           child: Row(
                                                             children: [
-                                                              const Icon(Icons.category_outlined, size: 14, color: Colors.grey),
-                                                              const SizedBox(width: 4),
+                                                              const Icon(Icons.category_outlined, size: 16, color: Colors.grey),
+                                                              const SizedBox(width: 6),
                                                               Expanded(
                                                                 child: DropdownButtonFormField<String>(
                                                                   initialValue: fallaItem.categoria,
-                                                                  hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
+                                                                  hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
                                                                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
-                                                                  style: const TextStyle(color: Colors.black, fontSize: 13),
+                                                                  style: const TextStyle(color: Colors.black, fontSize: 15),
                                                                   isExpanded: true,
                                                                   items: _serviciosTaller.map((servicio) {
                                                                     final nombreServicio = servicio['nombre'] ?? '';
                                                                     final precioServicio = servicio['precio'] ?? 0;
                                                                     return DropdownMenuItem<String>(
                                                                       value: nombreServicio,
-                                                                      child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
+                                                                      child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
                                                                     );
                                                                   }).toList(),
                                                                   validator: (value) {
@@ -1152,10 +1152,10 @@ class _CrearOrdenState extends State<CrearOrden> {
                                     alignment: Alignment.centerRight,
                                     child: TextButton.icon(
                                       onPressed: _agregarFalla,
-                                      icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF0066FF)),
+                                      icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF0066FF)),
                                       label: const Text(
                                         'Nueva falla',
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
                                       ),
                                       style: TextButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1263,22 +1263,22 @@ class _CrearOrdenState extends State<CrearOrden> {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 9,
+            radius: 11,
             backgroundColor: isIa ? Colors.purple : accentBlue,
-            child: Text(stepNumber, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+            child: Text(stepNumber, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (isIa) ...[
-            const SizedBox(width: 2),
-            const Icon(Icons.auto_awesome, color: Colors.purple, size: 13),
+            const SizedBox(width: 4),
+            const Icon(Icons.auto_awesome, color: Colors.purple, size: 15),
           ]
         ],
       ),
@@ -1300,7 +1300,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         TextFormField(
           controller: controller,
@@ -1309,20 +1309,20 @@ class _CrearOrdenState extends State<CrearOrden> {
           maxLines: maxLines,
           maxLength: maxLength,
           validator: validator,
-          style: const TextStyle(fontSize: 13),
+          style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-            prefixIcon: Icon(icon, size: 16, color: Colors.grey),
+            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+            prefixIcon: Icon(icon, size: 18, color: Colors.grey),
             suffixText: suffixText,
             counterText: "",
             filled: true,
             fillColor: Colors.white,
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
-            errorStyle: const TextStyle(fontSize: 11, height: 0.8),
+            errorStyle: const TextStyle(fontSize: 12, height: 0.9),
           ),
         ),
       ],
@@ -1339,28 +1339,28 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         Container(
-          height: 44,
+          height: 48,
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-          padding: const EdgeInsets.only(left: 6, right: 2),
+          padding: const EdgeInsets.only(left: 8, right: 4),
           child: Row(
             children: [
-              Icon(icon, size: 14, color: Colors.grey),
-              const SizedBox(width: 4),
+              Icon(icon, size: 16, color: Colors.grey),
+              const SizedBox(width: 6),
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: currentValue,
-                  hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                  icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
+                  hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                  icon: const Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey),
                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
+                  style: const TextStyle(color: Colors.black, fontSize: 15),
                   isExpanded: true,
                   items: items.map((String value) {
                     return DropdownMenuItem<String>(
                       value: value,
-                      child: Text(value, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
+                      child: Text(value, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
                     );
                   }).toList(),
                   onChanged: onChanged,
@@ -1377,26 +1377,26 @@ class _CrearOrdenState extends State<CrearOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         GestureDetector(
           onTap: onTap,
           child: AbsorbPointer(
             child: Container(
-              height: 44,
+              height: 48,
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.grey),
-                  const SizedBox(width: 4),
+                  const Icon(Icons.calendar_month_outlined, size: 16, color: Colors.grey),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: TextField(
                       controller: controller,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(fontSize: 15),
                       decoration: InputDecoration(
                         hintText: 'Fecha',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
                         border: InputBorder.none,
                         isDense: true,
                       ),
@@ -1413,7 +1413,7 @@ class _CrearOrdenState extends State<CrearOrden> {
 
   Widget _buildIaAnalysisBlock() {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFFAF7FF),
         borderRadius: BorderRadius.circular(14),
@@ -1425,16 +1425,16 @@ class _CrearOrdenState extends State<CrearOrden> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildIaSubColumn('Causas', Icons.blur_on, ['• ───', '• ───', '• ───'], 'Ver más'),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               _buildIaSubColumn('Checklist', Icons.check_circle_outline, ['✓ ───', '✓ ───', '✓ ───'], 'Completo', iconColor: Colors.green),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               _buildIaSubColumn('Refacciones', Icons.layers_outlined, ['⬡ ───', '⬡ ───', '⬡ ───'], 'Ver todas'),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 38,
+            height: 42,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: accentBlue,
@@ -1443,8 +1443,8 @@ class _CrearOrdenState extends State<CrearOrden> {
                 elevation: 0,
               ),
               onPressed: () {},
-              icon: const Icon(Icons.auto_awesome, size: 12),
-              label: const Text('Analizar nuevamente con IA', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.auto_awesome, size: 14),
+              label: const Text('Analizar nuevamente con IA', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             ),
           )
         ],
@@ -1455,22 +1455,22 @@ class _CrearOrdenState extends State<CrearOrden> {
   Widget _buildIaSubColumn(String title, IconData icon, List<String> lines, String buttonText, {Color? iconColor}) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: primaryDark), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 6),
             ...lines.map((line) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2.0),
-                  child: Text(line, style: TextStyle(fontSize: 12, color: iconColor ?? Colors.grey.shade300)),
+                  child: Text(line, style: TextStyle(fontSize: 13, color: iconColor ?? Colors.grey.shade300)),
                 )),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Center(
               child: Text(
                 buttonText,
-                style: TextStyle(fontSize: 12, color: accentBlue, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 13, color: accentBlue, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
             )
@@ -1482,7 +1482,7 @@ class _CrearOrdenState extends State<CrearOrden> {
 
   Widget _buildEvidenciasGrid() {
     return SizedBox(
-      height: 80,
+      height: 90,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: _evidenciasBase64.length + 1,
@@ -1490,7 +1490,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           if (index < _evidenciasBase64.length) {
             final foto = _evidenciasBase64[index];
             return Container(
-              width: 80,
+              width: 90,
               margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
@@ -1504,7 +1504,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           return GestureDetector(
             onTap: () => _mostrarOpcionesEvidencia(context),
             child: Container(
-              width: 80,
+              width: 90,
               margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
                 color: const Color(0xFFEDF2F7),
@@ -1514,9 +1514,9 @@ class _CrearOrdenState extends State<CrearOrden> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.add_a_photo_outlined, color: accentBlue, size: 18),
-                  const SizedBox(height: 2),
-                  Text('Agregar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentBlue)),
+                  Icon(Icons.add_a_photo_outlined, color: accentBlue, size: 20),
+                  const SizedBox(height: 4),
+                  Text('Agregar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentBlue)),
                 ],
               ),
             ),
@@ -1543,7 +1543,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               onPressed: _isSaving ? null : () => Navigator.pop(context),
-              child: const Text('Cancelar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              child: const Text('Cancelar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(width: 12),
@@ -1563,7 +1563,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                       height: 16,
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                     )
-                  : const Text('Guardar orden', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  : const Text('Guardar orden', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ),
           ),
         ],

@@ -121,7 +121,7 @@ class CustomHeader extends StatelessWidget {
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 11, // Subido de 9 a 11 sp para cumplir con accesibilidad visual
+                                fontSize: 12, // Subido de 9 a 11 sp para cumplir con accesibilidad visual
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

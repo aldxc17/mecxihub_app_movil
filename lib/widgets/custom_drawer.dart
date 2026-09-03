@@ -63,7 +63,7 @@ class CustomDrawer extends StatelessWidget {
                 tileColor: Colors.transparent,
                 title: const Text(
                   'Perfil',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -98,7 +98,7 @@ class CustomDrawer extends StatelessWidget {
                   'Cerrar sesión',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontSize: 16,
                     color: Colors.redAccent,
                   ),
                 ),

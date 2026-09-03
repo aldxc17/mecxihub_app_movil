@@ -12,7 +12,7 @@ class CustomBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 75,
+      height: 80, // Altura expandida para acomodar con comodidad los elementos accesibles[cite: 3]
       decoration: const BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -29,7 +29,7 @@ class CustomBottomBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              // 🏠 1. DASHBOARD / HOME (SIEMPRE NAVEGA O HACE POP SI HAY RUTAS APILADAS)
+              // 🏠 1. DASHBOARD / HOME
               Expanded(
                 child: _buildNavItem(
                   context,
@@ -37,7 +37,6 @@ class CustomBottomBar extends StatelessWidget {
                   'Dashboard',
                   currentIndex == 0,
                   () {
-                    // Si se puede hacer pop (estamos en Notificaciones o pantalla secundaria)
                     if (Navigator.canPop(context)) {
                       Navigator.of(context).popUntil((route) => route.isFirst);
                     } else if (currentIndex != 0) {
@@ -129,26 +128,39 @@ class CustomBottomBar extends StatelessWidget {
     bool isActive,
     VoidCallback onTap,
   ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: isActive ? const Color(0xFF0066FF) : Colors.black45, size: 22),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11, // Subido de 10 a 11 sp para cumplir con los estándares de legibilidad
-              color: isActive ? const Color(0xFF0066FF) : Colors.black54,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48), // 👈 Forzamos un área interactiva mínima de 48dp para cumplir con la accesibilidad
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: isActive ? const Color(0xFF0066FF) : Colors.black45,
+                size: 24, // Tamaño optimizado para visibilidad[cite: 3]
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14, // Subido a 14 sp para cumplir con los estándares de accesibilidad[cite: 3]
+                  color: isActive ? const Color(0xFF0066FF) : Colors.black54,
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
