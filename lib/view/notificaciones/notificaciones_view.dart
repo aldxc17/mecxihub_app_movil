@@ -122,7 +122,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                     'Notificaciones',
                                     style: TextStyle(
                                       color: Color(0xFF002244),
-                                      fontSize: 22,
+                                      fontSize: 24,
                                       fontWeight: FontWeight.bold,
                                     ),
                                     maxLines: 1,
@@ -131,7 +131,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   SizedBox(height: 2),
                                   Text(
                                     'Mantente al día con lo que sucede en tu taller.',
-                                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                                    style: TextStyle(color: Colors.black54, fontSize: 15),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -142,7 +142,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                         ),
                       ),
 
-                      // FILTROS HORIZONTALES
+                      // FILTROS HORIZONTALES (ÁREA TÁCTIL AMPLIADA > 48DP)
                       _buildFilterCategories(accentBlue),
 
                       // CONSULTA Y LISTADO DESDE FIRESTORE EN TIEMPO REAL
@@ -166,7 +166,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones registradas.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                                      style: TextStyle(color: Colors.grey, fontSize: 15),
                                     ),
                                   );
                                 }
@@ -192,7 +192,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones en este filtro.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                                      style: TextStyle(color: Colors.grey, fontSize: 15),
                                     ),
                                   );
                                 }
@@ -285,13 +285,13 @@ class _NotificacionesViewState extends State<NotificacionesView> {
     );
   }
 
-  // BARRA DE FILTROS CORTOS
+  // BARRA DE FILTROS CORTOS (ALTURA MÍNIMA 48DP)
   Widget _buildFilterCategories(Color accentBlue) {
     final List<String> categorias = ['Todas', 'Órdenes', 'Perfil'];
 
     return Container(
-      height: 55,
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      height: 60, // 👈 Altura incrementada para asegurar el área táctil requerida
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -310,26 +310,30 @@ class _NotificacionesViewState extends State<NotificacionesView> {
   }
 
   Widget _buildFilterChip(String title, bool isSelected, Color accentBlue) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: isSelected ? accentBlue : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          )
-        ],
-      ),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: isSelected ? Colors.white : Colors.black87,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48), // 👈 Asegura mínimo 48dp de altura táctil
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // 👈 Padding vertical ampliado
+        decoration: BoxDecoration(
+          color: isSelected ? accentBlue : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 2,
+              offset: const Offset(0, 1),
+            )
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : Colors.black87,
+          ),
         ),
       ),
     );
@@ -341,7 +345,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
       child: Text(
         title,
         style: const TextStyle(
-          fontSize: 14,
+          fontSize: 16,
           fontWeight: FontWeight.bold,
           color: Color(0xFF002244),
         ),
@@ -360,8 +364,8 @@ class _NotificacionesViewState extends State<NotificacionesView> {
     required bool isUnread,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isUnread ? const Color(0xFFF0F5FF) : Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -378,9 +382,9 @@ class _NotificacionesViewState extends State<NotificacionesView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
-            radius: 18,
+            radius: 20,
             backgroundColor: iconColor.withValues(alpha: 0.1),
-            child: Icon(icon, color: iconColor, size: 18),
+            child: Icon(icon, color: iconColor, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -394,7 +398,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                       child: Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF002244),
                         ),
@@ -405,20 +409,20 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                     const SizedBox(width: 8),
                     Text(
                       time,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.3),
+                  style: const TextStyle(fontSize: 14, color: Colors.black54, height: 1.3),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: tagColor.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
@@ -427,7 +431,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                     tag,
                     style: TextStyle(
                       color: tagColor,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -439,7 +443,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
             Padding(
               padding: const EdgeInsets.only(left: 8.0, top: 4.0),
               child: CircleAvatar(
-                radius: 4,
+                radius: 5,
                 backgroundColor: const Color(0xFF0066FF),
               ),
             ),
