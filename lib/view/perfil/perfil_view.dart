@@ -323,11 +323,12 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- ➕ AGREGAR UN NUEVO TRABAJADOR EN FIRESTORE ---
+  // --- ➕ AGREGAR UN NUEVO TRABAJADOR EN FIRESTORE (CON RADIO BUTTONS) ---
   void _mostrarModalAgregarTrabajador(BuildContext context, String tallerIdActual) {
     final TextEditingController nombreController = TextEditingController();
     final TextEditingController rolController = TextEditingController();
     bool isAdmin = false;
+    bool isActivo = true;
 
     showModalBottomSheet(
       context: context,
@@ -399,21 +400,74 @@ class PerfilView extends StatelessWidget {
                       isDense: true,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
 
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      '¿Es Administrador del taller?',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                    value: isAdmin,
-                    activeThumbColor: const Color(0xFF0066FF),
-                    onChanged: (bool value) {
-                      setModalState(() {
-                        isAdmin = value;
-                      });
-                    },
+                  // PREGUNTA ADMIN TIPO RADIO
+                  const Text(
+                    '¿Es Administrador del taller?',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244)),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                          value: true,
+                          groupValue: isAdmin,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (bool? value) {
+                            if (value != null) setModalState(() => isAdmin = value);
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('No', style: TextStyle(fontSize: 14)),
+                          value: false,
+                          groupValue: isAdmin,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (bool? value) {
+                            if (value != null) setModalState(() => isAdmin = value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // PREGUNTA ACTIVO TIPO RADIO
+                  const Text(
+                    '¿Está activo?',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244)),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                          value: true,
+                          groupValue: isActivo,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (bool? value) {
+                            if (value != null) setModalState(() => isActivo = value);
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('No', style: TextStyle(fontSize: 14)),
+                          value: false,
+                          groupValue: isActivo,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (bool? value) {
+                            if (value != null) setModalState(() => isActivo = value);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
 
@@ -445,6 +499,7 @@ class PerfilView extends StatelessWidget {
                           'nombre': nombre,
                           'rol': rol,
                           'is_admin': isAdmin,
+                          'activo': isActivo,
                           'foto_url': '',
                         };
 
@@ -492,6 +547,209 @@ class PerfilView extends StatelessWidget {
                           fontSize: 15,
                         ),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- MODAL PARA EDITAR TRABAJADOR EXISTENTE ---
+  void _mostrarModalEditarTrabajador({
+    required BuildContext context,
+    required Map<String, dynamic> miembro,
+    required String tallerIdActual,
+    required int indexTrabajador,
+    required List<dynamic> equipoActual,
+  }) {
+    final TextEditingController nombreController = TextEditingController(text: miembro['nombre'] ?? '');
+    final TextEditingController rolController = TextEditingController(text: miembro['rol'] ?? '');
+    bool isAdmin = miembro['is_admin'] == true || (miembro['rol']?.toString().toLowerCase().contains('admin') ?? false);
+    bool isActivo = miembro['activo'] ?? true;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                top: 20,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Editar Trabajador',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF002244),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: nombreController,
+                    style: const TextStyle(fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'Nombre completo',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: rolController,
+                    style: const TextStyle(fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'Rol o Puesto (ej. Mecánico, Especialista)',
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  const Text('¿Es Administrador del taller?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                          value: true,
+                          groupValue: isAdmin,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (val) => val != null ? setModalState(() => isAdmin = val) : null,
+                        ),
+                      ),
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('No', style: TextStyle(fontSize: 14)),
+                          value: false,
+                          groupValue: isAdmin,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (val) => val != null ? setModalState(() => isAdmin = val) : null,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                          value: true,
+                          groupValue: isActivo,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                        ),
+                      ),
+                      Expanded(
+                        child: RadioListTile<bool>(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('No', style: TextStyle(fontSize: 14)),
+                          value: false,
+                          groupValue: isActivo,
+                          activeColor: const Color(0xFF0066FF),
+                          onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () async {
+                        final String nombre = nombreController.text.trim();
+                        final String rol = rolController.text.trim();
+
+                        if (nombre.isEmpty || rol.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Por favor completa todos los campos.', style: TextStyle(fontSize: 15)),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                          return;
+                        }
+
+                        try {
+                          List<dynamic> equipoActualizado = List.from(equipoActual);
+                          if (indexTrabajador < equipoActualizado.length) {
+                            Map<String, dynamic> actualizado = Map<String, dynamic>.from(equipoActualizado[indexTrabajador]);
+                            actualizado['nombre'] = nombre;
+                            actualizado['rol'] = rol;
+                            actualizado['is_admin'] = isAdmin;
+                            actualizado['activo'] = isActivo;
+                            equipoActualizado[indexTrabajador] = actualizado;
+
+                            await FirebaseFirestore.instance.collection('talleres').doc(tallerIdActual).update({
+                              'equipo': equipoActualizado,
+                            });
+
+                            await NotificationService.registrarNotificacion(
+                              tallerId: tallerIdActual,
+                              titulo: 'Trabajador actualizado',
+                              descripcion: 'Se actualizaron los datos de $nombre.',
+                              tipo: 'equipo_actualizado',
+                              tag: 'Equipo',
+                            );
+
+                            if (context.mounted) {
+                              Navigator.pop(sheetContext);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('¡Trabajador actualizado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+                              );
+                            }
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error al actualizar: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+                      child: const Text('Guardar Cambios', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
                     ),
                   ),
                 ],
@@ -766,6 +1024,7 @@ class PerfilView extends StatelessWidget {
     final String nombre = miembro['nombre'] ?? 'Sin Nombre';
     final String rol = miembro['rol'] ?? 'Mecánico';
     final bool isAdmin = miembro['is_admin'] == true || rol.toLowerCase().contains('admin');
+    final bool isActivo = miembro['activo'] ?? true;
     final String fotoUrl = miembro['foto_url'] ?? '';
 
     showModalBottomSheet(
@@ -866,36 +1125,83 @@ class PerfilView extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isAdmin ? const Color(0xFFE8F0FE) : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isAdmin ? Colors.blue.shade200 : Colors.grey.shade300,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isAdmin ? Icons.admin_panel_settings : Icons.badge_outlined,
-                      size: 16,
-                      color: isAdmin ? Colors.blue : Colors.grey.shade700,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isAdmin ? const Color(0xFFE8F0FE) : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isAdmin ? Colors.blue.shade200 : Colors.grey.shade300,
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isAdmin ? 'Administrador del Taller' : 'Integrante del Equipo',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isAdmin ? Icons.admin_panel_settings : Icons.badge_outlined,
+                          size: 14,
+                          color: isAdmin ? Colors.blue : Colors.grey.shade700,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isAdmin ? 'Admin' : 'Equipo',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isAdmin ? Colors.blue : Colors.grey.shade700,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isActivo ? Colors.green.shade50 : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isActivo ? Colors.green.shade200 : Colors.red.shade200,
+                      ),
+                    ),
+                    child: Text(
+                      isActivo ? 'Activo' : 'Inactivo',
                       style: TextStyle(
-                        fontSize: 14,
-                        color: isAdmin ? Colors.blue : Colors.grey.shade700,
+                        fontSize: 12,
+                        color: isActivo ? Colors.green : Colors.red,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _mostrarModalEditarTrabajador(
+                      context: context,
+                      miembro: miembro,
+                      tallerIdActual: tallerIdActual,
+                      indexTrabajador: indexTrabajador,
+                      equipoActual: equipoActual,
+                    );
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Editar información'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0066FF),
+                    side: const BorderSide(color: Color(0xFF0066FF)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -1312,7 +1618,7 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- SECCIÓN DINÁMICA: EQUIPO DE TRABAJO (OPTIMIZADA CON WRAP Y DISTRIBUCIÓN FLUIDA) ---
+  // --- SECCIÓN DINÁMICA: EQUIPO DE TRABAJO ---
   Widget _buildEquipoCard(
     BuildContext context, 
     Map<String, dynamic> tallerData, 
@@ -1345,7 +1651,6 @@ class PerfilView extends StatelessWidget {
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
-              // Calculamos dinámicamente un ancho perfecto para que entren 4 elementos por fila o se adapten de forma fluida sin dejar huecos enormes
               double itemWidth = (constraints.maxWidth - 24) / 4; 
               if (itemWidth < 70) itemWidth = 70;
 
@@ -1361,6 +1666,7 @@ class PerfilView extends StatelessWidget {
                     final String nombre = dataMiembro['nombre'] ?? 'Sin Nombre';
                     final String rol = dataMiembro['rol'] ?? 'Mecánico';
                     final bool isAdmin = dataMiembro['is_admin'] == true || rol.toLowerCase().contains('admin');
+                    final bool isActivo = dataMiembro['activo'] ?? true;
                     final String fotoUrl = dataMiembro['foto_url'] ?? '';
 
                     return InkWell(
@@ -1374,7 +1680,7 @@ class PerfilView extends StatelessWidget {
                       ),
                       child: SizedBox(
                         width: itemWidth,
-                        child: _buildMiembroAvatar(nombre, rol, isAdmin, fotoUrl),
+                        child: _buildMiembroAvatar(nombre, rol, isAdmin, isActivo, fotoUrl),
                       ),
                     );
                   }),
@@ -1407,30 +1713,47 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  Widget _buildMiembroAvatar(String nombre, String rol, bool isAdmin, String fotoUrl) {
+  Widget _buildMiembroAvatar(String nombre, String rol, bool isAdmin, bool isActivo, String fotoUrl) {
     return Column(
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.grey.shade200,
-            image: fotoUrl.isNotEmpty
-                ? (fotoUrl.startsWith('data:image')
-                    ? DecorationImage(
-                        image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                        fit: BoxFit.cover,
-                      )
-                    : DecorationImage(
-                        image: NetworkImage(fotoUrl),
-                        fit: BoxFit.cover,
-                      ))
-                : null,
-          ),
-          child: fotoUrl.isEmpty
-              ? const Icon(Icons.person, color: Colors.grey, size: 26)
-              : null,
+        Stack(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.grey.shade200,
+                image: fotoUrl.isNotEmpty
+                    ? (fotoUrl.startsWith('data:image')
+                        ? DecorationImage(
+                            image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
+                            fit: BoxFit.cover,
+                          )
+                        : DecorationImage(
+                            image: NetworkImage(fotoUrl),
+                            fit: BoxFit.cover,
+                          ))
+                    : null,
+              ),
+              child: fotoUrl.isEmpty
+                  ? const Icon(Icons.person, color: Colors.grey, size: 26)
+                  : null,
+            ),
+            Positioned(
+              bottom: 0,
+              right: 0,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: isActivo ? Colors.green : Colors.red,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         Text(
