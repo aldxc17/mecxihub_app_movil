@@ -6,13 +6,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 
-// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (SIN PRIORIDAD INDIVIDUAL) ---
+// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE TRABAJADOR ASIGNADO) ---
 class FallaItemEdit {
   final TextEditingController descripcionController = TextEditingController();
   String? categoria;
   double precioServicio;
+  String? trabajadorAsignado;
 
-  FallaItemEdit({String? descripcion, this.categoria, this.precioServicio = 0.0}) {
+  FallaItemEdit({String? descripcion, this.categoria, this.precioServicio = 0.0, this.trabajadorAsignado}) {
     if (descripcion != null) {
       descripcionController.text = descripcion;
     }
@@ -59,9 +60,10 @@ class _EditarOrdenState extends State<EditarOrden> {
   late TextEditingController _fechaIngresoController;
   late TextEditingController _fechaEntregaController;
 
-  // --- LISTA DINÁMICA DE FALLAS Y SERVICIOS DESDE FIRESTORE ---
+  // --- LISTA DINÁMICA DE FALLAS, SERVICIOS Y EQUIPO DESDE FIRESTORE ---
   final List<FallaItemEdit> _fallasLista = [];
   List<Map<String, dynamic>> _serviciosTaller = [];
+  List<String> _equipoTaller = [];
   bool _isLoadingServicios = true;
 
   // Índice activo actual para el dictado por voz y control de tarjetas
@@ -113,7 +115,7 @@ class _EditarOrdenState extends State<EditarOrden> {
     _cargarDatosIniciales();
   }
 
-  // Carga los datos de la orden a editar y los servicios del taller
+  // Carga los datos de la orden a editar, los servicios y el equipo del taller
   Future<void> _cargarDatosIniciales() async {
     final data = widget.datosOrden;
     final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
@@ -151,7 +153,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio'] ?? '', _anios);
     _selectedColor = VoiceDictationService.buscarCoincidencia(vehiculo['color'] ?? '', _colores);
 
-    // Cargar prioridad general (usamos la prioridad_general o intentamos heredar de la primera falla si existe)
     String prioridadPorDefecto = data['prioridad_general'] ?? 'Media';
     if (data['falla'] != null && data['falla']['prioridad'] != null) {
       prioridadPorDefecto = data['falla']['prioridad'];
@@ -166,8 +167,8 @@ class _EditarOrdenState extends State<EditarOrden> {
       _evidenciasBase64 = List<String>.from(data['evidencias']);
     }
 
-    // Cargar servicios del taller (categorías y precios)
-    await _cargarServiciosTaller();
+    // Cargar servicios y equipo del taller [cite: 5]
+    await _cargarDatosTaller();
 
     // Cargar las fallas múltiples de la orden
     List<dynamic> fallasCargadas = data['fallas_multiples'] as List<dynamic>? ?? [];
@@ -186,11 +187,13 @@ class _EditarOrdenState extends State<EditarOrden> {
           final map = f as Map<String, dynamic>? ?? {};
           final catGuardada = map['categoria'] ?? 'General';
           final precioGuardado = (map['precio'] as num?)?.toDouble() ?? 0.0;
+          final trabajadorGuardado = map['trabajador_asignado'];
           
           _fallasLista.add(FallaItemEdit(
             descripcion: map['descripcion'] ?? '',
             categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
             precioServicio: precioGuardado,
+            trabajadorAsignado: trabajadorGuardado,
           ));
         }
       } else {
@@ -199,8 +202,8 @@ class _EditarOrdenState extends State<EditarOrden> {
     });
   }
 
-  // --- CARGAR ÚNICAMENTE SERVICIOS ACTIVOS DESDE LA COLECCIÓN 'talleres' -> 'servicios_count' ---
-  Future<void> _cargarServiciosTaller() async {
+  // --- CARGAR SERVICIOS Y EQUIPO ACTIVOS DESDE LA COLECCIÓN 'talleres' [cite: 5] ---
+  Future<void> _cargarDatosTaller() async {
     try {
       final String tallerIdEfectivo = widget.datosOrden['taller_id'] ?? await _getTallerIdEfectivo();
       final docSnapshot = await FirebaseFirestore.instance
@@ -210,10 +213,24 @@ class _EditarOrdenState extends State<EditarOrden> {
 
       if (docSnapshot.exists && docSnapshot.data() != null) {
         final data = docSnapshot.data() as Map<String, dynamic>;
+
+        // Cargar equipo de trabajo [cite: 5]
+        if (data['equipo'] != null && data['equipo'] is List) {
+          final List<dynamic> rawEquipo = data['equipo'];
+          _equipoTaller = rawEquipo
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((m) {
+                final dynamic activoVal = m['activo'];
+                return activoVal != false;
+              })
+              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
+              .toList();
+        }
+
         if (data['servicios_count'] != null && data['servicios_count'] is List) {
           final List<dynamic> rawList = data['servicios_count'];
 
-          // 🛑 FILTRAR SERVICIOS ACTIVOS (excluye si activo es false o inactivo)
+          // 🛑 FILTRAR SERVICIOS ACTIVOS (excluye si activo es false o inactivo) [cite: 5]
           final List<Map<String, dynamic>> serviciosActivos = rawList
               .map((e) => Map<String, dynamic>.from(e))
               .where((servicio) {
@@ -229,7 +246,7 @@ class _EditarOrdenState extends State<EditarOrden> {
         }
       }
     } catch (e) {
-      debugPrint('Error cargando servicios del taller: $e');
+      debugPrint('Error cargando datos del taller: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoadingServicios = false);
@@ -249,6 +266,7 @@ class _EditarOrdenState extends State<EditarOrden> {
         descripcion: '',
         categoria: null,
         precioServicio: 0.0,
+        trabajadorAsignado: null,
       ));
       _fallaActivaIndex = _fallasLista.length - 1; // Foco a la nueva
       _calcularCostoTotal();
@@ -638,6 +656,7 @@ class _EditarOrdenState extends State<EditarOrden> {
         'categoria': f.categoria ?? 'General',
         'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
         'precio': f.precioServicio,
+        'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar', // [cite: 5]
       }).toList();
 
       final Map<String, dynamic> datosActualizados = {
@@ -1032,7 +1051,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // CATEGORÍA (Servicio activo) A TODO EL ANCHO
+                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO [cite: 5]
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1048,7 +1067,9 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                               const SizedBox(width: 6),
                                                               Expanded(
                                                                 child: DropdownButtonFormField<String>(
-                                                                  initialValue: fallaItem.categoria,
+                                                                  value: (_serviciosTaller.any((s) => s['nombre'] == fallaItem.categoria)) 
+                                                                      ? fallaItem.categoria 
+                                                                      : null,
                                                                   hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 15)),
                                                                   icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
                                                                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
@@ -1074,6 +1095,49 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                                         fallaItem.precioServicio = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
                                                                       }
                                                                       _calcularCostoTotal();
+                                                                    });
+                                                                  },
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    // ASIGNACIÓN DE TRABAJADOR [cite: 5]
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Asignar trabajador', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        Container(
+                                                          height: 48,
+                                                          decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+                                                          padding: const EdgeInsets.only(left: 8, right: 4),
+                                                          child: Row(
+                                                            children: [
+                                                              const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                                                              const SizedBox(width: 6),
+                                                              Expanded(
+                                                                child: DropdownButtonFormField<String>(
+                                                                  value: (_equipoTaller.contains(fallaItem.trabajadorAsignado)) 
+                                                                      ? fallaItem.trabajadorAsignado 
+                                                                      : null,
+                                                                  hint: const Text('Selecciona un mecánico', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
+                                                                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                                                                  style: const TextStyle(color: Colors.black, fontSize: 15),
+                                                                  isExpanded: true,
+                                                                  items: _equipoTaller.map((nombreTrabajador) {
+                                                                    return DropdownMenuItem<String>(
+                                                                      value: nombreTrabajador,
+                                                                      child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                    );
+                                                                  }).toList(),
+                                                                  onChanged: (val) {
+                                                                    setState(() {
+                                                                      fallaItem.trabajadorAsignado = val;
                                                                     });
                                                                   },
                                                                 ),
@@ -1112,14 +1176,8 @@ class _EditarOrdenState extends State<EditarOrden> {
                               ),
                             
                             const SizedBox(height: 16),
-
-                              // SECCIÓN 4: ANÁLISIS CON IA (ASISTENTE)
-                              _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
-                              _buildIaAnalysisBlock(),
-                              const SizedBox(height: 24),
-
                               // SECCIÓN 5: FECHAS Y ESTADO
-                              _buildStepTitle('5', 'Fechas y estado'),
+                              _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
                                   Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true, esFechaEntrega: false))),
@@ -1138,7 +1196,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                               const SizedBox(height: 24),
 
                               // SECCIÓN 6: PRESUPUESTO
-                              _buildStepTitle('6', 'Presupuesto'),
+                              _buildStepTitle('5', 'Presupuesto'),
                               Row(
                                 children: [
                                   Expanded(
@@ -1187,7 +1245,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                               const SizedBox(height: 24),
 
                               // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
-                              _buildStepTitle('7', 'Evidencias fotográficas'),
+                              _buildStepTitle('6', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
                               const SizedBox(height: 24),
                             ],
@@ -1302,7 +1360,7 @@ class _EditarOrdenState extends State<EditarOrden> {
               const SizedBox(width: 6),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  initialValue: currentValue,
+                  value: (items.contains(currentValue)) ? currentValue : null,
                   hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 15)),
                   icon: const Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey),
                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),

@@ -1,10 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 
-class AsistenteIAView extends StatelessWidget {
+class AsistenteIAView extends StatefulWidget {
   const AsistenteIAView({super.key});
+
+  @override
+  State<AsistenteIAView> createState() => _AsistenteIAViewState();
+}
+
+class _AsistenteIAViewState extends State<AsistenteIAView> {
+  late stt.SpeechToText _speech;
+  bool _isListening = false;
+  final TextEditingController _textController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _speech = stt.SpeechToText();
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _speech.stop();
+    super.dispose();
+  }
+
+  void _listen() async {
+    if (!_isListening) {
+      bool available = await _speech.initialize(
+        onStatus: (val) {
+          if (val == 'notListening' || val == 'done') {
+            setState(() => _isListening = false);
+          }
+        },
+        onError: (val) => setState(() => _isListening = false),
+      );
+      if (available) {
+        setState(() => _isListening = true);
+        _speech.listen(
+          localeId: 'es_MX',
+          onResult: (val) => setState(() {
+            _textController.text = val.recognizedWords;
+            _textController.selection = TextSelection.fromPosition(
+              TextPosition(offset: _textController.text.length),
+            );
+          }),
+        );
+      }
+    } else {
+      setState(() => _isListening = false);
+      _speech.stop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +70,6 @@ class AsistenteIAView extends StatelessWidget {
         child: Column(
           children: [
             const CustomHeader(),
-            // --- CUERPO PRINCIPAL BLANCO REDONDEADO ---
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -37,14 +87,13 @@ class AsistenteIAView extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Contenido deslizable del reporte/chat
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(16.0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                               Row(
+                              Row(
                                 children: [
                                   Expanded(
                                     child: SingleChildScrollView(
@@ -71,7 +120,6 @@ class AsistenteIAView extends StatelessWidget {
                                               ],
                                             ),
                                           ),
-                                          // Avatar Animado del Robot 
                                           ClipRRect(
                                             borderRadius: BorderRadius.circular(20),
                                             child: SizedBox(
@@ -87,7 +135,6 @@ class AsistenteIAView extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 20),
-                              // BURBUJA DE MENSAJE DEL USUARIO
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: Container(
@@ -128,33 +175,14 @@ class AsistenteIAView extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 16),
-
-                              // COMPONENTE: ANÁLISIS DEL ASISTENTE
                               _buildAnalysisCard(),
                               const SizedBox(height: 12),
-
-                              // FILA DE REFACCIONES E INFORMACIÓN ADICIONAL
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Izquierda: Refacciones recomendadas
-                                  Expanded(child: _buildRefaccionesCard()),
-                                  const SizedBox(width: 10),
-                                  // Derecha: Info técnica adicional
-                                  Expanded(child: _buildInfoAdicionalCard()),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-
-                              // COMPONENTE: CHECKLIST SUGERIDO
                               _buildChecklistCard(),
                               const SizedBox(height: 16),
                             ],
                           ),
                         ),
                       ),
-
-                      // --- ENTRADA DE TEXTO Y ACCIONES DE CHAT ---
                       _buildChatInputArea(accentBlue),
                     ],
                   ),
@@ -164,11 +192,9 @@ class AsistenteIAView extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: const CustomBottomBar(currentIndex: 4), 
+      bottomNavigationBar: const CustomBottomBar(currentIndex: 4),
     );
   }
-
-  // --- COMPONENTES INTERNOS ---
 
   Widget _buildAnalysisCard() {
     return Container(
@@ -215,19 +241,6 @@ class AsistenteIAView extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              // Simulación visual del disco de freno en 3D del mock
-              Expanded(
-                flex: 4,
-                child: Container(
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.album_outlined, size: 65, color: Colors.blueGrey),
-                ),
-              ),
             ],
           )
         ],
@@ -260,133 +273,6 @@ class AsistenteIAView extends StatelessWidget {
     );
   }
 
-  Widget _buildRefaccionesCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      height: 230,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.shopping_cart_outlined, color: Colors.green, size: 18),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Refacciones',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF002244)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildRefaccionItem('Balatas del.', r'$850 MXN'),
-                _buildRefaccionItem('Discos freno', r'$1,350 MXN'),
-                _buildRefaccionItem('Kit montaje', r'$220 MXN'),
-              ],
-            ),
-          ),
-          const Divider(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text('Ver más opciones', style: TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.bold)),
-              Icon(Icons.chevron_right, size: 16, color: Colors.grey),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRefaccionItem(String title, String price) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(6)),
-          child: const Icon(Icons.layers_outlined, size: 20, color: Colors.grey),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(price, style: const TextStyle(fontSize: 13, color: Colors.green, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInfoAdicionalCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      height: 230,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.info_outline, color: Colors.blue, size: 18),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Información',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF002244)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          _buildInfoRow(Icons.report_problem_outlined, 'Urgencia', 'Media', isBadge: true),
-          _buildInfoRow(Icons.access_time, 'Tiempo est.', '1.5 - 2.0 hrs', colorValue: Colors.blue),
-          _buildInfoRow(Icons.gavel_outlined, 'Mano obra', r'$1,000 MXN'),
-          _buildInfoRow(Icons.hd, 'Alineación', 'Sí', colorValue: Colors.green),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(IconData icon, String label, String value, {Color? colorValue, bool isBadge = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 14, color: Colors.grey),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 13, color: Colors.black54), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-        const SizedBox(height: 1),
-        isBadge
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(4)),
-                child: Text(value, style: const TextStyle(color: Colors.orange, fontSize: 13, fontWeight: FontWeight.bold)),
-              )
-            : Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colorValue ?? const Color(0xFF002244))),
-      ],
-    );
-  }
-
   Widget _buildChecklistCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -405,8 +291,6 @@ class AsistenteIAView extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              SizedBox(width: 8),
-              Text('0 / 6 completados', style: TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 10),
@@ -464,79 +348,63 @@ class AsistenteIAView extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       color: Colors.white,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Barra de escritura e íconos de adjunto/micrófono
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4F7FA),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Row(
-                    children: const [
-                      Expanded(
-                        child: TextField(
-                          style: TextStyle(fontSize: 15),
-                          decoration: InputDecoration(
-                            hintText: 'Escribe tu mensaje...',
-                            hintStyle: TextStyle(color: Colors.grey, fontSize: 15),
-                            border: InputBorder.none,
-                          ),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F7FA),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _textController,
+                      style: const TextStyle(fontSize: 15),
+                      maxLines: null, // 👈 Permite líneas múltiples ilimitadas
+                      keyboardType: TextInputType.multiline,
+                      decoration: InputDecoration(
+                        hintText: _isListening ? 'Escuchando voz...' : 'Escribe tu mensaje...',
+                        hintStyle: TextStyle(
+                          color: _isListening ? accentBlue : Colors.grey,
+                          fontSize: 15,
                         ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
                       ),
-                      Icon(Icons.attach_file, color: Colors.grey, size: 22),
-                    ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 4.0),
+                    child: Icon(Icons.attach_file, color: Colors.grey, size: 22),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2.0),
+            child: GestureDetector(
+              onTap: _listen,
+              child: CircleAvatar(
+                radius: 24,
+                backgroundColor: _isListening ? Colors.red : accentBlue,
+                child: Icon(
+                  _isListening ? Icons.mic : Icons.mic_none,
+                  color: Colors.white,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 8),
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: accentBlue,
-                child: const Icon(Icons.mic, color: Colors.white, size: 22),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-
-          // Botones inferiores de utilidades rápidas de IA
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildUtilityButton(Icons.chat_bubble_outline, 'Diagnóstico', 'Consulta', Colors.blue),
-              _buildUtilityButton(Icons.keyboard_voice_outlined, 'Dictado', 'Voz', Colors.purple),
-              _buildUtilityButton(Icons.camera_alt_outlined, 'Imagen', 'Foto', Colors.orange),
-              _buildUtilityButton(Icons.description_outlined, 'Reporte', 'Resumen', Colors.green),
-            ],
-          )
         ],
-      ),
-    );
-  }
-
-  Widget _buildUtilityButton(IconData icon, String title, String subtitle, Color color) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF4F7FA),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 4),
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF002244)), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ],
-        ),
       ),
     );
   }

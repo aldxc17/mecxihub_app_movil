@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/asistente_ia/asistente_ia_view.dart';
 import 'package:mecxihub_app_movil/view/estadisticas/estadisticas_view.dart';
@@ -18,17 +19,47 @@ class DashboardView extends StatefulWidget {
 }
 
 class _DashboardViewState extends State<DashboardView> {
-  // Estado para expandir o contraer la lista de reseñas
   bool _showAllReviews = false;
 
-  // --- OBTENER TALLER ID DE SHAREDPREFERENCES ---
   Future<String> _getTallerIdEfectivo() async {
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getString('taller_id');
     return (savedId != null && savedId.isNotEmpty) ? savedId : widget.tallerId;
   }
 
-  // --- OBTENER NOMBRE DEL TALLER ---
+  Future<String> _getNombreUsuario() async {
+    try {
+      final userAuth = FirebaseAuth.instance.currentUser;
+      if (userAuth?.email != null) {
+        final query = await FirebaseFirestore.instance
+            .collection('usuarios')
+            .where('email', isEqualTo: userAuth!.email)
+            .limit(1)
+            .get();
+        if (query.docs.isNotEmpty) {
+          return query.docs.first.data()['nombre_completo'] ?? 'Técnico';
+        }
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final String? userDocId = prefs.getString('user_doc_id');
+      if (userDocId != null && userDocId.isNotEmpty) {
+        final doc = await FirebaseFirestore.instance
+            .collection('usuarios')
+            .doc(userDocId)
+            .get();
+        if (doc.exists && doc.data() != null) {
+          return doc.data()!['nombre_completo'] ?? 'Técnico';
+        }
+      }
+
+      if (userAuth?.displayName != null && userAuth!.displayName!.isNotEmpty) {
+        return userAuth.displayName!;
+      }
+    } catch (_) {}
+    return 'Técnico';
+  }
+
   Future<String> _getNombreTaller(String tallerId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -50,7 +81,6 @@ class _DashboardViewState extends State<DashboardView> {
     return 'Tu Taller';
   }
 
-  // --- FORMATEADOR DE FECHA DE RESEÑA O RESPUESTA ---
   String _formatearFechaResena(dynamic fechaRaw) {
     if (fechaRaw is Timestamp) {
       final DateTime dt = fechaRaw.toDate();
@@ -73,7 +103,6 @@ class _DashboardViewState extends State<DashboardView> {
     return fechaRaw?.toString() ?? 'Hace un momento';
   }
 
-  // --- MODAL PARA COMENTAR O EDITAR RESPUESTA DE LA RESEÑA ---
   void _mostrarModalResponderResena({
     required BuildContext context,
     required String resenaDocId,
@@ -82,7 +111,6 @@ class _DashboardViewState extends State<DashboardView> {
     String? respuestaExistente,
     Timestamp? fechaRespuestaTimestamp,
   }) {
-    // Validación de las 24 horas para edición
     if (respuestaExistente != null && fechaRespuestaTimestamp != null) {
       final DateTime fechaRespuesta = fechaRespuestaTimestamp.toDate();
       final Duration diferencia = DateTime.now().difference(fechaRespuesta);
@@ -278,7 +306,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- REDIRECCIÓN A ÓRDENES CON FILTRO DE ESTADO ---
   void _navegarAOrdenesConFiltro(BuildContext context, String? estadoFiltro) {
     Navigator.pushAndRemoveUntil(
       context,
@@ -291,7 +318,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- REDIRECCIÓN A ESTADÍSTICAS ---
   void _navegarAEstadisticas(BuildContext context) {
     final int diaActualIndex = DateTime.now().day - 1;
 
@@ -332,18 +358,42 @@ class _DashboardViewState extends State<DashboardView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '¡Bienvenido!',
-                          style: TextStyle(
-                            fontFamily: 'Verdana',
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF002244),
-                          ),
+                        Row(
+                          children: [
+                            const Text(
+                              '¡Bienvenido, ',
+                              style: TextStyle(
+                                fontFamily: 'Verdana',
+                                fontSize: 26,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF002244),
+                              ),
+                            ),
+                            Expanded(
+                              child: FutureBuilder<String>(
+                                future: _getNombreUsuario(),
+                                builder: (context, userSnapshot) {
+                                  final nombreMostrado = userSnapshot.hasData
+                                      ? userSnapshot.data!
+                                      : 'Técnico';
+                                  return Text(
+                                    '$nombreMostrado!',
+                                    style: const TextStyle(
+                                      fontFamily: 'Verdana',
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0066FF),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
 
-                        // --- 1. MÉTRICAS Y ESTADOS EN TIEMPO REAL DESDE FIRESTORE ---
                         StreamBuilder<QuerySnapshot>(
                           stream: FirebaseFirestore.instance
                               .collection('ordenes_trabajo')
@@ -445,16 +495,16 @@ class _DashboardViewState extends State<DashboardView> {
                                     _buildMetricCard(
                                       icon: Icons.directions_car,
                                       iconColor: Colors.green,
-                                      title: 'Vehículos atendidos',
+                                      title: 'Vehículos Entregados',
                                       value: '$listasCount',
-                                      subtitle: 'Listos',
+                                      subtitle: 'Entregados',
                                       bgIcon: Icons.directions_car_outlined,
                                       onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
                                     ),
                                     _buildMetricCard(
                                       icon: Icons.monetization_on_outlined,
                                       iconColor: Colors.amber,
-                                      title: 'Ingresos del día',
+                                      title: 'Corte del día',
                                       value: '\$${ingresosHoy.toStringAsFixed(0)}',
                                       subtitle: 'MXN acumulados hoy',
                                       subtitleColor: Colors.green,
@@ -545,7 +595,6 @@ class _DashboardViewState extends State<DashboardView> {
 
                         const SizedBox(height: 16),
 
-                        // --- 2. SECCIÓN DE RESEÑAS RECIENTES ---
                         _buildSectionHeader(
                           'Reseñas recientes',
                           showButton: true,
@@ -688,7 +737,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET BANNER ASISTENTE IA ---
   Widget _buildIaBanner(BuildContext context, Color accentBlue) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -803,7 +851,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET TARJETA DE RESEÑA ---
   Widget _buildReviewCard({
     required BuildContext context,
     required String resenaDocId,
@@ -915,7 +962,7 @@ class _DashboardViewState extends State<DashboardView> {
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF002244),
                             ),
-                            maxLines: 2, // 👈 Permitir hasta 2 líneas para evitar truncamiento visual de accesibilidad
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -981,7 +1028,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET TARJETA DE MÉTRICAS ---
   Widget _buildMetricCard({
     required IconData icon,
     required Color iconColor,
@@ -1075,7 +1121,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET ENCABEZADO DE SECCIÓN (OPTIMIZADO CON TÁCTIL > 48DP) ---
   Widget _buildSectionHeader(
     String title, {
     bool showButton = false,
@@ -1104,7 +1149,7 @@ class _DashboardViewState extends State<DashboardView> {
               onTap: onTap,
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0), // 👈 Padding ampliado para garantizar área táctil > 48dp
+                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1131,7 +1176,6 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  // --- WIDGET FILA DE ESTADO CON ONTAP (ÁREA TÁCTIL AMPLIADA > 48DP) ---
   Widget _buildStatusRow(
     Color color,
     String label,

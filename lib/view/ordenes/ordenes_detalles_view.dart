@@ -455,13 +455,15 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     );
   }
 
-  // --- DIALOGO PARA AGREGAR NUEVA FALLA (FILTRANDO SERVICIOS ACTIVOS) ---
+  // --- DIALOGO PARA AGREGAR NUEVA FALLA CON SELECCIÓN DE TRABAJADOR ---
   Future<void> _mostrarDialogoAgregarFalla(BuildContext context, Map<String, dynamic> currentData) async {
     final TextEditingController descController = TextEditingController();
     List<Map<String, dynamic>> serviciosTaller = [];
+    List<String> equipoTaller = [];
     bool isLoadingServicios = true;
     String? categoriaSeleccionada;
     double precioServicioSeleccionado = 0.0;
+    String? trabajadorSeleccionado;
 
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo(currentData);
@@ -471,25 +473,38 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           .get();
 
       if (docSnapshot.exists && docSnapshot.data() != null) {
-        final data = docSnapshot.data() as Map<String, dynamic>;
-        if (data['servicios_count'] != null && data['servicios_count'] is List) {
-          final List<dynamic> rawList = data['servicios_count'];
+        const data = {};
+        if (docSnapshot.data() != null) {
+          final rawData = docSnapshot.data() as Map<String, dynamic>;
+          
+          if (rawData['equipo'] != null && rawData['equipo'] is List) {
+            final List<dynamic> rawEquipo = rawData['equipo'];
+            equipoTaller = rawEquipo
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((m) => m['activo'] != false)
+                .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
+                .toList();
+          }
 
-          // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
-          serviciosTaller = rawList
-              .map((e) => Map<String, dynamic>.from(e))
-              .where((servicio) {
-                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
-                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
-                  return false;
-                }
-                return true;
-              })
-              .toList();
+          if (rawData['servicios_count'] != null && rawData['servicios_count'] is List) {
+            final List<dynamic> rawList = rawData['servicios_count'];
+
+            // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
+            serviciosTaller = rawList
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((servicio) {
+                  final dynamic activoVal = servicio['activo'] ?? servicio['status'];
+                  if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                    return false;
+                  }
+                  return true;
+                })
+                .toList();
+          }
         }
       }
     } catch (e) {
-      debugPrint('Error cargando servicios del taller: $e');
+      debugPrint('Error cargando servicios/equipo del taller: $e');
     } finally {
       isLoadingServicios = false;
     }
@@ -563,6 +578,30 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                               }
                             },
                           ),
+                    const SizedBox(height: 12),
+                    const Text('Asignar trabajador', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                      value: (equipoTaller.contains(trabajadorSeleccionado)) ? trabajadorSeleccionado : null,
+                      hint: const Text('Selecciona un mecánico', style: TextStyle(fontSize: 15, color: Colors.grey)),
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        isDense: true,
+                      ),
+                      isExpanded: true,
+                      items: equipoTaller.map((nombreTrabajador) {
+                        return DropdownMenuItem<String>(
+                          value: nombreTrabajador,
+                          child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setStateDialog(() {
+                          trabajadorSeleccionado = val;
+                        });
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -615,6 +654,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       descripcionTexto,
                       categoriaSeleccionada!,
                       precioServicioSeleccionado,
+                      trabajadorSeleccionado ?? 'Sin asignar',
                       currentData,
                     );
                   },
@@ -632,6 +672,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     String desc,
     String cat,
     double precio,
+    String trabajador,
     Map<String, dynamic> currentData,
   ) async {
     setState(() => _isSavingFalla = true);
@@ -641,6 +682,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         'categoria': cat,
         'precio': precio,
         'prioridad': 'media',
+        'trabajador_asignado': trabajador,
       };
 
       await FirebaseFirestore.instance
@@ -670,7 +712,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       await NotificationService.registrarNotificacion(
         tallerId: tallerId,
         titulo: 'Nueva falla agregada',
-        descripcion: 'Se añadió un nuevo servicio de "$cat" a la orden #$folio.',
+        descripcion: 'Se añadió un nuevo servicio de "$cat" con asignación a $trabajador a la orden #$folio.',
         tipo: 'falla_agregada',
         tag: 'Órdenes',
       );
@@ -1346,7 +1388,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     );
   }
 
-  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS Y UN SOLO BOTÓN "Nueva falla" AL FINAL ---
+  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS CON EL TRABAJADOR Y ESPECIALIDAD, Y UN SOLO BOTÓN "Nueva falla" AL FINAL ---
   Widget _buildFallasMultiplesListWithButton(BuildContext context, Map<String, dynamic> currentData) {
     List<dynamic> fallasMultiples = currentData['fallas_multiples'] as List<dynamic>? ?? [];
 
@@ -1358,6 +1400,26 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         'categoria': 'General',
         'precio': 0.0,
       }];
+    }
+
+    final List<dynamic> equipoTaller = currentData['equipo'] as List<dynamic>? ?? [];
+
+    String obtenerEspecialidadTrabajador(String nombreTrabajador) {
+      for (var miembro in equipoTaller) {
+        if (miembro is Map) {
+          final m = Map<String, dynamic>.from(miembro);
+          final nombreEnMapa = m['nombre']?.toString().trim() ?? '';
+          if (nombreEnMapa.toLowerCase() == nombreTrabajador.trim().toLowerCase()) {
+            if (m['especialidades'] is List && (m['especialidades'] as List).isNotEmpty) {
+              return (m['especialidades'] as List).first.toString();
+            }
+            return m['rol']?.toString() ?? 
+                   m['puesto']?.toString() ?? 
+                   'Sin especialidad';
+          }
+        }
+      }
+      return 'Sin especialidad';
     }
 
     return Column(
@@ -1386,6 +1448,17 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               final falla = fallasMultiples[index] as Map<String, dynamic>? ?? {};
               final String desc = falla['descripcion'] ?? 'Sin descripción';
               final String categoria = falla['categoria'] ?? 'General';
+              final String trabajador = falla['trabajador_asignado'] ?? 'Sin asignar';
+              
+              final String especialidad = (trabajador != 'Sin asignar' && trabajador != 'No asignado')
+                  ? obtenerEspecialidadTrabajador(trabajador)
+                  : '';
+              
+              final String asignadoConEspecialidad = trabajador == 'Sin asignar'
+                  ? 'Sin asignar'
+                  : (especialidad.isNotEmpty && especialidad != 'Sin especialidad'
+                      ? '$trabajador ($especialidad)' 
+                      : trabajador);
               
               final dynamic precioRaw = falla['precio'];
               final double precio = precioRaw is num ? precioRaw.toDouble() : 0.0;
@@ -1408,7 +1481,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Falla #${index + 1} • $categoria$precioTexto',
+                            '$categoria$precioTexto',
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1423,6 +1496,25 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                         color: Colors.black87,
                         height: 1.4,
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    // 👤 CHIP O FILA CON EL TRABAJADOR Y SU ESPECIALIDAD ENTRE PARÉNTESIS
+                    Row(
+                      children: [
+                        const Icon(Icons.person_outline, size: 16, color: Colors.blueGrey),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            'Asignado a: $asignadoConEspecialidad',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.blueGrey,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1663,6 +1755,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               ),
             ),
           ),
+          
           const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton.icon(

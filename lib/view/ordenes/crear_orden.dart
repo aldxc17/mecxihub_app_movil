@@ -7,13 +7,14 @@ import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/notification_service.dart';
 import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 
-// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (SOLO DESCRIPCIÓN Y CATEGORÍA) ---
+// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE TRABAJADOR ASIGNADO) ---
 class FallaItem {
   final TextEditingController descripcionController = TextEditingController();
   String? categoria;
   double precioServicio;
+  String? trabajadorAsignado;
 
-  FallaItem({this.categoria, this.precioServicio = 0.0});
+  FallaItem({this.categoria, this.precioServicio = 0.0, this.trabajadorAsignado});
 
   void dispose() {
     descripcionController.dispose();
@@ -56,9 +57,10 @@ class _CrearOrdenState extends State<CrearOrden> {
   final TextEditingController _fechaIngresoController = TextEditingController();
   final TextEditingController _fechaEntregaController = TextEditingController();
 
-  // --- LISTA DINÁMICA DE FALLAS Y SERVICIOS DESDE FIRESTORE ---
+  // --- LISTAS DINÁMICA DE FALLAS, SERVICIOS Y EQUIPO DESDE FIRESTORE ---
   final List<FallaItem> _fallasLista = [];
   List<Map<String, dynamic>> _serviciosTaller = [];
+  List<String> _equipoTaller = [];
   bool _isLoadingServicios = true;
 
   // Índice activo actual para el dictado por voz y control de tarjetas
@@ -86,7 +88,7 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedModelo;
   String? _selectedAnio;
   String? _selectedColor;
-  String? _selectedPrioridad; // Prioridad general en sección 8
+  String? _selectedPrioridad;
   String? _selectedEstado;
   String? _selectedMetodoPago;
 
@@ -111,12 +113,12 @@ class _CrearOrdenState extends State<CrearOrden> {
     _fechaIngresoDT = DateTime.now();
     _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
     _selectedEstado = 'Pendiente';
-    _selectedPrioridad = 'Media'; // Valor por defecto general
+    _selectedPrioridad = 'Media';
 
     _cargarServiciosTaller();
   }
 
-  // --- CARGAR SERVICIOS ACTIVOS DESDE LA COLECCIÓN 'talleres' -> 'servicios_count' ---
+  // --- CARGAR SERVICIOS Y EQUIPO ACTIVOS DESDE LA COLECCIÓN 'talleres' ---
   Future<void> _cargarServiciosTaller() async {
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo();
@@ -127,10 +129,23 @@ class _CrearOrdenState extends State<CrearOrden> {
 
       if (docSnapshot.exists && docSnapshot.data() != null) {
         final data = docSnapshot.data() as Map<String, dynamic>;
+        
+        // Cargar equipo de trabajo
+        if (data['equipo'] != null && data['equipo'] is List) {
+          final List<dynamic> rawEquipo = data['equipo'];
+          _equipoTaller = rawEquipo
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((m) {
+                final dynamic activoVal = m['activo'];
+                return activoVal != false;
+              })
+              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
+              .toList();
+        }
+
         if (data['servicios_count'] != null && data['servicios_count'] is List) {
           final List<dynamic> rawList = data['servicios_count'];
           
-          // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS QUE ESTÉN ACTIVOS (activo != false)
           final List<Map<String, dynamic>> serviciosActivos = rawList
               .map((e) => Map<String, dynamic>.from(e))
               .where((servicio) {
@@ -149,7 +164,7 @@ class _CrearOrdenState extends State<CrearOrden> {
         }
       }
     } catch (e) {
-      debugPrint('Error cargando servicios del taller: $e');
+      debugPrint('Error cargando datos del taller: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoadingServicios = false);
@@ -165,8 +180,9 @@ class _CrearOrdenState extends State<CrearOrden> {
       _fallasLista.add(FallaItem(
         categoria: null,
         precioServicio: 0.0,
+        trabajadorAsignado: null,
       ));
-      _fallaActivaIndex = _fallasLista.length - 1; // Selecciona automáticamente la nueva falla creada como activa
+      _fallaActivaIndex = _fallasLista.length - 1;
       _calcularCostoTotal();
     });
   }
@@ -188,7 +204,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
-  // --- CALCULAR COSTO TOTAL SUMANDO EL PRECIO DE CADA SERVICIO SELECCIONADO ---
   void _calcularCostoTotal() {
     double total = 0.0;
     for (var falla in _fallasLista) {
@@ -224,7 +239,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     super.dispose();
   }
 
-  // --- MÉTODOS DE DICTADO POR VOZ CONTINUO MULTICAMPO ---
   void _toggleDictado() async {
     if (_isListening) {
       _voiceService.detener();
@@ -251,7 +265,6 @@ class _CrearOrdenState extends State<CrearOrden> {
             _textoEscuchadoTemp = textoCompleto;
           });
 
-          // Interpretar comandos especiales de voz para añadir o navegar entre fallas
           _interpretarComandosVozFallas(textoCompleto);
 
           for (var cmd in comandos) {
@@ -265,18 +278,15 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
-  // Detección en tiempo real de "nueva falla" o "falla [número]"
   void _interpretarComandosVozFallas(String textoCompleto) {
     final t = textoCompleto.toLowerCase();
 
-    // 1. Comando por voz para crear una nueva tarjeta de falla
     if (t.contains('nueva falla')) {
       if (_fallasLista.isEmpty || _fallasLista.last.descripcionController.text.trim().isNotEmpty) {
         _agregarFalla();
       }
     }
 
-    // 2. Detección de selección por número de falla ("falla 1", "falla 2", etc.)
     for (int i = 1; i <= 10; i++) {
       if (t.contains('falla $i') || t.contains('falla número $i')) {
         final indiceReal = i - 1;
@@ -456,7 +466,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
-  // --- SELECCIÓN DE FECHA ESTRICTAMENTE VALIDADA ---
   Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso, {bool esFechaEntrega = false}) async {
     final DateTime hoy = DateTime.now();
     final DateTime fechaActualLimpia = DateTime(hoy.year, hoy.month, hoy.day);
@@ -591,7 +600,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
     final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
-    // 🛑 VALIDACIÓN GENERAL DE SEGURIDAD PARA EL ANTICIPO
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -636,6 +644,7 @@ class _CrearOrdenState extends State<CrearOrden> {
         'categoria': f.categoria ?? 'General',
         'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
         'precio': f.precioServicio,
+        'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar',
       }).toList();
 
       final Map<String, dynamic> nuevaOrden = {
@@ -717,7 +726,6 @@ class _CrearOrdenState extends State<CrearOrden> {
                 decoration: BoxDecoration(color: bgLight),
                 child: Column(
                   children: [
-                    // BANNER FLOTANTE DE DICTADO POR VOZ
                     if (_isListening)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
@@ -779,7 +787,6 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    // 🎙️ BOTÓN PRINCIPAL DE DICTADO POR VOZ
                                     IconButton(
                                       onPressed: _toggleDictado,
                                       icon: Icon(
@@ -1105,7 +1112,9 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                               const SizedBox(width: 6),
                                                               Expanded(
                                                                 child: DropdownButtonFormField<String>(
-                                                                  initialValue: fallaItem.categoria,
+                                                                  value: (_serviciosTaller.any((s) => s['nombre'] == fallaItem.categoria)) 
+                                                                      ? fallaItem.categoria 
+                                                                      : null,
                                                                   hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 15)),
                                                                   icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
                                                                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
@@ -1131,6 +1140,49 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                                         fallaItem.precioServicio = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
                                                                       }
                                                                       _calcularCostoTotal();
+                                                                    });
+                                                                  },
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    // ASIGNACIÓN DE TRABAJADOR
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Asignar trabajador', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        Container(
+                                                          height: 48,
+                                                          decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+                                                          padding: const EdgeInsets.only(left: 8, right: 4),
+                                                          child: Row(
+                                                            children: [
+                                                              const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                                                              const SizedBox(width: 6),
+                                                              Expanded(
+                                                                child: DropdownButtonFormField<String>(
+                                                                  value: (_equipoTaller.contains(fallaItem.trabajadorAsignado)) 
+                                                                      ? fallaItem.trabajadorAsignado 
+                                                                      : null,
+                                                                  hint: const Text('Selecciona un mecánico', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
+                                                                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                                                                  style: const TextStyle(color: Colors.black, fontSize: 15),
+                                                                  isExpanded: true,
+                                                                  items: _equipoTaller.map((nombreTrabajador) {
+                                                                    return DropdownMenuItem<String>(
+                                                                      value: nombreTrabajador,
+                                                                      child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                    );
+                                                                  }).toList(),
+                                                                  onChanged: (val) {
+                                                                    setState(() {
+                                                                      fallaItem.trabajadorAsignado = val;
                                                                     });
                                                                   },
                                                                 ),
@@ -1169,13 +1221,8 @@ class _CrearOrdenState extends State<CrearOrden> {
                               ),
                               const SizedBox(height: 16),
 
-                              // SECCIÓN 4: ANÁLISIS CON IA (ASISTENTE)
-                              _buildStepTitle('4', 'Análisis con IA (asistente)', isIa: true),
-                              _buildIaAnalysisBlock(),
-                              const SizedBox(height: 24),
-
                               // SECCIÓN 5: FECHAS Y ESTADO
-                              _buildStepTitle('5', 'Fechas y estado'),
+                              _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
                                   Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true, esFechaEntrega: false))),
@@ -1188,7 +1235,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               const SizedBox(height: 24),
 
                               // SECCIÓN 6: PRESUPUESTO
-                              _buildStepTitle('6', 'Presupuesto'),
+                              _buildStepTitle('5', 'Presupuesto'),
                               Row(
                                 children: [
                                   Expanded(
@@ -1237,7 +1284,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               const SizedBox(height: 24),
 
                               // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
-                              _buildStepTitle('7', 'Evidencias fotográficas'),
+                              _buildStepTitle('6', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
                             ],
                           ),
@@ -1351,7 +1398,7 @@ class _CrearOrdenState extends State<CrearOrden> {
               const SizedBox(width: 6),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  initialValue: currentValue,
+                  value: (items.contains(currentValue)) ? currentValue : null,
                   hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 15)),
                   icon: const Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey),
                   decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
@@ -1408,75 +1455,6 @@ class _CrearOrdenState extends State<CrearOrden> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildIaAnalysisBlock() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF7FF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.purple.shade100),
-      ),
-      child: Column(
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildIaSubColumn('Causas', Icons.blur_on, ['• ───', '• ───', '• ───'], 'Ver más'),
-              const SizedBox(width: 8),
-              _buildIaSubColumn('Checklist', Icons.check_circle_outline, ['✓ ───', '✓ ───', '✓ ───'], 'Completo', iconColor: Colors.green),
-              const SizedBox(width: 8),
-              _buildIaSubColumn('Refacciones', Icons.layers_outlined, ['⬡ ───', '⬡ ───', '⬡ ───'], 'Ver todas'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentBlue,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                elevation: 0,
-              ),
-              onPressed: () {},
-              icon: const Icon(Icons.auto_awesome, size: 14),
-              label: const Text('Analizar nuevamente con IA', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            ),
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIaSubColumn(String title, IconData icon, List<String> lines, String buttonText, {Color? iconColor}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: primaryDark), maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 6),
-            ...lines.map((line) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2.0),
-                  child: Text(line, style: TextStyle(fontSize: 13, color: iconColor ?? Colors.grey.shade300)),
-                )),
-            const SizedBox(height: 10),
-            Center(
-              child: Text(
-                buttonText,
-                style: TextStyle(fontSize: 13, color: accentBlue, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-            )
-          ],
-        ),
-      ),
     );
   }
 
