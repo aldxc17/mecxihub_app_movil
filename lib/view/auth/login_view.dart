@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,16 +24,63 @@ class _LoginViewState extends State<LoginView> {
   bool _isPasswordVisible = false;
   bool _isLoading = false;
 
+  // --- VARIABLES DE CONTROL PARA INTENTOS FALLIDOS Y BLOQUEO ---
+  int _intentosFallidos = 0;
+  bool _isBloqueado = false;
+  int _tiempoRestanteBloqueo = 0;
+  Timer? _timerBloqueo;
+  int _segundosBloqueoActual = 30;
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _timerBloqueo?.cancel();
     super.dispose();
+  }
+
+  // --- INICIAR TEMPORIZADOR DE BLOQUEO ---
+  void _iniciarBloqueo() {
+    setState(() {
+      _isBloqueado = true;
+      _tiempoRestanteBloqueo = _segundosBloqueoActual;
+    });
+
+    _timerBloqueo?.cancel();
+    _timerBloqueo = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_tiempoRestanteBloqueo > 1) {
+        setState(() {
+          _tiempoRestanteBloqueo--;
+        });
+      } else {
+        timer.cancel();
+        setState(() {
+          _isBloqueado = false;
+          _intentosFallidos = 0;
+          if (_segundosBloqueoActual < 60) {
+            _segundosBloqueoActual += 30;
+          }
+        });
+      }
+    });
   }
 
   // --- LÓGICA DE INICIO DE SESIÓN CON FIREBASE AUTHENTICATION ---
   Future<void> _iniciarSesion() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isBloqueado) return;
+    
+    // Validar si los campos están vacíos o tienen formato incorrecto
+    if (!_formKey.currentState!.validate()) {
+      final emailVal = _emailController.text.trim();
+      final passVal = _passwordController.text.trim();
+
+      if (emailVal.isEmpty && passVal.isEmpty) {
+        _mostrarSnackBar('Usuario y contraseña requeridos.', Colors.orange);
+      } else {
+        _mostrarSnackBar('Por favor, corrige los errores en el formulario.', Colors.orange);
+      }
+      return;
+    }
 
     setState(() => _isLoading = true);
 
@@ -40,7 +88,6 @@ class _LoginViewState extends State<LoginView> {
     final String inputPassword = _passwordController.text.trim();
 
     try {
-      // 1. Autenticar credenciales contra Firebase Auth
       final UserCredential userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(
         email: inputEmail,
@@ -50,12 +97,16 @@ class _LoginViewState extends State<LoginView> {
       final User? user = userCredential.user;
 
       if (user == null) {
-        if (mounted) _mostrarSnackBar('Error al autenticar el usuario.', Colors.red);
+        setState(() => _intentosFallidos++);
+        if (_intentosFallidos >= 3) {
+          _iniciarBloqueo();
+          if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Cuenta bloqueada temporalmente.', Colors.red);
+        } else {
+          if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+        }
         return;
       }
 
-      // 2. Buscar información del perfil en Firestore
-      // Se intenta buscar primero por el ID del documento igual al UID del usuario autenticado
       DocumentSnapshot userDoc = await FirebaseFirestore.instance
           .collection('usuarios')
           .doc(user.uid)
@@ -66,7 +117,6 @@ class _LoginViewState extends State<LoginView> {
       if (userDoc.exists) {
         userData = userDoc.data() as Map<String, dynamic>?;
       } else {
-        // Si el documento en Firestore tiene un ID manual (ej. 'usuarios_01'), buscamos por correo
         final QuerySnapshot userQuery = await FirebaseFirestore.instance
             .collection('usuarios')
             .where('email', isEqualTo: inputEmail)
@@ -79,13 +129,18 @@ class _LoginViewState extends State<LoginView> {
       }
 
       if (userData == null) {
-        if (mounted) _mostrarSnackBar('No se encontraron datos de perfil para este usuario.', Colors.red);
+        setState(() => _intentosFallidos++);
+        if (_intentosFallidos >= 3) {
+          _iniciarBloqueo();
+          if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Cuenta bloqueada temporalmente.', Colors.red);
+        } else {
+          if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+        }
         return;
       }
 
-      // 3. Validar si la cuenta está activa
       if (userData['activo'] == false) {
-        await FirebaseAuth.instance.signOut(); // Cerramos la sesión de auth
+        await FirebaseAuth.instance.signOut();
         if (mounted) _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
         return;
       }
@@ -97,12 +152,13 @@ class _LoginViewState extends State<LoginView> {
         return;
       }
 
-      // 4. Guardar sesión activa localmente
+      _intentosFallidos = 0;
+      _segundosBloqueoActual = 30;
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('taller_id', tallerId);
       await prefs.setBool('is_logged_in', true);
 
-      // 5. Redirigir al DashboardView
       if (mounted) {
         _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
 
@@ -113,20 +169,23 @@ class _LoginViewState extends State<LoginView> {
           ),
         );
       }
-    } on FirebaseAuthException catch (e) {
-      String mensaje = 'Error al iniciar sesión.';
+    } on FirebaseAuthException catch (_) {
+      setState(() => _intentosFallidos++);
 
-      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') {
-        mensaje = 'Correo o contraseña incorrectos.';
-      } else if (e.code == 'invalid-email') {
-        mensaje = 'El formato de correo no es válido.';
-      } else if (e.code == 'user-disabled') {
-        mensaje = 'Esta cuenta ha sido deshabilitada.';
+      const String mensaje = 'Usuario o contraseña incorrectos.';
+
+      if (_intentosFallidos >= 3) {
+        _iniciarBloqueo();
+        if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Bloqueado por $_segundosBloqueoActual segundos.', Colors.red);
+      } else {
+        if (mounted) _mostrarSnackBar(mensaje, Colors.red);
       }
-
-      if (mounted) _mostrarSnackBar(mensaje, Colors.red);
-    } catch (e) {
-      if (mounted) _mostrarSnackBar('Error de conexión: $e', Colors.red);
+    } catch (_) {
+      setState(() => _intentosFallidos++);
+      if (_intentosFallidos >= 3) {
+        _iniciarBloqueo();
+      }
+      if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -135,7 +194,7 @@ class _LoginViewState extends State<LoginView> {
   void _mostrarSnackBar(String mensaje, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(mensaje, style: const TextStyle(fontSize: 13)),
+        content: Text(mensaje, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
         backgroundColor: color,
         duration: const Duration(seconds: 3),
       ),
@@ -203,7 +262,7 @@ class _LoginViewState extends State<LoginView> {
                                 'Gestión inteligente para tu taller mecánico',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 13, // Subido de 12 a 13 sp
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                 ),
                                 textAlign: TextAlign.center,
@@ -216,52 +275,90 @@ class _LoginViewState extends State<LoginView> {
 
                         const Spacer(flex: 2),
 
+                        // --- BANNER DE ADVERTENCIA DE BLOQUEO ---
+                        if (_isBloqueado) ...[
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 20),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade900.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.redAccent),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.lock_clock, color: Colors.white, size: 20),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Bloqueado. Espera $_tiempoRestanteBloqueo s',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
                         // --- CORREO ELECTRÓNICO ---
                         _buildLabel('Correo electrónico'),
                         const SizedBox(height: 6),
-                        _buildInputField(
-                          controller: _emailController,
-                          hint: 'ejemplo@mecxihub.com',
-                          icon: Icons.email_outlined,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Ingresa tu correo';
-                            }
-                            if (!value.contains('@')) {
-                              return 'Ingresa un correo válido';
-                            }
-                            return null;
-                          },
+                        // 🛑 Propiedad enabled basada en _isBloqueado (permite abrir teclado pero no escribir)
+                        Opacity(
+                          opacity: _isBloqueado ? 0.5 : 1.0,
+                          child: _buildInputField(
+                            controller: _emailController,
+                            hint: 'ejemplo@mecxihub.com',
+                            icon: Icons.email_outlined,
+                            enabled: !_isBloqueado,
+                            keyboardType: TextInputType.emailAddress,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Usuario y contraseña requeridos.';
+                              }
+                              final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                              if (!emailRegex.hasMatch(value.trim())) {
+                                return 'Ingresa un correo válido.';
+                              }
+                              return null;
+                            },
+                          ),
                         ),
 
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 18),
 
                         // --- CONTRASEÑA ---
                         _buildLabel('Contraseña'),
                         const SizedBox(height: 6),
-                        _buildInputField(
-                          controller: _passwordController,
-                          hint: 'Ingresa tu contraseña',
-                          icon: Icons.lock_outline,
-                          isObscure: !_isPasswordVisible,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Ingresa tu contraseña';
-                            }
-                            return null;
-                          },
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _isPasswordVisible
-                                  ? Icons.visibility_off_rounded
-                                  : Icons.visibility_rounded,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                            onPressed: () {
-                              setState(() => _isPasswordVisible = !_isPasswordVisible);
+                        Opacity(
+                          opacity: _isBloqueado ? 0.5 : 1.0,
+                          child: _buildInputField(
+                            controller: _passwordController,
+                            hint: 'Ingresa tu contraseña',
+                            icon: Icons.lock_outline,
+                            enabled: !_isBloqueado,
+                            isObscure: !_isPasswordVisible,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Usuario y contraseña requeridos.';
+                              }
+                              return null;
                             },
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _isPasswordVisible
+                                    ? Icons.visibility_off_rounded
+                                    : Icons.visibility_rounded,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                              onPressed: _isBloqueado ? null : () {
+                                setState(() => _isPasswordVisible = !_isPasswordVisible);
+                              },
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -279,11 +376,9 @@ class _LoginViewState extends State<LoginView> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             GestureDetector(
-                              onTap: () async {
+                              onTap: _isBloqueado ? null : () async {
                                 final Uri url = Uri.parse('https://pub.dev/documentation/url_launcher/latest/');
-                                
                                 try {
-                                  // Forzamos la apertura externa sin depender del canLaunchUrl
                                   await launchUrl(
                                     url, 
                                     mode: LaunchMode.externalApplication,
@@ -329,14 +424,14 @@ class _LoginViewState extends State<LoginView> {
                           ),
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: accentBlue,
+                              backgroundColor: _isBloqueado ? Colors.grey : accentBlue,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               elevation: 0,
                             ),
-                            onPressed: _isLoading ? null : _iniciarSesion,
+                            onPressed: (_isLoading || _isBloqueado) ? null : _iniciarSesion,
                             child: _isLoading
                                 ? const SizedBox(
                                     height: 20,
@@ -346,10 +441,10 @@ class _LoginViewState extends State<LoginView> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text(
-                                    'Iniciar Sesión',
-                                    style: TextStyle(
-                                      fontSize: 14, // Subido a 14 sp para legibilidad de botones
+                                : Text(
+                                    _isBloqueado ? 'Bloqueado (${_tiempoRestanteBloqueo}s)' : 'Iniciar Sesión',
+                                    style: const TextStyle(
+                                      fontSize: 14,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.5,
                                     ),
@@ -376,7 +471,7 @@ class _LoginViewState extends State<LoginView> {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 13, // Estandarizado a 13 sp
+        fontSize: 13,
         color: Colors.white,
         fontWeight: FontWeight.bold,
       ),
@@ -390,51 +485,82 @@ class _LoginViewState extends State<LoginView> {
     required String hint,
     required IconData icon,
     bool isObscure = false,
+    bool enabled = true,
     Widget? suffixIcon,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25),
-          width: 1.2,
-        ),
+    return TextFormField(
+      controller: controller,
+      obscureText: isObscure,
+      keyboardType: keyboardType,
+      validator: validator,
+      enabled: enabled, // 🛑 Bloquea la escritura en el input pero permite abrir y cerrar el teclado
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextFormField(
-              controller: controller,
-              obscureText: isObscure,
-              keyboardType: keyboardType,
-              validator: validator,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13, // Subido a 13 sp para una escritura clara
-                fontWeight: FontWeight.w500,
-              ),
-              cursorColor: Colors.white,
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  fontSize: 13,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                errorStyle: const TextStyle(height: 0, fontSize: 0),
-              ),
-            ),
+      cursorColor: Colors.white,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(
+          color: Colors.white.withValues(alpha: 0.45),
+          fontSize: 13,
+        ),
+        prefixIcon: Icon(icon, size: 16, color: Colors.white),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.12),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color: Colors.white.withValues(alpha: 0.25),
+            width: 1.2,
           ),
-          if (suffixIcon != null) suffixIcon,
-        ],
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color: Colors.white.withValues(alpha: 0.25),
+            width: 1.2,
+          ),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color: Colors.white.withValues(alpha: 0.1),
+            width: 1.2,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: Color(0xFF0066FF),
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
+            width: 1.2,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
+            width: 1.5,
+          ),
+        ),
+        errorStyle: const TextStyle(
+          color: Colors.redAccent,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
