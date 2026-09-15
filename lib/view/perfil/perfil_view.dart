@@ -1,8 +1,10 @@
-import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -23,13 +25,13 @@ class PerfilView extends StatelessWidget {
     return (savedId != null && savedId.isNotEmpty) ? savedId : tallerId;
   }
 
-  // --- SELECCIONAR Y SUBIR FOTO DEL TALLER ---
+  // --- SELECCIONAR Y SUBIR FOTO DEL TALLER A FIREBASE STORAGE (CARPETA LOGO) ---
   Future<void> _subirFotoTaller(BuildContext context, ImageSource source, String idActual) async {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 35,
-      maxWidth: 600,
+      imageQuality: 70,
+      maxWidth: 800,
     );
 
     if (pickedFile == null) return;
@@ -38,7 +40,7 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Guardando foto del taller...', style: TextStyle(fontSize: 15)),
+            content: Text('Subiendo foto del taller...', style: TextStyle(fontSize: 15)),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -46,12 +48,23 @@ class PerfilView extends StatelessWidget {
       }
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
-      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$idActual/logo/perfil_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
 
       await FirebaseFirestore.instance
           .collection('talleres')
           .doc(idActual)
-          .update({'foto_url': base64Image});
+          .update({'foto_url': downloadUrl});
 
       await NotificationService.registrarNotificacion(
         tallerId: idActual,
@@ -73,7 +86,7 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al actualizar foto: $e', style: const TextStyle(fontSize: 15)),
+            content: Text('Error al subir foto: $e', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.red,
           ),
         );
@@ -81,19 +94,19 @@ class PerfilView extends StatelessWidget {
     }
   }
 
-  // --- 📸 SELECCIONAR Y SUBIR FOTO DE UN TRABAJADOR ---
+  // --- 📸 SUBIR FOTO DE UN TRABAJADOR A LA SUBCOLECCIÓN PERSONAL ---
   Future<void> _subirFotoTrabajador({
     required BuildContext context,
     required ImageSource source,
     required String tallerIdActual,
-    required int indexTrabajador,
-    required List<dynamic> equipoActual,
+    required String personaDocId,
+    required String nombreTrabajador,
   }) async {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 35,
-      maxWidth: 500,
+      imageQuality: 70,
+      maxWidth: 600,
     );
 
     if (pickedFile == null) return;
@@ -102,7 +115,7 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Guardando foto del trabajador...', style: TextStyle(fontSize: 15)),
+            content: Text('Subiendo foto del trabajador...', style: TextStyle(fontSize: 15)),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -110,47 +123,61 @@ class PerfilView extends StatelessWidget {
       }
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
-      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
 
-      List<dynamic> equipoActualizado = List.from(equipoActual);
-      if (indexTrabajador < equipoActualizado.length && equipoActualizado[indexTrabajador] is Map) {
-        Map<String, dynamic> trabajadorData = Map<String, dynamic>.from(equipoActualizado[indexTrabajador]);
-        trabajadorData['foto_url'] = base64Image;
-        equipoActualizado[indexTrabajador] = trabajadorData;
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$tallerIdActual/personal/$personaDocId${DateTime.now().millisecondsSinceEpoch}.jpg');
 
-        await FirebaseFirestore.instance
-            .collection('talleres')
-            .doc(tallerIdActual)
-            .update({'equipo': equipoActualizado});
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
 
-        final String nombreTrabajador = trabajadorData['nombre'] ?? 'integrante';
-        await NotificationService.registrarNotificacion(
-          tallerId: tallerIdActual,
-          titulo: 'Foto de trabajador actualizada',
-          descripcion: 'Se actualizó la foto de $nombreTrabajador.',
-          tipo: 'equipo_actualizado',
-          tag: 'Equipo',
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
+
+      await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdActual)
+          .collection('personal')
+          .doc(personaDocId)
+          .update({'foto_url': downloadUrl});
+
+      await NotificationService.registrarNotificacion(
+        tallerId: tallerIdActual,
+        titulo: 'Foto de trabajador actualizada',
+        descripcion: 'Se actualizó la foto de $nombreTrabajador.',
+        tipo: 'equipo_actualizado',
+        tag: 'Equipo',
+      );
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Foto del trabajador actualizada con éxito!', style: TextStyle(fontSize: 15)),
+            backgroundColor: Colors.green,
+          ),
         );
-
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('¡Foto del trabajador actualizada con éxito!', style: TextStyle(fontSize: 15)),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al actualizar foto del trabajador: $e', style: const TextStyle(fontSize: 15)),
+            content: Text('Error al subir foto del trabajador: $e', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.red,
           ),
         );
       }
     }
+  }
+
+  // --- HELPER PARA RENDERIZAR IMÁGENES (SOLO NETWORK URL) ---
+  DecorationImage? _getImageProvider(String fotoUrl) {
+    if (fotoUrl.isEmpty) return null;
+    return DecorationImage(
+      image: NetworkImage(fotoUrl),
+      fit: BoxFit.cover,
+    );
   }
 
   // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER Y RESEÑAS DINÁMICAS ---
@@ -188,7 +215,6 @@ class PerfilView extends StatelessWidget {
                     ),
                   ),
 
-                  // Encabezado con imagen del taller
                   Center(
                     child: Container(
                       width: 100,
@@ -196,17 +222,7 @@ class PerfilView extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
                         color: Colors.grey.shade200,
-                        image: fotoUrl.isNotEmpty
-                            ? (fotoUrl.startsWith('data:image')
-                                ? DecorationImage(
-                                    image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                                    fit: BoxFit.cover,
-                                  )
-                                : DecorationImage(
-                                    image: NetworkImage(fotoUrl),
-                                    fit: BoxFit.cover,
-                                  ))
-                            : null,
+                        image: _getImageProvider(fotoUrl),
                       ),
                       child: fotoUrl.isEmpty
                           ? const Icon(Icons.storefront, size: 50, color: Colors.blueGrey)
@@ -215,7 +231,6 @@ class PerfilView extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Nombre del Taller + Verificación
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -240,7 +255,6 @@ class PerfilView extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
-                  // Calificación Dinámica de las Reseñas
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -259,7 +273,6 @@ class PerfilView extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 12),
 
-                  // Detalles Completos
                   _buildModalDetalleItem(
                     Icons.description_outlined,
                     'Descripción',
@@ -323,11 +336,15 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- ➕ AGREGAR UN NUEVO TRABAJADOR EN FIRESTORE (CON RADIO BUTTONS) ---
+  // --- ➕ AGREGAR UN NUEVO TRABAJADOR A LA SUBCOLECCIÓN PERSONAL (CON VALIDACIONES) ---
   void _mostrarModalAgregarTrabajador(BuildContext context, String tallerIdActual) {
+    final GlobalKey<FormState> formKeyAgregar = GlobalKey<FormState>();
     final TextEditingController nombreController = TextEditingController();
-    final TextEditingController rolController = TextEditingController();
-    bool isAdmin = false;
+    final TextEditingController emailController = TextEditingController();
+    final TextEditingController telefonoController = TextEditingController();
+    final TextEditingController puestoController = TextEditingController();
+    final TextEditingController especialidadController = TextEditingController();
+    final TextEditingController notasController = TextEditingController();
     bool isActivo = true;
 
     showModalBottomSheet(
@@ -347,209 +364,230 @@ class PerfilView extends StatelessWidget {
                 right: 20,
                 bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    'Agregar Nuevo Trabajador',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF002244),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  TextField(
-                    controller: nombreController,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: InputDecoration(
-                      labelText: 'Nombre completo',
-                      labelStyle: const TextStyle(fontSize: 15),
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  TextField(
-                    controller: rolController,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: InputDecoration(
-                      labelText: 'Rol o Puesto (ej. Mecánico, Especialista)',
-                      labelStyle: const TextStyle(fontSize: 15),
-                      prefixIcon: const Icon(Icons.badge_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // PREGUNTA ADMIN TIPO RADIO
-                  const Text(
-                    '¿Es Administrador del taller?',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244)),
-                  ),
-                  Row(
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKeyAgregar,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
-                          value: true,
-                          groupValue: isAdmin,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (bool? value) {
-                            if (value != null) setModalState(() => isAdmin = value);
-                          },
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('No', style: TextStyle(fontSize: 14)),
-                          value: false,
-                          groupValue: isAdmin,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (bool? value) {
-                            if (value != null) setModalState(() => isAdmin = value);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  // PREGUNTA ACTIVO TIPO RADIO
-                  const Text(
-                    '¿Está activo?',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244)),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
-                          value: true,
-                          groupValue: isActivo,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (bool? value) {
-                            if (value != null) setModalState(() => isActivo = value);
-                          },
-                        ),
-                      ),
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('No', style: TextStyle(fontSize: 14)),
-                          value: false,
-                          groupValue: isActivo,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (bool? value) {
-                            if (value != null) setModalState(() => isActivo = value);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0066FF),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () async {
-                        final String nombre = nombreController.text.trim();
-                        final String rol = rolController.text.trim();
-
-                        if (nombre.isEmpty || rol.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Por favor completa todos los campos.', style: TextStyle(fontSize: 15)),
-                              backgroundColor: Colors.orange,
-                            ),
-                          );
-                          return;
-                        }
-
-                        final Map<String, dynamic> nuevoTrabajador = {
-                          'nombre': nombre,
-                          'rol': rol,
-                          'is_admin': isAdmin,
-                          'activo': isActivo,
-                          'foto_url': '',
-                        };
-
-                        try {
-                          await FirebaseFirestore.instance
-                              .collection('talleres')
-                              .doc(tallerIdActual)
-                              .update({
-                            'equipo': FieldValue.arrayUnion([nuevoTrabajador])
-                          });
-
-                          await NotificationService.registrarNotificacion(
-                            tallerId: tallerIdActual,
-                            titulo: 'Nuevo trabajador agregado',
-                            descripcion: 'Se integró a $nombre ($rol) al equipo de trabajo.',
-                            tipo: 'equipo_nuevo',
-                            tag: 'Equipo',
-                          );
-
-                          if (context.mounted) {
-                            Navigator.pop(sheetContext);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('¡Trabajador registrado con éxito!', style: TextStyle(fontSize: 15)),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Error al registrar trabajador: $e', style: const TextStyle(fontSize: 15)),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      child: const Text(
-                        'Guardar Trabajador',
+                      const Text(
+                        'Agregar Nuevo Trabajador',
                         style: TextStyle(
-                          color: Colors.white,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          color: Color(0xFF002244),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: nombreController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(
+                          labelText: 'Nombre *',
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) return 'El nombre es obligatorio';
+                          if (value.trim().length < 3) return 'Mínimo 3 caracteres';
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: puestoController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(
+                          labelText: 'Puesto / Rol',
+                          prefixIcon: const Icon(Icons.badge_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                        ),
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty && value.trim().length < 2) {
+                            return 'Puesto demasiado corto';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: especialidadController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(
+                          labelText: 'Especialidad (ej. Motor, Suspensión)',
+                          prefixIcon: const Icon(Icons.build_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: emailController,
+                        style: const TextStyle(fontSize: 15),
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(
+                          labelText: 'Correo electrónico',
+                          prefixIcon: const Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                        ),
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            if (!value.contains('@') || !value.contains('.')) {
+                              return 'Ingresa un correo electrónico válido';
+                            }
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: telefonoController,
+                        style: const TextStyle(fontSize: 15),
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        decoration: InputDecoration(
+                          labelText: 'Teléfono (10 dígitos)',
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                          counterText: '',
+                        ),
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            if (value.trim().length != 10 || int.tryParse(value.trim()) == null) {
+                              return 'Debe ser un número de 10 dígitos válido';
+                            }
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: notasController,
+                        style: const TextStyle(fontSize: 15),
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: 'Notas adicionales',
+                          prefixIcon: const Icon(Icons.note_alt_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                              value: true,
+                              groupValue: isActivo,
+                              activeColor: const Color(0xFF0066FF),
+                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('No', style: TextStyle(fontSize: 14)),
+                              value: false,
+                              groupValue: isActivo,
+                              activeColor: const Color(0xFF0066FF),
+                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0066FF),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () async {
+                            if (!formKeyAgregar.currentState!.validate()) {
+                              return;
+                            }
+
+                            try {
+                              final String personaDocId = 'persona_${DateTime.now().millisecondsSinceEpoch}';
+                              final String nowStr = DateTime.now().toString().split('.').first;
+                              final String usuarioActualUid = FirebaseAuth.instance.currentUser?.uid ?? 'sistema';
+
+                              await FirebaseFirestore.instance
+                                  .collection('talleres')
+                                  .doc(tallerIdActual)
+                                  .collection('personal')
+                                  .doc(personaDocId)
+                                  .set({
+                                'id': personaDocId,
+                                'nombre': nombreController.text.trim(),
+                                'puesto': puestoController.text.trim(),
+                                'especialidad': especialidadController.text.trim(),
+                                'email': emailController.text.trim(),
+                                'telefono': telefonoController.text.trim(),
+                                'notas': notasController.text.trim(),
+                                'activo': isActivo,
+                                'fecha_registro': nowStr,
+                                'registrado_por': usuarioActualUid,
+                                'foto_url': '',
+                              });
+
+                              await NotificationService.registrarNotificacion(
+                                tallerId: tallerIdActual,
+                                titulo: 'Nuevo trabajador agregado',
+                                descripcion: 'Se integró a ${nombreController.text.trim()} al equipo de trabajo.',
+                                tipo: 'equipo_nuevo',
+                                tag: 'Equipo',
+                              );
+
+                              if (context.mounted) {
+                                Navigator.pop(sheetContext);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('¡Trabajador registrado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Error al registrar trabajador: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Guardar Trabajador', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -558,17 +596,20 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- MODAL PARA EDITAR TRABAJADOR EXISTENTE ---
+  // --- MODAL PARA EDITAR TRABAJADOR EXISTENTE EN LA SUBCOLECCIÓN (CON VALIDACIONES) ---
   void _mostrarModalEditarTrabajador({
     required BuildContext context,
     required Map<String, dynamic> miembro,
     required String tallerIdActual,
-    required int indexTrabajador,
-    required List<dynamic> equipoActual,
+    required String personaDocId,
   }) {
+    final GlobalKey<FormState> formKeyEditar = GlobalKey<FormState>();
     final TextEditingController nombreController = TextEditingController(text: miembro['nombre'] ?? '');
-    final TextEditingController rolController = TextEditingController(text: miembro['rol'] ?? '');
-    bool isAdmin = miembro['is_admin'] == true || (miembro['rol']?.toString().toLowerCase().contains('admin') ?? false);
+    final TextEditingController emailController = TextEditingController(text: miembro['email'] ?? '');
+    final TextEditingController telefonoController = TextEditingController(text: miembro['telefono'] ?? '');
+    final TextEditingController puestoController = TextEditingController(text: miembro['puesto'] ?? miembro['rol'] ?? '');
+    final TextEditingController especialidadController = TextEditingController(text: miembro['especialidad'] ?? '');
+    final TextEditingController notasController = TextEditingController(text: miembro['notas'] ?? '');
     bool isActivo = miembro['activo'] ?? true;
 
     showModalBottomSheet(
@@ -588,171 +629,172 @@ class PerfilView extends StatelessWidget {
                 right: 20,
                 bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    'Editar Trabajador',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF002244),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  TextField(
-                    controller: nombreController,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: InputDecoration(
-                      labelText: 'Nombre completo',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  TextField(
-                    controller: rolController,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: InputDecoration(
-                      labelText: 'Rol o Puesto (ej. Mecánico, Especialista)',
-                      prefixIcon: const Icon(Icons.badge_outlined),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  const Text('¿Es Administrador del taller?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
-                  Row(
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKeyEditar,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
-                          value: true,
-                          groupValue: isAdmin,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (val) => val != null ? setModalState(() => isAdmin = val) : null,
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                         ),
                       ),
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('No', style: TextStyle(fontSize: 14)),
-                          value: false,
-                          groupValue: isAdmin,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (val) => val != null ? setModalState(() => isAdmin = val) : null,
-                        ),
+                      const Text('Editar Trabajador', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: nombreController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(labelText: 'Nombre completo *', prefixIcon: const Icon(Icons.person_outline), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) return 'El nombre es obligatorio';
+                          if (value.trim().length < 3) return 'Mínimo 3 caracteres';
+                          return null;
+                        },
                       ),
-                    ],
-                  ),
+                      const SizedBox(height: 12),
 
-                  const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Sí', style: TextStyle(fontSize: 14)),
-                          value: true,
-                          groupValue: isActivo,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
-                        ),
+                      TextFormField(
+                        controller: puestoController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(labelText: 'Puesto / Rol', prefixIcon: const Icon(Icons.badge_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
                       ),
-                      Expanded(
-                        child: RadioListTile<bool>(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('No', style: TextStyle(fontSize: 14)),
-                          value: false,
-                          groupValue: isActivo,
-                          activeColor: const Color(0xFF0066FF),
-                          onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
-                        ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: especialidadController,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: InputDecoration(labelText: 'Especialidad', prefixIcon: const Icon(Icons.build_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0066FF),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () async {
-                        final String nombre = nombreController.text.trim();
-                        final String rol = rolController.text.trim();
-
-                        if (nombre.isEmpty || rol.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Por favor completa todos los campos.', style: TextStyle(fontSize: 15)),
-                              backgroundColor: Colors.orange,
-                            ),
-                          );
-                          return;
-                        }
-
-                        try {
-                          List<dynamic> equipoActualizado = List.from(equipoActual);
-                          if (indexTrabajador < equipoActualizado.length) {
-                            Map<String, dynamic> actualizado = Map<String, dynamic>.from(equipoActualizado[indexTrabajador]);
-                            actualizado['nombre'] = nombre;
-                            actualizado['rol'] = rol;
-                            actualizado['is_admin'] = isAdmin;
-                            actualizado['activo'] = isActivo;
-                            equipoActualizado[indexTrabajador] = actualizado;
-
-                            await FirebaseFirestore.instance.collection('talleres').doc(tallerIdActual).update({
-                              'equipo': equipoActualizado,
-                            });
-
-                            await NotificationService.registrarNotificacion(
-                              tallerId: tallerIdActual,
-                              titulo: 'Trabajador actualizado',
-                              descripcion: 'Se actualizaron los datos de $nombre.',
-                              tipo: 'equipo_actualizado',
-                              tag: 'Equipo',
-                            );
-
-                            if (context.mounted) {
-                              Navigator.pop(sheetContext);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('¡Trabajador actualizado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
-                              );
+                      TextFormField(
+                        controller: emailController,
+                        style: const TextStyle(fontSize: 15),
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(labelText: 'Correo electrónico', prefixIcon: const Icon(Icons.email_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            if (!value.contains('@') || !value.contains('.')) {
+                              return 'Ingresa un correo electrónico válido';
                             }
                           }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error al actualizar: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
-                            );
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: telefonoController,
+                        style: const TextStyle(fontSize: 15),
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        decoration: InputDecoration(labelText: 'Teléfono', prefixIcon: const Icon(Icons.phone_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true, counterText: ''),
+                        validator: (value) {
+                          if (value != null && value.trim().isNotEmpty) {
+                            if (value.trim().length != 10 || int.tryParse(value.trim()) == null) {
+                              return 'Debe ser un número de 10 dígitos válido';
+                            }
                           }
-                        }
-                      },
-                      child: const Text('Guardar Cambios', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                    ),
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      TextFormField(
+                        controller: notasController,
+                        style: const TextStyle(fontSize: 15),
+                        maxLines: 2,
+                        decoration: InputDecoration(labelText: 'Notas adicionales', prefixIcon: const Icon(Icons.note_alt_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                      ),
+                      const SizedBox(height: 12),
+
+                      const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                              value: true,
+                              groupValue: isActivo,
+                              activeColor: const Color(0xFF0066FF),
+                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('No', style: TextStyle(fontSize: 14)),
+                              value: false,
+                              groupValue: isActivo,
+                              activeColor: const Color(0xFF0066FF),
+                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0066FF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                          onPressed: () async {
+                            if (!formKeyEditar.currentState!.validate()) {
+                              return;
+                            }
+
+                            try {
+                              await FirebaseFirestore.instance
+                                  .collection('talleres')
+                                  .doc(tallerIdActual)
+                                  .collection('personal')
+                                  .doc(personaDocId)
+                                  .update({
+                                'nombre': nombreController.text.trim(),
+                                'puesto': puestoController.text.trim(),
+                                'especialidad': especialidadController.text.trim(),
+                                'email': emailController.text.trim(),
+                                'telefono': telefonoController.text.trim(),
+                                'notas': notasController.text.trim(),
+                                'activo': isActivo,
+                              });
+
+                              await NotificationService.registrarNotificacion(
+                                tallerId: tallerIdActual,
+                                titulo: 'Trabajador actualizado',
+                                descripcion: 'Se actualizaron los datos de ${nombreController.text.trim()}.',
+                                tipo: 'equipo_actualizado',
+                                tag: 'Equipo',
+                              );
+
+                              if (context.mounted) {
+                                Navigator.pop(sheetContext);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('¡Trabajador actualizado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Error al actualizar: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Guardar Cambios', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -765,28 +807,19 @@ class PerfilView extends StatelessWidget {
   void _mostrarOpcionesFotoTrabajador({
     required BuildContext context,
     required String tallerIdActual,
-    required int indexTrabajador,
-    required List<dynamic> equipoActual,
+    required String personaDocId,
+    required String nombreTrabajador,
   }) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Foto del Trabajador',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF002244),
-                ),
-              ),
+              const Text('Foto del Trabajador', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
@@ -797,8 +830,8 @@ class PerfilView extends StatelessWidget {
                     context: context,
                     source: ImageSource.camera,
                     tallerIdActual: tallerIdActual,
-                    indexTrabajador: indexTrabajador,
-                    equipoActual: equipoActual,
+                    personaDocId: personaDocId,
+                    nombreTrabajador: nombreTrabajador,
                   );
                 },
               ),
@@ -811,8 +844,8 @@ class PerfilView extends StatelessWidget {
                     context: context,
                     source: ImageSource.gallery,
                     tallerIdActual: tallerIdActual,
-                    indexTrabajador: indexTrabajador,
-                    equipoActual: equipoActual,
+                    personaDocId: personaDocId,
+                    nombreTrabajador: nombreTrabajador,
                   );
                 },
               ),
@@ -827,23 +860,14 @@ class PerfilView extends StatelessWidget {
   void _mostrarOpcionesFoto(BuildContext context, String idActual) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Seleccionar Foto del Taller',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF002244),
-                ),
-              ),
+              const Text('Seleccionar Foto del Taller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
@@ -874,9 +898,7 @@ class PerfilView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (modalContext) {
         return DraggableScrollableSheet(
           initialChildSize: 0.6,
@@ -894,10 +916,7 @@ class PerfilView extends StatelessWidget {
                       width: 40,
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
                   Row(
@@ -906,11 +925,7 @@ class PerfilView extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Servicios del taller (${serviciosList.length})',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF002244),
-                          ),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -925,12 +940,7 @@ class PerfilView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Expanded(
                     child: serviciosList.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'No hay servicios registrados en este taller.',
-                              style: TextStyle(color: Colors.grey, fontSize: 15),
-                            ),
-                          )
+                        ? const Center(child: Text('No hay servicios registrados en este taller.', style: TextStyle(color: Colors.grey, fontSize: 15)))
                         : ListView.separated(
                             controller: controller,
                             itemCount: serviciosList.length,
@@ -948,55 +958,20 @@ class PerfilView extends StatelessWidget {
                                 contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                                 leading: const CircleAvatar(
                                   backgroundColor: Color(0xFFE8F0FE),
-                                  child: Icon(
-                                    Icons.build_circle_outlined,
-                                    color: Color(0xFF0066FF),
-                                    size: 24,
-                                  ),
+                                  child: Icon(Icons.build_circle_outlined, color: Color(0xFF0066FF), size: 24),
                                 ),
-                                title: Text(
-                                  nombre,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: Color(0xFF002244),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Text(
-                                  desc,
-                                  style: const TextStyle(fontSize: 14, color: Colors.black54),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                title: Text(nombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF002244)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                subtitle: Text(desc, style: const TextStyle(fontSize: 14, color: Colors.black54), maxLines: 2, overflow: TextOverflow.ellipsis),
                                 trailing: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    Text(
-                                      '\$$precio',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                        color: Colors.green,
-                                      ),
-                                    ),
+                                    Text('\$$precio', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.green)),
                                     const SizedBox(height: 2),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: activo ? Colors.green.shade50 : Colors.red.shade50,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        activo ? 'Disponible' : 'Inactivo',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: activo ? Colors.green : Colors.red,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                      decoration: BoxDecoration(color: activo ? Colors.green.shade50 : Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
+                                      child: Text(activo ? 'Disponible' : 'Inactivo', style: TextStyle(fontSize: 12, color: activo ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
                                     )
                                   ],
                                 ),
@@ -1018,21 +993,21 @@ class PerfilView extends StatelessWidget {
     required BuildContext context,
     required Map<String, dynamic> miembro,
     required String tallerIdActual,
-    required int indexTrabajador,
-    required List<dynamic> equipoActual,
+    required String personaDocId,
   }) {
     final String nombre = miembro['nombre'] ?? 'Sin Nombre';
-    final String rol = miembro['rol'] ?? 'Mecánico';
-    final bool isAdmin = miembro['is_admin'] == true || rol.toLowerCase().contains('admin');
+    final String puesto = miembro['puesto'] ?? miembro['rol'] ?? 'Mecánico';
+    final String especialidad = miembro['especialidad'] ?? '';
+    final String email = miembro['email'] ?? '';
+    final String telefono = miembro['telefono'] ?? '';
+    final String notas = miembro['notas'] ?? '';
     final bool isActivo = miembro['activo'] ?? true;
     final String fotoUrl = miembro['foto_url'] ?? '';
 
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(24),
@@ -1043,10 +1018,7 @@ class PerfilView extends StatelessWidget {
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
               ),
 
               GestureDetector(
@@ -1055,8 +1027,8 @@ class PerfilView extends StatelessWidget {
                   _mostrarOpcionesFotoTrabajador(
                     context: context,
                     tallerIdActual: tallerIdActual,
-                    indexTrabajador: indexTrabajador,
-                    equipoActual: equipoActual,
+                    personaDocId: personaDocId,
+                    nombreTrabajador: nombre,
                   );
                 },
                 child: Stack(
@@ -1067,23 +1039,9 @@ class PerfilView extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: const Color(0xFFE8F0FE),
-                        image: fotoUrl.isNotEmpty
-                            ? (fotoUrl.startsWith('data:image')
-                                ? DecorationImage(
-                                    image: MemoryImage(
-                                      base64Decode(fotoUrl.split(',').last),
-                                    ),
-                                    fit: BoxFit.cover,
-                                  )
-                                : DecorationImage(
-                                    image: NetworkImage(fotoUrl),
-                                    fit: BoxFit.cover,
-                                  ))
-                            : null,
+                        image: _getImageProvider(fotoUrl),
                       ),
-                      child: fotoUrl.isEmpty
-                          ? const Icon(Icons.person, size: 48, color: Color(0xFF0066FF))
-                          : null,
+                      child: fotoUrl.isEmpty ? const Icon(Icons.person, size: 48, color: Color(0xFF0066FF)) : null,
                     ),
                     Positioned(
                       bottom: 0,
@@ -1099,30 +1057,25 @@ class PerfilView extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              Text(
-                nombre,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF002244),
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 6),
-
-              Text(
-                rol,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black54,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text(nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244)), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(puesto, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black54), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (especialidad.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text('Especialidad: $especialidad', style: const TextStyle(fontSize: 13, color: Colors.blueGrey), textAlign: TextAlign.center),
+              ],
+              if (email.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(email, style: const TextStyle(fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
+              ],
+              if (telefono.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(telefono, style: const TextStyle(fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
+              ],
+              if (notas.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Notas: $notas', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.black45), textAlign: TextAlign.center),
+              ],
               const SizedBox(height: 12),
 
               Row(
@@ -1131,50 +1084,11 @@ class PerfilView extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isAdmin ? const Color(0xFFE8F0FE) : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isAdmin ? Colors.blue.shade200 : Colors.grey.shade300,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isAdmin ? Icons.admin_panel_settings : Icons.badge_outlined,
-                          size: 14,
-                          color: isAdmin ? Colors.blue : Colors.grey.shade700,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isAdmin ? 'Admin' : 'Equipo',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isAdmin ? Colors.blue : Colors.grey.shade700,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
                       color: isActivo ? Colors.green.shade50 : Colors.red.shade50,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isActivo ? Colors.green.shade200 : Colors.red.shade200,
-                      ),
+                      border: Border.all(color: isActivo ? Colors.green.shade200 : Colors.red.shade200),
                     ),
-                    child: Text(
-                      isActivo ? 'Activo' : 'Inactivo',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isActivo ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: Text(isActivo ? 'Activo' : 'Inactivo', style: TextStyle(fontSize: 12, color: isActivo ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -1189,8 +1103,7 @@ class PerfilView extends StatelessWidget {
                       context: context,
                       miembro: miembro,
                       tallerIdActual: tallerIdActual,
-                      indexTrabajador: indexTrabajador,
-                      equipoActual: equipoActual,
+                      personaDocId: personaDocId,
                     );
                   },
                   icon: const Icon(Icons.edit_outlined, size: 18),
@@ -1332,7 +1245,7 @@ class PerfilView extends StatelessWidget {
                                     _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark),
                                     const SizedBox(height: 14),
 
-                                    _buildEquipoCard(context, tallerData, targetTallerId, accentBlue, primaryDark),
+                                    _buildEquipoSubcollectionCard(context, targetTallerId, accentBlue, primaryDark),
                                     const SizedBox(height: 14),
 
                                     _buildPlanCard(tallerData, accentBlue),
@@ -1393,19 +1306,7 @@ class PerfilView extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.grey.shade200,
                     borderRadius: BorderRadius.circular(12),
-                    image: fotoUrl.isNotEmpty
-                        ? (fotoUrl.startsWith('data:image')
-                            ? DecorationImage(
-                                image: MemoryImage(
-                                  base64Decode(fotoUrl.split(',').last),
-                                ),
-                                fit: BoxFit.cover,
-                              )
-                            : DecorationImage(
-                                image: NetworkImage(fotoUrl),
-                                fit: BoxFit.cover,
-                              ))
-                        : null,
+                    image: _getImageProvider(fotoUrl),
                   ),
                   child: fotoUrl.isEmpty
                       ? const Icon(
@@ -1618,16 +1519,13 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- SECCIÓN DINÁMICA: EQUIPO DE TRABAJO ---
-  Widget _buildEquipoCard(
+  // --- 🛑 SECCIÓN EQUIPO DE TRABAJO USANDO STREAMBUILDER DE LA SUBCOLECCIÓN 'personal' ---
+  Widget _buildEquipoSubcollectionCard(
     BuildContext context, 
-    Map<String, dynamic> tallerData, 
     String tallerIdActual,
     Color accentBlue, 
     Color primaryDark,
   ) {
-    final List<dynamic> equipoList = tallerData['equipo'] as List<dynamic>? ?? [];
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
@@ -1649,71 +1547,84 @@ class PerfilView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              double itemWidth = (constraints.maxWidth - 24) / 4; 
-              if (itemWidth < 70) itemWidth = 70;
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('talleres')
+                .doc(tallerIdActual)
+                .collection('personal')
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator()));
+              }
 
-              return Wrap(
-                spacing: 8,
-                runSpacing: 14,
-                alignment: WrapAlignment.start,
-                children: [
-                  ...List.generate(equipoList.length, (index) {
-                    final miembro = equipoList[index];
-                    if (miembro is! Map) return const SizedBox.shrink();
-                    final Map<String, dynamic> dataMiembro = Map<String, dynamic>.from(miembro);
-                    final String nombre = dataMiembro['nombre'] ?? 'Sin Nombre';
-                    final String rol = dataMiembro['rol'] ?? 'Mecánico';
-                    final bool isAdmin = dataMiembro['is_admin'] == true || rol.toLowerCase().contains('admin');
-                    final bool isActivo = dataMiembro['activo'] ?? true;
-                    final String fotoUrl = dataMiembro['foto_url'] ?? '';
+              final docs = snapshot.hasData ? snapshot.data!.docs : [];
 
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _mostrarDetalleMiembro(
-                        context: context, 
-                        miembro: dataMiembro,
-                        tallerIdActual: tallerIdActual,
-                        indexTrabajador: index,
-                        equipoActual: equipoList,
-                      ),
-                      child: SizedBox(
-                        width: itemWidth,
-                        child: _buildMiembroAvatar(nombre, rol, isAdmin, isActivo, fotoUrl),
-                      ),
-                    );
-                  }),
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  double itemWidth = (constraints.maxWidth - 24) / 4; 
+                  if (itemWidth < 70) itemWidth = 70;
 
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => _mostrarModalAgregarTrabajador(context, tallerIdActual),
-                    child: SizedBox(
-                      width: itemWidth,
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 24,
-                            backgroundColor: const Color(0xFFE8F0FE),
-                            child: Icon(Icons.add, color: accentBlue, size: 22),
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 14,
+                    alignment: WrapAlignment.start,
+                    children: [
+                      ...List.generate(docs.length, (index) {
+                        final doc = docs[index];
+                        final dataMiembro = doc.data() as Map<String, dynamic>;
+                        final String personaDocId = doc.id;
+                        final String nombre = dataMiembro['nombre'] ?? 'Sin Nombre';
+                        final String puesto = dataMiembro['puesto'] ?? dataMiembro['rol'] ?? 'Mecánico';
+                        final bool isActivo = dataMiembro['activo'] ?? true;
+                        final String fotoUrl = dataMiembro['foto_url'] ?? '';
+
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _mostrarDetalleMiembro(
+                            context: context, 
+                            miembro: dataMiembro,
+                            tallerIdActual: tallerIdActual,
+                            personaDocId: personaDocId,
                           ),
-                          const SizedBox(height: 6),
-                          const Text('Agregar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          const Text('mecánico', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ],
+                          child: SizedBox(
+                            width: itemWidth,
+                            child: _buildMiembroAvatar(nombre, puesto, isActivo, fotoUrl),
+                          ),
+                        );
+                      }),
+
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _mostrarModalAgregarTrabajador(context, tallerIdActual),
+                        child: SizedBox(
+                          width: itemWidth,
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor: const Color(0xFFE8F0FE),
+                                child: Icon(Icons.add, color: accentBlue, size: 22),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text('Agregar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              const Text('personal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               );
             },
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildMiembroAvatar(String nombre, String rol, bool isAdmin, bool isActivo, String fotoUrl) {
+  Widget _buildMiembroAvatar(String nombre, String puesto, bool isActivo, String fotoUrl) {
     return Column(
       children: [
         Stack(
@@ -1724,21 +1635,9 @@ class PerfilView extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.grey.shade200,
-                image: fotoUrl.isNotEmpty
-                    ? (fotoUrl.startsWith('data:image')
-                        ? DecorationImage(
-                            image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                            fit: BoxFit.cover,
-                          )
-                        : DecorationImage(
-                            image: NetworkImage(fotoUrl),
-                            fit: BoxFit.cover,
-                          ))
-                    : null,
+                image: _getImageProvider(fotoUrl),
               ),
-              child: fotoUrl.isEmpty
-                  ? const Icon(Icons.person, color: Colors.grey, size: 26)
-                  : null,
+              child: fotoUrl.isEmpty ? const Icon(Icons.person, color: Colors.grey, size: 26) : null,
             ),
             Positioned(
               bottom: 0,
@@ -1756,27 +1655,17 @@ class PerfilView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Text(
-          nombre,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-        ),
+        Text(nombre, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
         const SizedBox(height: 2),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           decoration: BoxDecoration(
-            color: isAdmin ? const Color(0xFFE8F0FE) : Colors.grey.shade100,
+            color: Colors.grey.shade100,
             borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
-            rol,
-            style: TextStyle(
-              fontSize: 10,
-              color: isAdmin ? Colors.blue : Colors.grey.shade700,
-              fontWeight: FontWeight.bold,
-            ),
+            puesto,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade700, fontWeight: FontWeight.bold),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,

@@ -1,11 +1,13 @@
 //import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-//import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/view/ordenes/editar_orden.dart';
+import 'package:mecxihub_app_movil/view/ordenes/reporte_orden_view.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/notification_service.dart';
@@ -36,6 +38,12 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       return tallerIdDirecto;
     }
     return widget.orden['taller_id']?.toString() ?? 'taller_01';
+  }
+
+  // --- VERIFICAR SI LA ORDEN ESTÁ CANCELADA ---
+  bool _esOrdenCancelada(Map<String, dynamic> currentData) {
+    final String estatus = (currentData['estado'] ?? currentData['status'] ?? 'Pendiente').toString().toLowerCase();
+    return estatus == 'cancelado' || estatus == 'cancelada';
   }
 
   // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE Y NOTIFICAR ---
@@ -83,13 +91,23 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     }
   }
 
-  // --- SUBIR FOTO A FIRESTORE COMO BASE64 Y NOTIFICAR ---
+  // --- SUBIR FOTO DE VEHÍCULO A FIREBASE STORAGE ---
   Future<void> _subirFotoVehiculo(BuildContext context, ImageSource source, Map<String, dynamic> currentData) async {
+    if (_esOrdenCancelada(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se puede modificar la foto: la orden está cancelada.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 35,
-      maxWidth: 600,
+      imageQuality: 70,
+      maxWidth: 800,
     );
 
     if (pickedFile == null) return;
@@ -98,7 +116,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Procesando imagen...', style: TextStyle(fontSize: 15)),
+            content: Text('Subiendo foto del vehículo...', style: TextStyle(fontSize: 15)),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -106,16 +124,27 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       }
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
-      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$tallerId/ordenes/${widget.docId}/vehiculo_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
 
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
           .doc(widget.docId)
           .update({
-        'vehiculo.foto_url': base64Image,
+        'vehiculo.foto_url': downloadUrl,
       });
 
-      final String tallerId = await _getTallerIdEfectivo(currentData);
       final String folio = currentData['folio']?.toString() ?? widget.docId;
       final Map<String, dynamic>? vehiculo = currentData['vehiculo'] as Map<String, dynamic>?;
       final String vehiculoInfo = '${vehiculo?['marca'] ?? ''} ${vehiculo?['modelo'] ?? ''}'.trim();
@@ -140,7 +169,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar la imagen: $e', style: const TextStyle(fontSize: 15)),
+            content: Text('Error al subir la imagen: $e', style: const TextStyle(fontSize: 15)),
             backgroundColor: Colors.red,
           ),
         );
@@ -148,13 +177,23 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     }
   }
 
-  // --- SUBIR FOTO A EVIDENCIAS Y NOTIFICAR ---
+  // --- SUBIR FOTO DE EVIDENCIA A FIREBASE STORAGE ---
   Future<void> _subirFotoEvidencia(BuildContext context, ImageSource source, Map<String, dynamic> currentData) async {
+    if (_esOrdenCancelada(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pueden agregar evidencias: la orden está cancelada.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 35,
-      maxWidth: 600,
+      imageQuality: 70,
+      maxWidth: 800,
     );
 
     if (pickedFile == null) return;
@@ -163,7 +202,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Guardando evidencia...', style: TextStyle(fontSize: 15)),
+            content: Text('Subiendo evidencia...', style: TextStyle(fontSize: 15)),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -171,16 +210,27 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       }
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
-      final String base64Image = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$tallerId/ordenes/${widget.docId}/evidencias/evidencia_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
 
       await FirebaseFirestore.instance
           .collection('ordenes_trabajo')
           .doc(widget.docId)
           .update({
-        'evidencias': FieldValue.arrayUnion([base64Image]),
+        'evidencias': FieldValue.arrayUnion([downloadUrl]),
       });
 
-      final String tallerId = await _getTallerIdEfectivo(currentData);
       final String folio = currentData['folio']?.toString() ?? widget.docId;
 
       await NotificationService.registrarNotificacion(
@@ -213,6 +263,16 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
 
   // --- MODAL PARA SELECCIONAR ORIGEN DE LA EVIDENCIA ---
   void _mostrarOpcionesEvidencia(BuildContext context, Map<String, dynamic> currentData) {
+    if (_esOrdenCancelada(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acción no permitida: la orden está cancelada.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -254,6 +314,16 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
 
   // --- MODAL PARA ELEGIR CÁMARA O GALERÍA (FOTO VEHÍCULO) ---
   void _mostrarOpcionesFoto(BuildContext context, Map<String, dynamic> currentData) {
+    if (_esOrdenCancelada(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acción no permitida: la orden está cancelada.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -457,6 +527,16 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
 
   // --- DIALOGO PARA AGREGAR NUEVA FALLA CON SELECCIÓN DE TRABAJADOR ---
   Future<void> _mostrarDialogoAgregarFalla(BuildContext context, Map<String, dynamic> currentData) async {
+    if (_esOrdenCancelada(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acción no permitida: la orden está cancelada.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     final TextEditingController descController = TextEditingController();
     List<Map<String, dynamic>> serviciosTaller = [];
     List<String> equipoTaller = [];
@@ -473,34 +553,31 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           .get();
 
       if (docSnapshot.exists && docSnapshot.data() != null) {
-        const data = {};
-        if (docSnapshot.data() != null) {
-          final rawData = docSnapshot.data() as Map<String, dynamic>;
-          
-          if (rawData['equipo'] != null && rawData['equipo'] is List) {
-            final List<dynamic> rawEquipo = rawData['equipo'];
-            equipoTaller = rawEquipo
-                .map((e) => Map<String, dynamic>.from(e))
-                .where((m) => m['activo'] != false)
-                .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
-                .toList();
-          }
+        final rawData = docSnapshot.data() as Map<String, dynamic>;
+        
+        if (rawData['equipo'] != null && rawData['equipo'] is List) {
+          final List<dynamic> rawEquipo = rawData['equipo'];
+          equipoTaller = rawEquipo
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((m) => m['activo'] != false)
+              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
+              .toList();
+        }
 
-          if (rawData['servicios_count'] != null && rawData['servicios_count'] is List) {
-            final List<dynamic> rawList = rawData['servicios_count'];
+        if (rawData['servicios_count'] != null && rawData['servicios_count'] is List) {
+          final List<dynamic> rawList = rawData['servicios_count'];
 
-            // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
-            serviciosTaller = rawList
-                .map((e) => Map<String, dynamic>.from(e))
-                .where((servicio) {
-                  final dynamic activoVal = servicio['activo'] ?? servicio['status'];
-                  if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
-                    return false;
-                  }
-                  return true;
-                })
-                .toList();
-          }
+          // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
+          serviciosTaller = rawList
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((servicio) {
+                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
+                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                  return false;
+                }
+                return true;
+              })
+              .toList();
         }
       }
     } catch (e) {
@@ -675,6 +752,8 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     String trabajador,
     Map<String, dynamic> currentData,
   ) async {
+    if (_esOrdenCancelada(currentData)) return;
+
     setState(() => _isSavingFalla = true);
     try {
       final nuevaFalla = {
@@ -939,7 +1018,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                   Icons.chat_bubble_outline,
                                   'Falla reportada por el cliente',
                                 ),
-                                _buildFallasMultiplesListWithButton(context, currentData),
+                                _buildFallasMultiplesListWithButton(context, currentData, status),
                                 const SizedBox(height: 14),
 
                                 // 5. SECCIÓN: EVIDENCIAS
@@ -970,12 +1049,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                           ),
                         ),
 
-                        // BARRA DE ACCIONES FIJA INFERIOR
+                        // BARRA DE ACCIONES FIJA INFERIOR (CON BOTÓN DE NAVEGACIÓN A REPORTE/IMPRESIÓN)
                         _buildBottomActionButtons(
                           context,
                           accentBlue,
                           primaryDark,
                           currentData,
+                          status,
                         ),
                       ],
                     );
@@ -1316,15 +1396,10 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                     color: Colors.grey.shade100,
                     borderRadius: BorderRadius.circular(10),
                     image: fotoUrl != null && fotoUrl.isNotEmpty
-                        ? (fotoUrl.startsWith('data:image')
-                            ? DecorationImage(
-                                image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                                fit: BoxFit.cover,
-                              )
-                            : DecorationImage(
-                                image: NetworkImage(fotoUrl),
-                                fit: BoxFit.cover,
-                              ))
+                        ? DecorationImage(
+                            image: NetworkImage(fotoUrl),
+                            fit: BoxFit.cover,
+                          )
                         : null,
                   ),
                   child: fotoUrl == null || fotoUrl.isEmpty
@@ -1388,8 +1463,8 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     );
   }
 
-  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS CON EL TRABAJADOR Y ESPECIALIDAD, Y UN SOLO BOTÓN "Nueva falla" AL FINAL ---
-  Widget _buildFallasMultiplesListWithButton(BuildContext context, Map<String, dynamic> currentData) {
+  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS Y BLOQUEA "Nueva falla" SI ESTá EN REPARACIÓN O CANCELADA ---
+  Widget _buildFallasMultiplesListWithButton(BuildContext context, Map<String, dynamic> currentData, String currentStatus) {
     List<dynamic> fallasMultiples = currentData['fallas_multiples'] as List<dynamic>? ?? [];
 
     if (fallasMultiples.isEmpty && currentData['falla'] != null) {
@@ -1421,6 +1496,9 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       }
       return 'Sin especialidad';
     }
+
+    final bool enReparacion = currentStatus.toLowerCase() == 'en reparación';
+    final bool cancelada = _esOrdenCancelada(currentData);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1498,7 +1576,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    // 👤 CHIP O FILA CON EL TRABAJADOR Y SU ESPECIALIDAD ENTRE PARÉNTESIS
                     Row(
                       children: [
                         const Icon(Icons.person_outline, size: 16, color: Colors.blueGrey),
@@ -1523,11 +1600,37 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           ),
         const SizedBox(height: 4),
         TextButton.icon(
-          onPressed: () => _mostrarDialogoAgregarFalla(context, currentData),
-          icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF0066FF)),
-          label: const Text(
+          onPressed: () {
+            if (cancelada) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('No se pueden agregar fallas porque la orden está cancelada.', style: TextStyle(fontSize: 15)),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            } else if (enReparacion) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('No se pueden agregar nuevas fallas porque la orden está en reparación.', style: TextStyle(fontSize: 15)),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            } else {
+              _mostrarDialogoAgregarFalla(context, currentData);
+            }
+          },
+          icon: Icon(
+            (enReparacion || cancelada) ? Icons.lock_outline : Icons.add_circle_outline,
+            size: 18,
+            color: (enReparacion || cancelada) ? Colors.grey : const Color(0xFF0066FF),
+          ),
+          label: Text(
             'Nueva falla',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: (enReparacion || cancelada) ? Colors.grey : const Color(0xFF0066FF),
+            ),
           ),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1560,15 +1663,10 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               decoration: BoxDecoration(
                 color: Colors.grey.shade200,
                 borderRadius: BorderRadius.circular(12),
-                image: fotoUrl.startsWith('data:image')
-                    ? DecorationImage(
-                        image: MemoryImage(base64Decode(fotoUrl.split(',').last)),
-                        fit: BoxFit.cover,
-                      )
-                    : DecorationImage(
-                        image: NetworkImage(fotoUrl),
-                        fit: BoxFit.cover,
-                      ),
+                image: DecorationImage(
+                  image: NetworkImage(fotoUrl),
+                  fit: BoxFit.cover,
+                ),
               ),
             );
           }
@@ -1721,7 +1819,11 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     Color accentBlue,
     Color primaryDark,
     Map<String, dynamic> currentData,
+    String currentStatus,
   ) {
+    final bool enReparacion = currentStatus.toLowerCase() == 'en reparación';
+    final bool cancelada = _esOrdenCancelada(currentData);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -1747,7 +1849,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
-              onPressed: () => _mostrarDialogoEstatus(context, currentData),
+              onPressed: cancelada ? null : () => _mostrarDialogoEstatus(context, currentData),
               icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
               label: const Text(
                 'Actualizar Estatus',
@@ -1760,7 +1862,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           Expanded(
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryDark,
+                backgroundColor: cancelada ? Colors.grey : primaryDark,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1769,21 +1871,74 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                 elevation: 0,
               ),
               onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => EditarOrden(
-                      docId: widget.docId,
-                      datosOrden: currentData,
+                if (cancelada) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Acción no permitida: la orden está cancelada', style: TextStyle(fontSize: 15)),
+                      backgroundColor: Colors.red,
                     ),
-                  ),
-                );
+                  );
+                } else if (enReparacion) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Acción no permitida: la orden ya está en reparación', style: TextStyle(fontSize: 15)),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => EditarOrden(
+                        docId: widget.docId,
+                        datosOrden: currentData,
+                      ),
+                    ),
+                  );
+                }
               },
-              icon: const Icon(Icons.edit, size: 18),
+              icon: Icon((enReparacion || cancelada) ? Icons.lock_outline : Icons.edit, size: 18),
               label: const Text(
                 'Editar Orden',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // 🖨️ BOTÓN DE REPORTE/IMPRESIÓN QUE NAVEGA A LA VISTA DEDICADA
+          Tooltip(
+            message: cancelada ? 'Acción no disponible (Orden cancelada)' : 'Ver / Imprimir Reporte',
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: cancelada ? Colors.grey : Colors.teal.shade700,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                elevation: 0,
+              ),
+              onPressed: () {
+                if (cancelada) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Acción no disponible: no se puede generar reporte de una orden cancelada', style: TextStyle(fontSize: 15)),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ReporteOrdenView(
+                        docId: widget.docId,
+                        datosOrden: currentData,
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: const Icon(Icons.print_outlined, size: 20, color: Colors.white),
             ),
           ),
         ],

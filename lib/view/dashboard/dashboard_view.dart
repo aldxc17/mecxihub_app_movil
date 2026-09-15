@@ -87,7 +87,9 @@ class _DashboardViewState extends State<DashboardView> {
       final DateTime ahora = DateTime.now();
       final Duration diferencia = ahora.difference(dt);
 
-      if (dt.day == ahora.day && dt.month == ahora.month && dt.year == ahora.year) {
+      if (dt.day == ahora.day &&
+          dt.month == ahora.month &&
+          dt.year == ahora.year) {
         return 'Hoy';
       } else if (diferencia.inDays == 1) {
         return 'Ayer';
@@ -118,7 +120,10 @@ class _DashboardViewState extends State<DashboardView> {
       if (diferencia.inHours >= 24) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Ya pasaron más de 24 horas; la respuesta ya no se puede editar.', style: TextStyle(fontSize: 15)),
+            content: Text(
+              'Ya pasaron más de 24 horas; la respuesta ya no se puede editar.',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.orange,
             duration: Duration(seconds: 3),
           ),
@@ -127,8 +132,9 @@ class _DashboardViewState extends State<DashboardView> {
       }
     }
 
-    final TextEditingController respuestaController =
-        TextEditingController(text: respuestaExistente ?? '');
+    final TextEditingController respuestaController = TextEditingController(
+      text: respuestaExistente ?? '',
+    );
     bool isSaving = false;
 
     showModalBottomSheet(
@@ -166,7 +172,10 @@ class _DashboardViewState extends State<DashboardView> {
 
                   Row(
                     children: [
-                      const Icon(Icons.mode_comment_outlined, color: Color(0xFF0066FF)),
+                      const Icon(
+                        Icons.mode_comment_outlined,
+                        color: Color(0xFF0066FF),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -193,7 +202,10 @@ class _DashboardViewState extends State<DashboardView> {
                     style: const TextStyle(fontSize: 15),
                     decoration: InputDecoration(
                       hintText: 'Escribe tu respuesta pública como taller...',
-                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 15,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(color: Colors.grey.shade300),
@@ -221,13 +233,17 @@ class _DashboardViewState extends State<DashboardView> {
                       onPressed: isSaving
                           ? null
                           : () async {
-                              final String textoRespuesta =
-                                  respuestaController.text.trim();
+                              final String textoRespuesta = respuestaController
+                                  .text
+                                  .trim();
 
                               if (textoRespuesta.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Por favor escribe un mensaje.', style: TextStyle(fontSize: 15)),
+                                    content: Text(
+                                      'Por favor escribe un mensaje.',
+                                      style: TextStyle(fontSize: 15),
+                                    ),
                                     backgroundColor: Colors.orange,
                                   ),
                                 );
@@ -241,11 +257,12 @@ class _DashboardViewState extends State<DashboardView> {
                                     .collection('resenas')
                                     .doc(resenaDocId)
                                     .update({
-                                  'respuesta_taller': {
-                                    'comentario': textoRespuesta,
-                                    'fecha_respuesta': FieldValue.serverTimestamp(),
-                                  }
-                                });
+                                      'respuesta_taller': {
+                                        'comentario': textoRespuesta,
+                                        'fecha_respuesta':
+                                            FieldValue.serverTimestamp(),
+                                      },
+                                    });
 
                                 await NotificationService.registrarNotificacion(
                                   tallerId: currentTallerId,
@@ -262,7 +279,10 @@ class _DashboardViewState extends State<DashboardView> {
                                   Navigator.pop(sheetContext);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('¡Comentario publicado con éxito!', style: TextStyle(fontSize: 15)),
+                                      content: Text(
+                                        '¡Comentario publicado con éxito!',
+                                        style: TextStyle(fontSize: 15),
+                                      ),
                                       backgroundColor: Colors.green,
                                     ),
                                   );
@@ -272,7 +292,10 @@ class _DashboardViewState extends State<DashboardView> {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('Error al guardar comentario: $e', style: const TextStyle(fontSize: 15)),
+                                      content: Text(
+                                        'Error al guardar comentario: $e',
+                                        style: const TextStyle(fontSize: 15),
+                                      ),
                                       backgroundColor: Colors.red,
                                     ),
                                   );
@@ -284,7 +307,9 @@ class _DashboardViewState extends State<DashboardView> {
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(
-                                  color: Colors.white, strokeWidth: 2),
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
                             )
                           : Text(
                               respuestaExistente != null
@@ -310,9 +335,7 @@ class _DashboardViewState extends State<DashboardView> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (context) => OrdenesView(
-          filtroEstado: estadoFiltro,
-        ),
+        builder: (context) => OrdenesView(filtroEstado: estadoFiltro),
       ),
       (route) => false,
     );
@@ -414,7 +437,8 @@ class _DashboardViewState extends State<DashboardView> {
                                 final String estado =
                                     data['estado']?.toString() ?? 'Pendiente';
 
-                                if (estado == 'Cancelado' || estado == 'Cancelada') {
+                                if (estado == 'Cancelado' ||
+                                    estado == 'Cancelada') {
                                   continue;
                                 }
 
@@ -422,11 +446,13 @@ class _DashboardViewState extends State<DashboardView> {
                                   enReparacionCount++;
                                 } else if (estado == 'Pendiente') {
                                   pendientesCount++;
-                                } else if (estado == 'Listo' || estado == 'Listas') {
+                                } else if (estado == 'Listo' ||
+                                    estado == 'Listas') {
                                   listasCount++;
                                 }
 
-                                final dynamic fechaOrdenRaw = data['fecha_orden'];
+                                final dynamic fechaOrdenRaw =
+                                    data['fecha_orden'];
                                 bool esDeHoy = false;
 
                                 if (fechaOrdenRaw is Timestamp) {
@@ -439,19 +465,21 @@ class _DashboardViewState extends State<DashboardView> {
                                 }
 
                                 if (esDeHoy) {
-                                  final presupuesto = data['presupuesto']
+                                  final presupuesto =
+                                      data['presupuesto']
                                           as Map<String, dynamic>? ??
                                       {};
                                   final double costo =
                                       (presupuesto['costo_estimado'] as num?)
-                                              ?.toDouble() ??
-                                          0.0;
+                                          ?.toDouble() ??
+                                      0.0;
                                   ingresosHoy += costo;
                                 }
                               }
                             }
 
-                            final int totalOrdenes = enReparacionCount +
+                            final int totalOrdenes =
+                                enReparacionCount +
                                 pendientesCount +
                                 listasCount;
                             final String pctReparacion = totalOrdenes > 0
@@ -480,8 +508,12 @@ class _DashboardViewState extends State<DashboardView> {
                                       title: 'Órdenes activas',
                                       value: '$enReparacionCount',
                                       subtitle: 'En reparación',
-                                      bgIcon: Icons.directions_car_filled_outlined,
-                                      onTap: () => _navegarAOrdenesConFiltro(context, 'En reparación'),
+                                      bgIcon:
+                                          Icons.directions_car_filled_outlined,
+                                      onTap: () => _navegarAOrdenesConFiltro(
+                                        context,
+                                        'En reparación',
+                                      ),
                                     ),
                                     _buildMetricCard(
                                       icon: Icons.access_time,
@@ -490,7 +522,10 @@ class _DashboardViewState extends State<DashboardView> {
                                       value: '$pendientesCount',
                                       subtitle: 'Por iniciar',
                                       bgIcon: Icons.build_outlined,
-                                      onTap: () => _navegarAOrdenesConFiltro(context, 'Pendiente'),
+                                      onTap: () => _navegarAOrdenesConFiltro(
+                                        context,
+                                        'Pendiente',
+                                      ),
                                     ),
                                     _buildMetricCard(
                                       icon: Icons.directions_car,
@@ -499,17 +534,22 @@ class _DashboardViewState extends State<DashboardView> {
                                       value: '$listasCount',
                                       subtitle: 'Entregados',
                                       bgIcon: Icons.directions_car_outlined,
-                                      onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
+                                      onTap: () => _navegarAOrdenesConFiltro(
+                                        context,
+                                        'Listo',
+                                      ),
                                     ),
                                     _buildMetricCard(
                                       icon: Icons.monetization_on_outlined,
                                       iconColor: Colors.amber,
                                       title: 'Corte del día',
-                                      value: '\$${ingresosHoy.toStringAsFixed(0)}',
+                                      value:
+                                          '\$${ingresosHoy.toStringAsFixed(0)}',
                                       subtitle: 'MXN acumulados hoy',
                                       subtitleColor: Colors.green,
                                       bgIcon: Icons.bar_chart,
-                                      onTap: () => _navegarAEstadisticas(context),
+                                      onTap: () =>
+                                          _navegarAEstadisticas(context),
                                     ),
                                   ],
                                 ),
@@ -518,21 +558,28 @@ class _DashboardViewState extends State<DashboardView> {
                                 _buildIaBanner(context, accentBlue),
                                 const SizedBox(height: 16),
 
-                                _buildSectionHeader('Órdenes por estado',
-                                    showButton: false),
+                                _buildSectionHeader(
+                                  'Órdenes por estado',
+                                  showButton: false,
+                                ),
                                 Container(
                                   padding: const EdgeInsets.all(18),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: Colors.grey.shade200),
+                                    border: Border.all(
+                                      color: Colors.grey.shade200,
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
                                       Stack(
                                         alignment: Alignment.center,
                                         children: [
-                                          const SizedBox(width: 105, height: 105),
+                                          const SizedBox(
+                                            width: 105,
+                                            height: 105,
+                                          ),
                                           Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
@@ -564,7 +611,11 @@ class _DashboardViewState extends State<DashboardView> {
                                               'En reparación',
                                               '$enReparacionCount',
                                               pctReparacion,
-                                              onTap: () => _navegarAOrdenesConFiltro(context, 'En reparación'),
+                                              onTap: () =>
+                                                  _navegarAOrdenesConFiltro(
+                                                    context,
+                                                    'En reparación',
+                                                  ),
                                             ),
                                             const SizedBox(height: 6),
                                             _buildStatusRow(
@@ -572,7 +623,11 @@ class _DashboardViewState extends State<DashboardView> {
                                               'Pendientes',
                                               '$pendientesCount',
                                               pctPendientes,
-                                              onTap: () => _navegarAOrdenesConFiltro(context, 'Pendiente'),
+                                              onTap: () =>
+                                                  _navegarAOrdenesConFiltro(
+                                                    context,
+                                                    'Pendiente',
+                                                  ),
                                             ),
                                             const SizedBox(height: 6),
                                             _buildStatusRow(
@@ -580,7 +635,11 @@ class _DashboardViewState extends State<DashboardView> {
                                               'Listas',
                                               '$listasCount',
                                               pctListas,
-                                              onTap: () => _navegarAOrdenesConFiltro(context, 'Listo'),
+                                              onTap: () =>
+                                                  _navegarAOrdenesConFiltro(
+                                                    context,
+                                                    'Listo',
+                                                  ),
                                             ),
                                           ],
                                         ),
@@ -598,8 +657,9 @@ class _DashboardViewState extends State<DashboardView> {
                         _buildSectionHeader(
                           'Reseñas recientes',
                           showButton: true,
-                          buttonText:
-                              _showAllReviews ? 'Ver menos' : 'Ver todas',
+                          buttonText: _showAllReviews
+                              ? 'Ver menos'
+                              : 'Ver todas',
                           onTap: () {
                             setState(() {
                               _showAllReviews = !_showAllReviews;
@@ -616,7 +676,10 @@ class _DashboardViewState extends State<DashboardView> {
                             return StreamBuilder<QuerySnapshot>(
                               stream: FirebaseFirestore.instance
                                   .collection('resenas')
-                                  .where('taller_id', isEqualTo: currentTallerId)
+                                  .where(
+                                    'taller_id',
+                                    isEqualTo: currentTallerId,
+                                  )
                                   .snapshots(),
                               builder: (context, resenasSnapshot) {
                                 if (resenasSnapshot.connectionState ==
@@ -637,13 +700,17 @@ class _DashboardViewState extends State<DashboardView> {
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: Colors.grey.shade200),
+                                      border: Border.all(
+                                        color: Colors.grey.shade200,
+                                      ),
                                     ),
                                     child: const Center(
                                       child: Text(
                                         'Aún no hay reseñas registradas para este taller.',
                                         style: TextStyle(
-                                            color: Colors.grey, fontSize: 15),
+                                          color: Colors.grey,
+                                          fontSize: 15,
+                                        ),
                                       ),
                                     ),
                                   );
@@ -652,17 +719,23 @@ class _DashboardViewState extends State<DashboardView> {
                                 final allReviews = resenasSnapshot.data!.docs;
 
                                 allReviews.sort((a, b) {
-                                  final aData = a.data() as Map<String, dynamic>;
-                                  final bData = b.data() as Map<String, dynamic>;
-                                  final aFecha = aData['fecha_resena'] as Timestamp?;
-                                  final bFecha = bData['fecha_resena'] as Timestamp?;
-                                  if (aFecha == null || bFecha == null) return 0;
+                                  final aData =
+                                      a.data() as Map<String, dynamic>;
+                                  final bData =
+                                      b.data() as Map<String, dynamic>;
+                                  final aFecha =
+                                      aData['fecha_resena'] as Timestamp?;
+                                  final bFecha =
+                                      bData['fecha_resena'] as Timestamp?;
+                                  if (aFecha == null || bFecha == null)
+                                    return 0;
                                   return bFecha.compareTo(aFecha);
                                 });
 
                                 final DateTime hoy = DateTime.now();
                                 final todayReviews = allReviews.where((doc) {
-                                  final data = doc.data() as Map<String, dynamic>;
+                                  final data =
+                                      doc.data() as Map<String, dynamic>;
                                   final fechaRaw = data['fecha_resena'];
                                   if (fechaRaw is Timestamp) {
                                     final DateTime dt = fechaRaw.toDate();
@@ -676,8 +749,8 @@ class _DashboardViewState extends State<DashboardView> {
                                 final displayedDocs = _showAllReviews
                                     ? allReviews
                                     : (todayReviews.isNotEmpty
-                                        ? todayReviews
-                                        : allReviews.take(3).toList());
+                                          ? todayReviews
+                                          : allReviews.take(3).toList());
 
                                 return ListView.separated(
                                   shrinkWrap: true,
@@ -687,23 +760,31 @@ class _DashboardViewState extends State<DashboardView> {
                                       const SizedBox(height: 8),
                                   itemBuilder: (context, index) {
                                     final doc = displayedDocs[index];
-                                    final data = doc.data() as Map<String, dynamic>;
-                                    final clienteInfo = data['cliente_info']
+                                    final data =
+                                        doc.data() as Map<String, dynamic>;
+                                    final clienteInfo =
+                                        data['cliente_info']
                                             as Map<String, dynamic>? ??
                                         {};
 
-                                    final String nombre = clienteInfo['nombre'] ??
+                                    final String nombre =
+                                        clienteInfo['nombre'] ??
                                         data['usuario_nombre'] ??
                                         'Cliente MecXiHub';
                                     final String comentario =
                                         data['comentario'] ?? 'Sin comentario.';
                                     final int estrellas =
-                                        (data['calificacion'] as num?)?.round() ?? 5;
+                                        (data['calificacion'] as num?)
+                                            ?.round() ??
+                                        5;
                                     final String fechaTexto =
-                                        _formatearFechaResena(data['fecha_resena']);
+                                        _formatearFechaResena(
+                                          data['fecha_resena'],
+                                        );
 
-                                    final respuestaMap = data['respuesta_taller']
-                                        as Map<String, dynamic>?;
+                                    final respuestaMap =
+                                        data['respuesta_taller']
+                                            as Map<String, dynamic>?;
 
                                     return _buildReviewCard(
                                       context: context,
@@ -759,11 +840,8 @@ class _DashboardViewState extends State<DashboardView> {
               child: Image.asset(
                 'assets/images/ai_bot.png',
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.psychology,
-                  color: Colors.white,
-                  size: 40,
-                ),
+                errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.psychology, color: Colors.white, size: 40),
               ),
             ),
           ),
@@ -787,17 +865,16 @@ class _DashboardViewState extends State<DashboardView> {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
                         'En línea',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.white, fontSize: 13),
                       ),
                     ),
                   ],
@@ -805,10 +882,7 @@ class _DashboardViewState extends State<DashboardView> {
                 const SizedBox(height: 6),
                 const Text(
                   'Tu asistente inteligente está listo para ayudarte con diagnósticos, estimaciones y más.',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 15),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -822,6 +896,15 @@ class _DashboardViewState extends State<DashboardView> {
                     ),
                   ),
                   onPressed: () {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(
+                      const SnackBar(
+                        content: Text('Módulo en Desarrollo...', style: TextStyle(fontSize: 15)),
+                        backgroundColor: Colors.blueAccent,
+                        duration: Duration(seconds: 3),
+                      )
+                    );
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -862,10 +945,12 @@ class _DashboardViewState extends State<DashboardView> {
     required String comentario,
     Map<String, dynamic>? respuestaMap,
   }) {
-    final bool tieneRespuesta = respuestaMap != null &&
+    final bool tieneRespuesta =
+        respuestaMap != null &&
         (respuestaMap['comentario']?.toString().isNotEmpty ?? false);
-    final String textoRespuesta =
-        tieneRespuesta ? respuestaMap['comentario'].toString() : '';
+    final String textoRespuesta = tieneRespuesta
+        ? respuestaMap['comentario'].toString()
+        : '';
     final String fechaRespuesta = tieneRespuesta
         ? _formatearFechaResena(respuestaMap['fecha_respuesta'])
         : '';
@@ -909,8 +994,9 @@ class _DashboardViewState extends State<DashboardView> {
                         5,
                         (i) => Icon(
                           Icons.star,
-                          color:
-                              i < estrellas ? Colors.amber : Colors.grey.shade300,
+                          color: i < estrellas
+                              ? Colors.amber
+                              : Colors.grey.shade300,
                           size: 15,
                         ),
                       ),
@@ -928,10 +1014,7 @@ class _DashboardViewState extends State<DashboardView> {
 
           Text(
             comentario,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontSize: 15,
-            ),
+            style: const TextStyle(color: Colors.black87, fontSize: 15),
           ),
 
           if (tieneRespuesta) ...[
@@ -970,7 +1053,10 @@ class _DashboardViewState extends State<DashboardView> {
                       const SizedBox(width: 8),
                       Text(
                         fechaRespuesta,
-                        style: const TextStyle(fontSize: 13, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -999,13 +1085,17 @@ class _DashboardViewState extends State<DashboardView> {
               ),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8.0,
+                  vertical: 4.0,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      tieneRespuesta ? Icons.edit_note : Icons.chat_bubble_outline,
+                      tieneRespuesta
+                          ? Icons.edit_note
+                          : Icons.chat_bubble_outline,
                       size: 16,
                       color: const Color(0xFF0066FF),
                     ),
@@ -1149,7 +1239,10 @@ class _DashboardViewState extends State<DashboardView> {
               onTap: onTap,
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8.0,
+                  horizontal: 8.0,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1201,7 +1294,11 @@ class _DashboardViewState extends State<DashboardView> {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(fontSize: 16, color: Colors.black87, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w500,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1209,7 +1306,10 @@ class _DashboardViewState extends State<DashboardView> {
               const SizedBox(width: 6),
               Text(
                 count,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(width: 10),
               Container(

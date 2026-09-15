@@ -1,6 +1,7 @@
-import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -92,8 +93,8 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedEstado;
   String? _selectedMetodoPago;
 
-  String? _fotoVehiculoBase64;
-  final List<String> _evidenciasBase64 = [];
+  String? _fotoVehiculoUrl;
+  final List<String> _evidenciasUrls = [];
 
   bool _isSaving = false;
   bool _isSearchingVehicle = false;
@@ -118,10 +119,12 @@ class _CrearOrdenState extends State<CrearOrden> {
     _cargarServiciosTaller();
   }
 
-  // --- CARGAR SERVICIOS Y EQUIPO ACTIVOS DESDE LA COLECCIÓN 'talleres' ---
+  // --- CARGAR SERVICIOS Y EQUIPO DESDE LA SUBCOLECCIÓN 'personal' Y 'talleres'[cite: 5, 6] ---
   Future<void> _cargarServiciosTaller() async {
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo();
+      
+      // 1. Cargar servicios del documento principal del taller[cite: 5]
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -129,19 +132,6 @@ class _CrearOrdenState extends State<CrearOrden> {
 
       if (docSnapshot.exists && docSnapshot.data() != null) {
         final data = docSnapshot.data() as Map<String, dynamic>;
-        
-        // Cargar equipo de trabajo
-        if (data['equipo'] != null && data['equipo'] is List) {
-          final List<dynamic> rawEquipo = data['equipo'];
-          _equipoTaller = rawEquipo
-              .map((e) => Map<String, dynamic>.from(e))
-              .where((m) {
-                final dynamic activoVal = m['activo'];
-                return activoVal != false;
-              })
-              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
-              .toList();
-        }
 
         if (data['servicios_count'] != null && data['servicios_count'] is List) {
           final List<dynamic> rawList = data['servicios_count'];
@@ -157,12 +147,33 @@ class _CrearOrdenState extends State<CrearOrden> {
               })
               .toList();
 
-          setState(() {
-            _serviciosTaller = serviciosActivos;
-            _isLoadingServicios = false;
-          });
+          _serviciosTaller = serviciosActivos;
         }
       }
+
+      // 2. Cargar el equipo de trabajo directamente desde la subcolección 'personal'[cite: 6]
+      final personalSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .collection('personal')
+          .get();
+
+      final List<String> nombresPersonal = [];
+      for (var doc in personalSnapshot.docs) {
+        final pData = doc.data();
+        final bool activo = pData['activo'] ?? true;
+        if (activo) {
+          final String nombre = pData['nombre']?.toString() ?? '';
+          if (nombre.isNotEmpty) {
+            nombresPersonal.add(nombre);
+          }
+        }
+      }
+
+      setState(() {
+        _equipoTaller = nombresPersonal;
+        _isLoadingServicios = false;
+      });
     } catch (e) {
       debugPrint('Error cargando datos del taller: $e');
     } finally {
@@ -432,6 +443,7 @@ class _CrearOrdenState extends State<CrearOrden> {
             _selectedColor = vehiculoData['color'];
             _placasController.text = vehiculoData['placas'] ?? placaQuery.toUpperCase();
             _kmController.text = vehiculoData['kilometraje'] ?? '';
+            _fotoVehiculoUrl = vehiculoData['foto_url'];
           }
           _clienteNombreController.text = data['cliente_nombre'] ?? '';
           _clienteTelefonoController.text = data['cliente_telefono'] ?? '';
@@ -494,14 +506,38 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
+  // --- SUBIR FOTO DEL VEHÍCULO A FIREBASE STORAGE ---
   Future<void> _capturarFotoVehiculo(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
-    if (image != null) {
-      final bytes = await image.readAsBytes();
+    final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
+    if (image == null) return;
+
+    try {
+      final List<int> imageBytes = await image.readAsBytes();
+      final String tallerId = await _getTallerIdEfectivo();
+      final String tempOrdenId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$tallerId/ordenes/$tempOrdenId/vehiculo_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
+
       setState(() {
-        _fotoVehiculoBase64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        _fotoVehiculoUrl = downloadUrl;
       });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al subir foto del vehículo: $e', style: TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -540,14 +576,38 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
+  // --- SUBIR FOTO DE EVIDENCIA A FIREBASE STORAGE ---
   Future<void> _capturarEvidencia(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source, imageQuality: 35, maxWidth: 600);
-    if (image != null) {
-      final bytes = await image.readAsBytes();
+    final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
+    if (image == null) return;
+
+    try {
+      final List<int> imageBytes = await image.readAsBytes();
+      final String tallerId = await _getTallerIdEfectivo();
+      final String tempOrdenId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+
+      final Reference ref = FirebaseStorage.instance
+          .ref()
+          .child('talleres/$tallerId/ordenes/$tempOrdenId/evidencias/evidencia_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final UploadTask uploadTask = ref.putData(
+        Uint8List.fromList(imageBytes),
+        SettableMetadata(contentType: 'image/jpeg'),
+      );
+
+      final TaskSnapshot snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
+
       setState(() {
-        _evidenciasBase64.add('data:image/jpeg;base64,${base64Encode(bytes)}');
+        _evidenciasUrls.add(downloadUrl);
       });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al subir evidencia: $e', style: TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -664,7 +724,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
           'color': _selectedColor ?? 'No especificado',
-          'foto_url': _fotoVehiculoBase64 ?? '',
+          'foto_url': _fotoVehiculoUrl ?? '',
         },
         'falla': fallasMapeadas.isNotEmpty ? fallasMapeadas.first : {},
         'fallas_multiples': fallasMapeadas,
@@ -673,7 +733,7 @@ class _CrearOrdenState extends State<CrearOrden> {
           'anticipo': anticipo,
           'metodo_pago': _selectedMetodoPago ?? 'Efectivo',
         },
-        'evidencias': _evidenciasBase64,
+        'evidencias': _evidenciasUrls,
       };
 
       await FirebaseFirestore.instance.collection('ordenes_trabajo').add(nuevaOrden);
@@ -977,14 +1037,14 @@ class _CrearOrdenState extends State<CrearOrden> {
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(color: Colors.grey.shade300),
-                                        image: _fotoVehiculoBase64 != null
+                                        image: _fotoVehiculoUrl != null && _fotoVehiculoUrl!.isNotEmpty
                                             ? DecorationImage(
-                                                image: MemoryImage(base64Decode(_fotoVehiculoBase64!.split(',').last)),
+                                                image: NetworkImage(_fotoVehiculoUrl!),
                                                 fit: BoxFit.cover,
                                               )
                                             : null,
                                       ),
-                                      child: _fotoVehiculoBase64 == null
+                                      child: _fotoVehiculoUrl == null || _fotoVehiculoUrl!.isEmpty
                                           ? Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
@@ -1096,7 +1156,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO
+                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO[cite: 5]
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1150,7 +1210,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // ASIGNACIÓN DE TRABAJADOR
+                                                    // ASIGNACIÓN DE TRABAJADOR DESDE LA SUBCOLECCIÓN 'personal'[cite: 6]
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1266,7 +1326,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value != null && value.trim().isNotEmpty) {
+                                        if (value != null && value.trim().isEmpty) {
                                           final anticipo = double.tryParse(value.trim());
                                           final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
                                           
@@ -1463,17 +1523,17 @@ class _CrearOrdenState extends State<CrearOrden> {
       height: 90,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        itemCount: _evidenciasBase64.length + 1,
+        itemCount: _evidenciasUrls.length + 1,
         itemBuilder: (context, index) {
-          if (index < _evidenciasBase64.length) {
-            final foto = _evidenciasBase64[index];
+          if (index < _evidenciasUrls.length) {
+            final foto = _evidenciasUrls[index];
             return Container(
               width: 90,
               margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 image: DecorationImage(
-                  image: MemoryImage(base64Decode(foto.split(',').last)),
+                  image: NetworkImage(foto),
                   fit: BoxFit.cover,
                 ),
               ),
