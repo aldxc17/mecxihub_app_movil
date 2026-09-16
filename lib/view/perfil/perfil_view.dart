@@ -1242,7 +1242,7 @@ class PerfilView extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 14),
 
-                                    _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark),
+                                    _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark, promedioRating, totalResenas),
                                     const SizedBox(height: 14),
 
                                     _buildEquipoSubcollectionCard(context, targetTallerId, accentBlue, primaryDark),
@@ -1436,8 +1436,8 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  // --- INFORMACIÓN GENERAL DEL TALLER ---
-  Widget _buildInfoTallerCard(BuildContext context, Map<String, dynamic> tallerData, Color accentBlue, Color primaryDark) {
+  // --- INFORMACIÓN GENERAL DEL TALLER (AHORA CLICKEABLE PARA VER COMPLETO) ---
+  Widget _buildInfoTallerCard(BuildContext context, Map<String, dynamic> tallerData, Color accentBlue, Color primaryDark, String promedioRating, int totalResenas) {
     final dynamic rawServicios = tallerData['servicios_count'];
     List<dynamic> serviciosList = [];
     int totalServicios = 0;
@@ -1469,9 +1469,26 @@ class PerfilView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          _buildInfoRowItem(Icons.badge_outlined, 'Nombre del taller', tallerData['nombre'] ?? 'Taller MexciHub'),
-          _buildInfoRowItem(Icons.description_outlined, 'Descripción', tallerData['descripcion'] ?? 'Sin descripción disponible.'),
-          _buildInfoRowItem(Icons.access_time, 'Horario de atención', tallerData['horario'] ?? 'No especificado', hasArrow: false),
+          _buildInfoRowItem(
+            Icons.badge_outlined, 
+            'Nombre del taller', 
+            tallerData['nombre'] ?? 'Taller MexciHub',
+            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+          ),
+          _buildInfoRowItem(
+            Icons.description_outlined, 
+            'Descripción', 
+            tallerData['descripcion'] ?? 'Sin descripción disponible.',
+            hasArrow: true,
+            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+          ),
+          _buildInfoRowItem(
+            Icons.access_time, 
+            'Horario de atención', 
+            tallerData['horario'] ?? 'No especificado', 
+            hasArrow: true,
+            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+          ),
           _buildInfoRowItem(
             Icons.handyman_outlined, 
             'Servicios', 
