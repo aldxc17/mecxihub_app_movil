@@ -93,8 +93,10 @@ class _EditarOrdenState extends State<EditarOrden> {
   String? _selectedAnio;
   String? _selectedColor;
   String? _selectedPrioridad; // PRIORIDAD GENERAL DE LA ORDEN
-  String? _selectedEstado;
   String? _selectedMetodoPago;
+  
+  // Variable para almacenar el estado fijo de la orden
+  String _estadoActual = 'Pendiente';
 
   String? _fotoVehiculoUrl;
   List<String> _evidenciasUrls = [];
@@ -107,7 +109,6 @@ class _EditarOrdenState extends State<EditarOrden> {
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
   final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
-  final List<String> _estados = ['Pendiente', 'En reparación', 'Listo', 'Cancelado'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
 
   @override
@@ -116,7 +117,7 @@ class _EditarOrdenState extends State<EditarOrden> {
     _cargarDatosIniciales();
   }
 
-  // Carga los datos de la orden a editar, los servicios y el equipo del taller
+  // Carga primero los datos del taller/personal y después mapea la orden
   Future<void> _cargarDatosIniciales() async {
     final data = widget.datosOrden;
     final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
@@ -160,7 +161,9 @@ class _EditarOrdenState extends State<EditarOrden> {
     }
     _selectedPrioridad = VoiceDictationService.buscarCoincidencia(prioridadPorDefecto, _prioridades) ?? 'Media';
 
-    _selectedEstado = VoiceDictationService.buscarCoincidencia(data['estado'] ?? 'Pendiente', _estados);
+    // Guardar el estado actual de la orden (sin modificarlo)
+    _estadoActual = data['estado'] ?? data['status'] ?? 'Pendiente';
+    
     _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago'] ?? 'Efectivo', _metodosPago);
 
     _fotoVehiculoUrl = vehiculo['foto_url'];
@@ -168,10 +171,10 @@ class _EditarOrdenState extends State<EditarOrden> {
       _evidenciasUrls = List<String>.from(data['evidencias']);
     }
 
-    // Cargar servicios y equipo del taller
+    // 🛑 1. PRIMERO CARGAMOS LOS SERVICIOS Y LA SUBCOLECCIÓN 'personal' DESDE FIRESTORE
     await _cargarDatosTaller();
 
-    // Cargar las fallas múltiples de la orden
+    // 🛑 2. DESPUÉS CARGAMOS LAS FALLAS PARA QUE LOS DROPDOWNS RECONOZCAN LOS NOMBRES
     List<dynamic> fallasCargadas = data['fallas_multiples'] as List<dynamic>? ?? [];
     if (fallasCargadas.isEmpty && data['falla'] != null) {
       fallasCargadas = [data['falla']];
@@ -179,6 +182,7 @@ class _EditarOrdenState extends State<EditarOrden> {
       fallasCargadas = [{
         'descripcion': data['falla_descripcion'],
         'categoria': 'General',
+        'trabajador_asignado': data['trabajador_asignado'],
       }];
     }
 
@@ -188,13 +192,13 @@ class _EditarOrdenState extends State<EditarOrden> {
           final map = f as Map<String, dynamic>? ?? {};
           final catGuardada = map['categoria'] ?? 'General';
           final precioGuardado = (map['precio'] as num?)?.toDouble() ?? 0.0;
-          final trabajadorGuardado = map['trabajador_asignado'];
+          final trabajadorGuardado = map['trabajador_asignado'] ?? data['trabajador_asignado'];
           
           _fallasLista.add(FallaItemEdit(
             descripcion: map['descripcion'] ?? '',
             categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
             precioServicio: precioGuardado,
-            trabajadorAsignado: trabajadorGuardado,
+            trabajadorAsignado: _equipoTaller.contains(trabajadorGuardado) ? trabajadorGuardado : null,
           ));
         }
       } else {
@@ -203,10 +207,12 @@ class _EditarOrdenState extends State<EditarOrden> {
     });
   }
 
-  // --- CARGAR SERVICIOS Y EQUIPO ACTIVOS DESDE LA COLECCIÓN 'talleres' ---
+  // --- CARGAR SERVICIOS Y PERSONAL DESDE LA SUBCOLECCIÓN 'personal' Y EL TALLER ---
   Future<void> _cargarDatosTaller() async {
     try {
       final String tallerIdEfectivo = widget.datosOrden['taller_id'] ?? await _getTallerIdEfectivo();
+      
+      // 1. Cargar servicios del documento principal del taller
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -215,23 +221,9 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (docSnapshot.exists && docSnapshot.data() != null) {
         final data = docSnapshot.data() as Map<String, dynamic>;
 
-        // Cargar equipo de trabajo
-        if (data['equipo'] != null && data['equipo'] is List) {
-          final List<dynamic> rawEquipo = data['equipo'];
-          _equipoTaller = rawEquipo
-              .map((e) => Map<String, dynamic>.from(e))
-              .where((m) {
-                final dynamic activoVal = m['activo'];
-                return activoVal != false;
-              })
-              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
-              .toList();
-        }
-
         if (data['servicios_count'] != null && data['servicios_count'] is List) {
           final List<dynamic> rawList = data['servicios_count'];
 
-          // 🛑 FILTRAR SERVICIOS ACTIVOS (excluye si activo es false o inactivo)
           final List<Map<String, dynamic>> serviciosActivos = rawList
               .map((e) => Map<String, dynamic>.from(e))
               .where((servicio) {
@@ -246,6 +238,30 @@ class _EditarOrdenState extends State<EditarOrden> {
           _serviciosTaller = serviciosActivos;
         }
       }
+
+      // 2. Cargar el equipo de trabajo desde la subcolección 'personal' (coincidente con crear orden)
+      final personalSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .collection('personal')
+          .get();
+
+      final List<String> nombresPersonal = [];
+      for (var doc in personalSnapshot.docs) {
+        final pData = doc.data();
+        final bool activo = pData['activo'] ?? true;
+        if (activo) {
+          final String nombre = pData['nombre']?.toString() ?? '';
+          if (nombre.isNotEmpty) {
+            nombresPersonal.add(nombre);
+          }
+        }
+      }
+
+      setState(() {
+        _equipoTaller = nombresPersonal;
+        _isLoadingServicios = false;
+      });
     } catch (e) {
       debugPrint('Error cargando datos del taller: $e');
     } finally {
@@ -269,7 +285,7 @@ class _EditarOrdenState extends State<EditarOrden> {
         precioServicio: 0.0,
         trabajadorAsignado: null,
       ));
-      _fallaActivaIndex = _fallasLista.length - 1; // Foco a la nueva
+      _fallaActivaIndex = _fallasLista.length - 1;
       _calcularCostoTotal();
     });
   }
@@ -291,7 +307,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     }
   }
 
-  // --- CALCULAR COSTO TOTAL SUMANDO EL PRECIO DE CADA SERVICIO SELECCIONADO ---
   void _calcularCostoTotal() {
     double total = 0.0;
     for (var falla in _fallasLista) {
@@ -326,7 +341,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     super.dispose();
   }
 
-  // --- MÉTODOS DE DICTADO POR VOZ CONTINUO MULTICAMPO ---
   void _toggleDictado() async {
     if (_isListening) {
       _voiceService.detener();
@@ -353,7 +367,6 @@ class _EditarOrdenState extends State<EditarOrden> {
             _textoEscuchadoTemp = textoCompleto;
           });
 
-          // Analizar comandos de voz especiales para la lista dinámica de fallas
           _interpretarComandosVozFallas(textoCompleto);
 
           for (var cmd in comandos) {
@@ -370,14 +383,12 @@ class _EditarOrdenState extends State<EditarOrden> {
   void _interpretarComandosVozFallas(String textoCompleto) {
     final t = textoCompleto.toLowerCase();
 
-    // 1. Comando por voz para crear una nueva tarjeta de falla
     if (t.contains('nueva falla')) {
       if (_fallasLista.isEmpty || _fallasLista.last.descripcionController.text.trim().isNotEmpty) {
         _agregarFalla();
       }
     }
 
-    // 2. Detección de selección por número de falla ("falla 1", "falla 2", etc.)
     for (int i = 1; i <= 10; i++) {
       if (t.contains('falla $i') || t.contains('falla número $i')) {
         final indiceReal = i - 1;
@@ -452,11 +463,7 @@ class _EditarOrdenState extends State<EditarOrden> {
           break;
         case CampoComando.prioridad:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _prioridades);
-          if (match != null) _selectedPrioridad = match; // Se asigna a la prioridad general
-          break;
-        case CampoComando.estado:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _estados);
-          if (match != null) _selectedEstado = match;
+          if (match != null) _selectedPrioridad = match;
           break;
         case CampoComando.costo:
           _costoEstimadoController.text = cmd.valor;
@@ -520,7 +527,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     }
   }
 
-  // --- SUBIR FOTO DEL VEHÍCULO A FIREBASE STORAGE ---
   Future<void> _capturarFotoVehiculo(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
@@ -589,7 +595,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  // --- SUBIR FOTO DE EVIDENCIA A FIREBASE STORAGE ---
   Future<void> _capturarEvidencia(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
@@ -672,7 +677,6 @@ class _EditarOrdenState extends State<EditarOrden> {
     final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
     final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
-    // 🛑 VALIDACIÓN GENERAL DE SEGURIDAD PARA EL ANTICIPO
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -703,11 +707,11 @@ class _EditarOrdenState extends State<EditarOrden> {
         'categoria': f.categoria ?? 'General',
         'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
         'precio': f.precioServicio,
-        'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar', //
+        'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar',
       }).toList();
 
       final Map<String, dynamic> datosActualizados = {
-        'estado': _selectedEstado ?? 'Pendiente',
+        'estado': _estadoActual,
         'prioridad_general': _selectedPrioridad ?? 'Media',
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
@@ -763,9 +767,6 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   @override
   Widget build(BuildContext context) {
-    final String estadoActualOriginal = widget.datosOrden['estado'] ?? widget.datosOrden['status'] ?? 'Pendiente';
-    final bool esCancelado = estadoActualOriginal.toLowerCase() == 'cancelado' || estadoActualOriginal.toLowerCase() == 'cancelada';
-
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -781,7 +782,6 @@ class _EditarOrdenState extends State<EditarOrden> {
                 decoration: BoxDecoration(color: bgLight),
                 child: Column(
                   children: [
-                    // BANNER FLOTANTE DE DICTADO POR VOZ
                     if (_isListening)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
@@ -843,7 +843,6 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    // 🎙️ BOTÓN PRINCIPAL DE DICTADO POR VOZ
                                     IconButton(
                                       onPressed: _toggleDictado,
                                       icon: Icon(
@@ -1221,9 +1220,9 @@ class _EditarOrdenState extends State<EditarOrden> {
                                     _buildDropdownField('Prioridad general *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
                                 ],
                               ),
-                            
-                            const SizedBox(height: 16),
-                              // SECCIÓN 5: FECHAS Y ESTADO
+                              
+                              const SizedBox(height: 16),
+                              // SECCIÓN 4: FECHAS Y ESTADO
                               _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
@@ -1233,22 +1232,16 @@ class _EditarOrdenState extends State<EditarOrden> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              AbsorbPointer(
-                                absorbing: esCancelado,
-                                child: Opacity(
-                                  opacity: esCancelado ? 0.5 : 1.0,
-                                  child: _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
-                                ),
-                              ),
+                              _buildDisabledField('Estado actual', _estadoActual, Icons.circle_notifications_outlined),
                               const SizedBox(height: 24),
 
-                              // SECCIÓN 6: PRESUPUESTO
+                              // SECCIÓN 5: PRESUPUESTO
                               _buildStepTitle('5', 'Presupuesto'),
                               Row(
                                 children: [
                                   Expanded(
                                     child: _buildTextField(
-                                      'Costo estimado * (Automático)',
+                                      'Costo estimado(Automático)',
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _costoEstimadoController,
@@ -1291,7 +1284,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                               _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
                               const SizedBox(height: 24),
 
-                              // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
+                              // SECCIÓN 6: EVIDENCIAS FOTOGRÁFICAS
                               _buildStepTitle('6', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
                               const SizedBox(height: 24),
@@ -1422,6 +1415,39 @@ class _EditarOrdenState extends State<EditarOrden> {
                   onChanged: onChanged,
                 ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDisabledField(String label, String value, IconData icon) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 4),
+        Container(
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: Colors.grey.shade600),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(fontSize: 15, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.lock_outline, size: 16, color: Colors.grey),
             ],
           ),
         ),

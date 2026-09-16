@@ -90,7 +90,6 @@ class _CrearOrdenState extends State<CrearOrden> {
   String? _selectedAnio;
   String? _selectedColor;
   String? _selectedPrioridad;
-  String? _selectedEstado;
   String? _selectedMetodoPago;
 
   String? _fotoVehiculoUrl;
@@ -105,7 +104,6 @@ class _CrearOrdenState extends State<CrearOrden> {
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
   final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
-  final List<String> _estados = ['Pendiente', 'En reparación', 'Listo', 'Cancelado'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
 
   @override
@@ -113,18 +111,17 @@ class _CrearOrdenState extends State<CrearOrden> {
     super.initState();
     _fechaIngresoDT = DateTime.now();
     _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
-    _selectedEstado = 'Pendiente';
     _selectedPrioridad = 'Media';
 
     _cargarServiciosTaller();
   }
 
-  // --- CARGAR SERVICIOS Y EQUIPO DESDE LA SUBCOLECCIÓN 'personal' Y 'talleres'[cite: 5, 6] ---
+  // --- CARGAR SERVICIOS Y EQUIPO DESDE LA SUBCOLECCIÓN 'personal' Y 'talleres' ---
   Future<void> _cargarServiciosTaller() async {
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo();
       
-      // 1. Cargar servicios del documento principal del taller[cite: 5]
+      // 1. Cargar servicios del documento principal del taller
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -151,7 +148,7 @@ class _CrearOrdenState extends State<CrearOrden> {
         }
       }
 
-      // 2. Cargar el equipo de trabajo directamente desde la subcolección 'personal'[cite: 6]
+      // 2. Cargar el equipo de trabajo directamente desde la subcolección 'personal'
       final personalSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -373,10 +370,6 @@ class _CrearOrdenState extends State<CrearOrden> {
         case CampoComando.prioridad:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _prioridades);
           if (match != null) _selectedPrioridad = match;
-          break;
-        case CampoComando.estado:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _estados);
-          if (match != null) _selectedEstado = match;
           break;
         case CampoComando.costo:
           _costoEstimadoController.text = cmd.valor;
@@ -710,7 +703,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       final Map<String, dynamic> nuevaOrden = {
         'taller_id': tallerIdEfectivo,
         'folio': folio,
-        'estado': _selectedEstado ?? 'Pendiente',
+        'estado': 'Pendiente', // Valor fijo inalterable por defecto
         'prioridad_general': _selectedPrioridad ?? 'Media',
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
@@ -1156,7 +1149,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO[cite: 5]
+                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1210,7 +1203,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // ASIGNACIÓN DE TRABAJADOR DESDE LA SUBCOLECCIÓN 'personal'[cite: 6]
+                                                    // ASIGNACIÓN DE TRABAJADOR DESDE LA SUBCOLECCIÓN 'personal'
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1281,7 +1274,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               ),
                               const SizedBox(height: 16),
 
-                              // SECCIÓN 5: FECHAS Y ESTADO
+                              // SECCIÓN 4: FECHAS Y ESTADO (Campo de estado visible inalterable)
                               _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
@@ -1291,16 +1284,17 @@ class _CrearOrdenState extends State<CrearOrden> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              _buildDropdownField('Estado *', _selectedEstado, _estados, Icons.circle_notifications_outlined, (val) => setState(() => _selectedEstado = val)),
+                              // Campo de Estado de solo lectura (Valor por defecto "Pendiente")
+                              _buildDisabledField('Estado inicial', 'Pendiente', Icons.circle_notifications_outlined),
                               const SizedBox(height: 24),
 
-                              // SECCIÓN 6: PRESUPUESTO
+                              // SECCIÓN 5: PRESUPUESTO
                               _buildStepTitle('5', 'Presupuesto'),
                               Row(
                                 children: [
                                   Expanded(
                                     child: _buildTextField(
-                                      'Costo estimado * (Automático)',
+                                      'Costo estimado(Automático)',
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _costoEstimadoController,
@@ -1326,7 +1320,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value != null && value.trim().isEmpty) {
+                                        if (value != null && value.trim().isNotEmpty) {
                                           final anticipo = double.tryParse(value.trim());
                                           final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
                                           
@@ -1343,7 +1337,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
                               const SizedBox(height: 24),
 
-                              // SECCIÓN 7: EVIDENCIAS FOTOGRÁFICAS
+                              // SECCIÓN 6: EVIDENCIAS FOTOGRÁFICAS
                               _buildStepTitle('6', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
                             ],
@@ -1473,6 +1467,40 @@ class _CrearOrdenState extends State<CrearOrden> {
                   onChanged: onChanged,
                 ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- WIDGET PARA CAMPO DE SOLO LECTURA (ESTADO FIJO "PENDIENTE") ---
+  Widget _buildDisabledField(String label, String value, IconData icon) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 4),
+        Container(
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: Colors.grey.shade600),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(fontSize: 15, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.lock_outline, size: 16, color: Colors.grey),
             ],
           ),
         ),
