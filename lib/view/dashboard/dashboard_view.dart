@@ -105,7 +105,7 @@ class _DashboardViewState extends State<DashboardView> {
     return fechaRaw?.toString() ?? 'Hace un momento';
   }
 
-  void _mostrarModalResponderResena({
+void _mostrarModalResponderResena({
     required BuildContext context,
     required String resenaDocId,
     required String clienteNombre,
@@ -136,6 +136,7 @@ class _DashboardViewState extends State<DashboardView> {
       text: respuestaExistente ?? '',
     );
     bool isSaving = false;
+    String? errorMessage; // Variable para controlar el mensaje de error visual dentro del modal
 
     showModalBottomSheet(
       context: context,
@@ -195,6 +196,31 @@ class _DashboardViewState extends State<DashboardView> {
                   ),
                   const SizedBox(height: 12),
 
+                  // Mensaje de error visual dentro del modal (si existe)
+                  if (errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.orange.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              errorMessage!,
+                              style: TextStyle(color: Colors.orange.shade900, fontSize: 14, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   TextField(
                     controller: respuestaController,
                     maxLines: 4,
@@ -208,11 +234,15 @@ class _DashboardViewState extends State<DashboardView> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.grey.shade300),
+                        borderSide: BorderSide(
+                          color: errorMessage != null ? Colors.orange : Colors.grey.shade300,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                        borderSide: BorderSide(
+                          color: errorMessage != null ? Colors.orange : const Color(0xFF0066FF),
+                        ),
                       ),
                     ),
                   ),
@@ -233,36 +263,32 @@ class _DashboardViewState extends State<DashboardView> {
                       onPressed: isSaving
                           ? null
                           : () async {
-                              final String textoRespuesta = respuestaController
-                                  .text
-                                  .trim();
+                              final String textoRespuesta = respuestaController.text.trim();
 
                               if (textoRespuesta.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Por favor escribe un mensaje.',
-                                      style: TextStyle(fontSize: 15),
-                                    ),
-                                    backgroundColor: Colors.orange,
-                                  ),
-                                );
+                                // Actualizamos el estado del modal para mostrar el error visualmente arriba del TextField
+                                setModalState(() {
+                                  errorMessage = 'Por favor escribe un mensaje antes de publicar.';
+                                });
                                 return;
                               }
 
-                              setModalState(() => isSaving = true);
+                              // Limpiamos error si todo va bien
+                              setModalState(() {
+                                errorMessage = null;
+                                isSaving = true;
+                              });
 
                               try {
                                 await FirebaseFirestore.instance
                                     .collection('resenas')
                                     .doc(resenaDocId)
                                     .update({
-                                      'respuesta_taller': {
-                                        'comentario': textoRespuesta,
-                                        'fecha_respuesta':
-                                            FieldValue.serverTimestamp(),
-                                      },
-                                    });
+                                  'respuesta_taller': {
+                                    'comentario': textoRespuesta,
+                                    'fecha_respuesta': FieldValue.serverTimestamp(),
+                                  },
+                                });
 
                                 await NotificationService.registrarNotificacion(
                                   tallerId: currentTallerId,
