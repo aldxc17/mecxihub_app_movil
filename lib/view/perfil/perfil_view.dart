@@ -25,6 +25,23 @@ class PerfilView extends StatelessWidget {
     return (savedId != null && savedId.isNotEmpty) ? savedId : tallerId;
   }
 
+  // --- 🛠️ HELPER SEGURO PARA LEER EL HORARIO (STRING O MAPA DE LA WEB) ---
+  String _parseHorario(dynamic horarioData) {
+    if (horarioData == null) return 'No especificado.';
+    if (horarioData is String) return horarioData;
+    if (horarioData is Map) {
+      // Si viene como mapa desde la web, intentamos resumirlo o mostrar un texto base legible
+      List<String> diasResumen = [];
+      horarioData.forEach((dia, horas) {
+        if (horas is List && horas.isNotEmpty) {
+          diasResumen.add('${dia.toUpperCase()}: Abierto');
+        }
+      });
+      return diasResumen.isNotEmpty ? diasResumen.join(' | ') : 'Horario configurado en web.';
+    }
+    return 'No especificado.';
+  }
+
   // --- SELECCIONAR Y SUBIR FOTO DEL TALLER A FIREBASE STORAGE (CARPETA LOGO) ---
   Future<void> _subirFotoTaller(BuildContext context, ImageSource source, String idActual) async {
     final ImagePicker picker = ImagePicker();
@@ -64,7 +81,7 @@ class PerfilView extends StatelessWidget {
       await FirebaseFirestore.instance
           .collection('talleres')
           .doc(idActual)
-          .update({'foto_url': downloadUrl});
+          .update({'foto_url': downloadUrl, 'logo_url': downloadUrl});
 
       await NotificationService.registrarNotificacion(
         tallerId: idActual,
@@ -182,7 +199,8 @@ class PerfilView extends StatelessWidget {
 
   // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER Y RESEÑAS DINÁMICAS ---
   void _mostrarDetalleTaller(BuildContext context, Map<String, dynamic> tallerData, String promedioRating, int totalResenas) {
-    final String fotoUrl = tallerData['foto_url'] ?? '';
+    // 🛑 SOPORTE DUAL: Lee foto_url o logo_url (como lo guarda la web)
+    final String fotoUrl = tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
 
     showModalBottomSheet(
       context: context,
@@ -296,7 +314,7 @@ class PerfilView extends StatelessWidget {
                   _buildModalDetalleItem(
                     Icons.access_time,
                     'Horario de atención',
-                    tallerData['horario'] ?? 'No especificado.',
+                    _parseHorario(tallerData['horario']),
                   ),
                 ],
               ),
@@ -951,7 +969,7 @@ class PerfilView extends StatelessWidget {
 
                               final String nombre = item['nombre'] ?? 'Servicio sin nombre';
                               final String desc = item['descripcion'] ?? 'Sin descripción';
-                              final num precio = item['precio'] ?? 0;
+                              final String precio =  item['precio'] ?? 0;
                               final bool activo = item['activo'] ?? true;
 
                               return ListTile(
@@ -1279,7 +1297,8 @@ class PerfilView extends StatelessWidget {
     String promedioRating,
     int totalResenas,
   ) {
-    final String fotoUrl = tallerData['foto_url'] ?? '';
+    // 🛑 SOPORTE DUAL: Lee foto_url o logo_url (como lo guarda la web)
+    final String fotoUrl = tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1485,7 +1504,7 @@ class PerfilView extends StatelessWidget {
           _buildInfoRowItem(
             Icons.access_time, 
             'Horario de atención', 
-            tallerData['horario'] ?? 'No especificado', 
+            _parseHorario(tallerData['horario']), 
             hasArrow: true,
             onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
           ),

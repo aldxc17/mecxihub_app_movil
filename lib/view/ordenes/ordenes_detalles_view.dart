@@ -1,5 +1,3 @@
-//import 'dart:io';
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -44,6 +42,25 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
   bool _esOrdenCancelada(Map<String, dynamic> currentData) {
     final String estatus = (currentData['estado'] ?? currentData['status'] ?? 'Pendiente').toString().toLowerCase();
     return estatus == 'cancelado' || estatus == 'cancelada';
+  }
+
+  // --- VERIFICAR SI LA ORDEN ESTÁ LISTA ---
+  bool _esOrdenLista(Map<String, dynamic> currentData) {
+    final String estatus = (currentData['estado'] ?? currentData['status'] ?? 'Pendiente').toString().toLowerCase();
+    return estatus == 'listo' || estatus == 'listas';
+  }
+
+  // --- 🛠️ HELPER PARA PARSEAR PRECIOS TIPO STRING/RANGO ---
+  double _parsePrecioString(dynamic precioRaw) {
+    if (precioRaw == null) return 0.0;
+    String precioStr = precioRaw.toString().trim();
+    
+    if (precioStr.contains('-')) {
+      precioStr = precioStr.split('-').first.trim();
+    }
+    
+    precioStr = precioStr.replaceAll(RegExp(r'[^\d.]'), '');
+    return double.tryParse(precioStr) ?? 0.0;
   }
 
   // --- MÉTODO PARA ACTUALIZAR ESTATUS EN FIRESTORE Y NOTIFICAR ---
@@ -363,7 +380,324 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     );
   }
 
-  // --- MODAL DE SELECCIÓN DE ESTATUS CON TODAS LAS OPCIONES VISIBLES PERO BLOQUEADAS SEGÚN EL ESTADO ---
+  // --- DIALOGO PARA AGREGAR NUEVA FALLA HOMOLOGADO CON PRECIO Y TRABAJADOR ---
+  Future<void> _mostrarDialogoAgregarFalla(BuildContext context, Map<String, dynamic> currentData) async {
+    if (_esOrdenCancelada(currentData) || _esOrdenLista(currentData)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acción no permitida: la orden está cancelada o lista.', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final TextEditingController descController = TextEditingController();
+    final TextEditingController precioController = TextEditingController(text: '');
+    List<Map<String, dynamic>> serviciosTaller = [];
+    List<String> equipoTaller = [];
+    bool isLoadingServicios = true;
+    String? categoriaSeleccionada;
+    double precioServicioSeleccionado = 0.0;
+    String? trabajadorSeleccionado;
+
+    try {
+      final String tallerIdEfectivo = await _getTallerIdEfectivo(currentData);
+      final docSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .get();
+
+      if (docSnapshot.exists && docSnapshot.data() != null) {
+        final rawData = docSnapshot.data() as Map<String, dynamic>;
+        
+        // 1. Cargar servicios activos del taller
+        if (rawData['servicios_count'] != null && rawData['servicios_count'] is List) {
+          final List<dynamic> rawList = rawData['servicios_count'];
+          serviciosTaller = rawList
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((servicio) {
+                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
+                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                  return false;
+                }
+                return true;
+              })
+              .toList();
+        }
+      }
+
+      // 2. Cargar personal desde la subcolección 'personal'
+      final personalSnapshot = await FirebaseFirestore.instance
+          .collection('talleres')
+          .doc(tallerIdEfectivo)
+          .collection('personal')
+          .get();
+
+      final List<String> nombresPersonal = [];
+      for (var doc in personalSnapshot.docs) {
+        final pData = doc.data();
+        final bool activo = pData['activo'] ?? true;
+        if (activo) {
+          final String nombre = pData['nombre']?.toString() ?? '';
+          if (nombre.isNotEmpty) {
+            nombresPersonal.add(nombre);
+          }
+        }
+      }
+      equipoTaller = nombresPersonal;
+
+    } catch (e) {
+      debugPrint('Error cargando servicios/equipo del taller: $e');
+    } finally {
+      isLoadingServicios = false;
+    }
+
+    if (!context.mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text(
+                'Agregar Falla o Síntoma',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Descripción de la falla *', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: descController,
+                      maxLines: 2,
+                      style: const TextStyle(fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: 'Describe el síntoma (mín. 5 caracteres)...',
+                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.all(10),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    isLoadingServicios
+                        ? const Center(child: CircularProgressIndicator())
+                        : DropdownButtonFormField<String>(
+                            value: categoriaSeleccionada,
+                            hint: const Text('Selecciona un servicio activo', style: TextStyle(fontSize: 15, color: Colors.grey)),
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              isDense: true,
+                            ),
+                            isExpanded: true,
+                            items: serviciosTaller.map((servicio) {
+                              final nombreServicio = servicio['nombre']?.toString() ?? '';
+                              final String precioServicioStr = servicio['precio']?.toString() ?? '0';
+                              return DropdownMenuItem<String>(
+                                value: nombreServicio,
+                                child: Text('$nombreServicio (\$$precioServicioStr)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setStateDialog(() {
+                                  categoriaSeleccionada = val;
+                                  final servicioSel = serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
+                                  if (servicioSel.isNotEmpty) {
+                                    final double precioSrv = _parsePrecioString(servicioSel['precio']);
+                                    precioServicioSeleccionado = precioSrv;
+                                    precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
+                                  }
+                                });
+                              }
+                            },
+                          ),
+                    const SizedBox(height: 12),
+                    const Text('Precio de esta falla/servicio (MXN) *', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: precioController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: '0.00',
+                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                        prefixIcon: const Icon(Icons.attach_money, size: 18, color: Colors.grey),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        isDense: true,
+                      ),
+                      onChanged: (val) {
+                        precioServicioSeleccionado = double.tryParse(val.trim()) ?? 0.0;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Asignar trabajador', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                      value: (equipoTaller.contains(trabajadorSeleccionado)) ? trabajadorSeleccionado : null,
+                      hint: const Text('Selecciona un mecánico', style: TextStyle(fontSize: 15, color: Colors.grey)),
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        isDense: true,
+                      ),
+                      isExpanded: true,
+                      items: equipoTaller.map((nombreTrabajador) {
+                        return DropdownMenuItem<String>(
+                          value: nombreTrabajador,
+                          child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setStateDialog(() {
+                          trabajadorSeleccionado = val;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancelar', style: TextStyle(fontSize: 15, color: Colors.grey)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0066FF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () async {
+                    final String descripcionTexto = descController.text.trim();
+                    final double precioFinal = double.tryParse(precioController.text.trim()) ?? precioServicioSeleccionado;
+
+                    if (descripcionTexto.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor escribe la descripción de la falla', style: TextStyle(fontSize: 15)),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    if (descripcionTexto.length < 5) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('La descripción debe tener al menos 5 caracteres', style: TextStyle(fontSize: 15)),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    if (categoriaSeleccionada == null || categoriaSeleccionada!.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Por favor selecciona una categoría o servicio activo', style: TextStyle(fontSize: 15)),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+                    await _guardarNuevaFallaFirestore(
+                      descripcionTexto,
+                      categoriaSeleccionada!,
+                      precioFinal,
+                      trabajadorSeleccionado ?? 'Sin asignar',
+                      currentData,
+                    );
+                  },
+                  child: const Text('Guardar falla', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _guardarNuevaFallaFirestore(
+    String desc,
+    String cat,
+    double precio,
+    String trabajador,
+    Map<String, dynamic> currentData,
+  ) async {
+    if (_esOrdenCancelada(currentData)) return;
+
+    setState(() => _isSavingFalla = true);
+    try {
+      final nuevaFalla = {
+        'descripcion': desc,
+        'categoria': cat,
+        'precio': precio,
+        'prioridad': 'media',
+        'trabajador_asignado': trabajador,
+      };
+
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(widget.docId)
+          .update({
+        'fallas_multiples': FieldValue.arrayUnion([nuevaFalla]),
+      });
+
+      final List<dynamic> fallasExistentes = currentData['fallas_multiples'] as List<dynamic>? ?? [];
+      double costoTotalActual = 0.0;
+      for (var f in fallasExistentes) {
+        final mapF = f as Map<String, dynamic>? ?? {};
+        costoTotalActual += (mapF['precio'] as num?)?.toDouble() ?? 0.0;
+      }
+      costoTotalActual += precio;
+
+      await FirebaseFirestore.instance
+          .collection('ordenes_trabajo')
+          .doc(widget.docId)
+          .update({
+        'presupuesto.costo_estimado': costoTotalActual,
+      });
+
+      final String tallerId = await _getTallerIdEfectivo(currentData);
+      final String folio = currentData['folio']?.toString() ?? widget.docId;
+      await NotificationService.registrarNotificacion(
+        tallerId: tallerId,
+        titulo: 'Nueva falla agregada',
+        descripcion: 'Se añadió un nuevo servicio de "$cat" con asignación a $trabajador a la orden #$folio.',
+        tipo: 'falla_agregada',
+        tag: 'Órdenes',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('¡Falla agregada y total recalculado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al guardar falla: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingFalla = false);
+    }
+  }
+
+  // --- MODAL PARA SELECCIONAR ESTATUS ---
   void _mostrarDialogoEstatus(BuildContext context, Map<String, dynamic> currentData) {
     final String estatusActual = currentData['estado'] ?? currentData['status'] ?? 'Pendiente';
 
@@ -389,7 +723,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               ),
               const SizedBox(height: 15),
               
-              // OPCIÓN: PENDIENTE
               _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
@@ -400,7 +733,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                 estatusActual: estatusActual,
               ),
 
-              // OPCIÓN: EN REPARACIÓN
               _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
@@ -411,7 +743,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                 estatusActual: estatusActual,
               ),
 
-              // OPCIÓN: LISTO
               _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
@@ -422,7 +753,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                 estatusActual: estatusActual,
               ),
 
-              // OPCIÓN: CANCELADO
               _buildOpcionEstatusInteligente(
                 context: sheetContext,
                 parentContext: context,
@@ -523,293 +853,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               },
       ),
     );
-  }
-
-  // --- DIALOGO PARA AGREGAR NUEVA FALLA CON SELECCIÓN DE TRABAJADOR ---
-  Future<void> _mostrarDialogoAgregarFalla(BuildContext context, Map<String, dynamic> currentData) async {
-    if (_esOrdenCancelada(currentData)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Acción no permitida: la orden está cancelada.', style: TextStyle(fontSize: 15)),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    final TextEditingController descController = TextEditingController();
-    List<Map<String, dynamic>> serviciosTaller = [];
-    List<String> equipoTaller = [];
-    bool isLoadingServicios = true;
-    String? categoriaSeleccionada;
-    double precioServicioSeleccionado = 0.0;
-    String? trabajadorSeleccionado;
-
-    try {
-      final String tallerIdEfectivo = await _getTallerIdEfectivo(currentData);
-      final docSnapshot = await FirebaseFirestore.instance
-          .collection('talleres')
-          .doc(tallerIdEfectivo)
-          .get();
-
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        final rawData = docSnapshot.data() as Map<String, dynamic>;
-        
-        if (rawData['equipo'] != null && rawData['equipo'] is List) {
-          final List<dynamic> rawEquipo = rawData['equipo'];
-          equipoTaller = rawEquipo
-              .map((e) => Map<String, dynamic>.from(e))
-              .where((m) => m['activo'] != false)
-              .map((m) => m['nombre']?.toString() ?? 'Sin nombre')
-              .toList();
-        }
-
-        if (rawData['servicios_count'] != null && rawData['servicios_count'] is List) {
-          final List<dynamic> rawList = rawData['servicios_count'];
-
-          // 🛑 FILTRAR ÚNICAMENTE LOS SERVICIOS ACTIVOS
-          serviciosTaller = rawList
-              .map((e) => Map<String, dynamic>.from(e))
-              .where((servicio) {
-                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
-                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
-                  return false;
-                }
-                return true;
-              })
-              .toList();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error cargando servicios/equipo del taller: $e');
-    } finally {
-      isLoadingServicios = false;
-    }
-
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: const Text(
-                'Agregar Falla o Síntoma',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Descripción de la falla *', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 4),
-                    TextField(
-                      controller: descController,
-                      maxLines: 2,
-                      style: const TextStyle(fontSize: 15),
-                      decoration: InputDecoration(
-                        hintText: 'Describe el síntoma (mín. 5 caracteres)...',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.all(10),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 4),
-                    isLoadingServicios
-                        ? const Center(child: CircularProgressIndicator())
-                        : DropdownButtonFormField<String>(
-                            initialValue: categoriaSeleccionada,
-                            hint: const Text('Selecciona un servicio activo', style: TextStyle(fontSize: 15, color: Colors.grey)),
-                            decoration: InputDecoration(
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              isDense: true,
-                            ),
-                            isExpanded: true,
-                            items: serviciosTaller.map((servicio) {
-                              final nombreServicio = servicio['nombre'] ?? '';
-                              final precioServicio = servicio['precio'] ?? 0;
-                              return DropdownMenuItem<String>(
-                                value: nombreServicio,
-                                child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
-                              );
-                            }).toList(),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) return 'Selecciona un servicio';
-                              return null;
-                            },
-                            onChanged: (val) {
-                              if (val != null) {
-                                setStateDialog(() {
-                                  categoriaSeleccionada = val;
-                                  final servicioSel = serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
-                                  if (servicioSel.isNotEmpty) {
-                                    precioServicioSeleccionado = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
-                                  }
-                                });
-                              }
-                            },
-                          ),
-                    const SizedBox(height: 12),
-                    const Text('Asignar trabajador', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 4),
-                    DropdownButtonFormField<String>(
-                      value: (equipoTaller.contains(trabajadorSeleccionado)) ? trabajadorSeleccionado : null,
-                      hint: const Text('Selecciona un mecánico', style: TextStyle(fontSize: 15, color: Colors.grey)),
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        isDense: true,
-                      ),
-                      isExpanded: true,
-                      items: equipoTaller.map((nombreTrabajador) {
-                        return DropdownMenuItem<String>(
-                          value: nombreTrabajador,
-                          child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        setStateDialog(() {
-                          trabajadorSeleccionado = val;
-                        });
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancelar', style: TextStyle(fontSize: 15, color: Colors.grey)),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0066FF),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () async {
-                    final String descripcionTexto = descController.text.trim();
-
-                    if (descripcionTexto.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Por favor escribe la descripción de la falla', style: TextStyle(fontSize: 15)),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                      return;
-                    }
-
-                    if (descripcionTexto.length < 5) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('La descripción debe tener al menos 5 caracteres', style: TextStyle(fontSize: 15)),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                      return;
-                    }
-
-                    if (categoriaSeleccionada == null || categoriaSeleccionada!.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Por favor selecciona una categoría o servicio activo', style: TextStyle(fontSize: 15)),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                      return;
-                    }
-
-                    Navigator.pop(dialogContext);
-                    await _guardarNuevaFallaFirestore(
-                      descripcionTexto,
-                      categoriaSeleccionada!,
-                      precioServicioSeleccionado,
-                      trabajadorSeleccionado ?? 'Sin asignar',
-                      currentData,
-                    );
-                  },
-                  child: const Text('Guardar falla', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _guardarNuevaFallaFirestore(
-    String desc,
-    String cat,
-    double precio,
-    String trabajador,
-    Map<String, dynamic> currentData,
-  ) async {
-    if (_esOrdenCancelada(currentData)) return;
-
-    setState(() => _isSavingFalla = true);
-    try {
-      final nuevaFalla = {
-        'descripcion': desc,
-        'categoria': cat,
-        'precio': precio,
-        'prioridad': 'media',
-        'trabajador_asignado': trabajador,
-      };
-
-      await FirebaseFirestore.instance
-          .collection('ordenes_trabajo')
-          .doc(widget.docId)
-          .update({
-        'fallas_multiples': FieldValue.arrayUnion([nuevaFalla]),
-      });
-
-      final List<dynamic> fallasExistentes = currentData['fallas_multiples'] as List<dynamic>? ?? [];
-      double costoTotalActual = 0.0;
-      for (var f in fallasExistentes) {
-        final mapF = f as Map<String, dynamic>? ?? {};
-        costoTotalActual += (mapF['precio'] as num?)?.toDouble() ?? 0.0;
-      }
-      costoTotalActual += precio;
-
-      await FirebaseFirestore.instance
-          .collection('ordenes_trabajo')
-          .doc(widget.docId)
-          .update({
-        'presupuesto.costo_estimado': costoTotalActual,
-      });
-
-      final String tallerId = await _getTallerIdEfectivo(currentData);
-      final String folio = currentData['folio']?.toString() ?? widget.docId;
-      await NotificationService.registrarNotificacion(
-        tallerId: tallerId,
-        titulo: 'Nueva falla agregada',
-        descripcion: 'Se añadió un nuevo servicio de "$cat" con asignación a $trabajador a la orden #$folio.',
-        tipo: 'falla_agregada',
-        tag: 'Órdenes',
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('¡Falla agregada y total recalculado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al guardar falla: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSavingFalla = false);
-    }
   }
 
   @override
@@ -989,7 +1032,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                                   ),
                                 ),
 
-                                // 1. TARJETA PRINCIPAL (INCLUYE BADGE DE PRIORIDAD)
+                                // 1. TARJETA PRINCIPAL
                                 _buildOrderHeaderCard(
                                   currentData,
                                   statusColor,
@@ -1049,7 +1092,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                           ),
                         ),
 
-                        // BARRA DE ACCIONES FIJA INFERIOR (CON BOTÓN DE NAVEGACIÓN A REPORTE/IMPRESIÓN)
+                        // BARRA DE ACCIONES FIJA INFERIOR (CON RESTRICCIONES DE ESTADO)
                         _buildBottomActionButtons(
                           context,
                           accentBlue,
@@ -1307,12 +1350,12 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
         'Cliente sin nombre';
     final String initials = clientName.isNotEmpty
         ? clientName
-              .trim()
-              .split(' ')
-              .map((e) => e[0])
-              .take(2)
-              .join()
-              .toUpperCase()
+            .trim()
+            .split(' ')
+            .map((e) => e[0])
+            .take(2)
+            .join()
+            .toUpperCase()
         : 'CL';
 
     return Container(
@@ -1463,7 +1506,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
     );
   }
 
-  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS Y BLOQUEA "Nueva falla" SI ESTá EN REPARACIÓN O CANCELADA ---
+  // --- MUESTRA TODAS LAS TARJETAS DE FALLAS Y BLOQUEA SI ESTÁ EN REPARACIÓN, LISTA O CANCELADA ---
   Widget _buildFallasMultiplesListWithButton(BuildContext context, Map<String, dynamic> currentData, String currentStatus) {
     List<dynamic> fallasMultiples = currentData['fallas_multiples'] as List<dynamic>? ?? [];
 
@@ -1477,28 +1520,10 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
       }];
     }
 
-    final List<dynamic> equipoTaller = currentData['equipo'] as List<dynamic>? ?? [];
-
-    String obtenerEspecialidadTrabajador(String nombreTrabajador) {
-      for (var miembro in equipoTaller) {
-        if (miembro is Map) {
-          final m = Map<String, dynamic>.from(miembro);
-          final nombreEnMapa = m['nombre']?.toString().trim() ?? '';
-          if (nombreEnMapa.toLowerCase() == nombreTrabajador.trim().toLowerCase()) {
-            if (m['especialidades'] is List && (m['especialidades'] as List).isNotEmpty) {
-              return (m['especialidades'] as List).first.toString();
-            }
-            return m['rol']?.toString() ?? 
-                   m['puesto']?.toString() ?? 
-                   'Sin especialidad';
-          }
-        }
-      }
-      return 'Sin especialidad';
-    }
-
     final bool enReparacion = currentStatus.toLowerCase() == 'en reparación';
     final bool cancelada = _esOrdenCancelada(currentData);
+    final bool lista = _esOrdenLista(currentData);
+    final bool bloqueado = enReparacion || cancelada || lista;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1527,16 +1552,6 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
               final String desc = falla['descripcion'] ?? 'Sin descripción';
               final String categoria = falla['categoria'] ?? 'General';
               final String trabajador = falla['trabajador_asignado'] ?? 'Sin asignar';
-              
-              final String especialidad = (trabajador != 'Sin asignar' && trabajador != 'No asignado')
-                  ? obtenerEspecialidadTrabajador(trabajador)
-                  : '';
-              
-              final String asignadoConEspecialidad = trabajador == 'Sin asignar'
-                  ? 'Sin asignar'
-                  : (especialidad.isNotEmpty && especialidad != 'Sin especialidad'
-                      ? '$trabajador ($especialidad)' 
-                      : trabajador);
               
               final dynamic precioRaw = falla['precio'];
               final double precio = precioRaw is num ? precioRaw.toDouble() : 0.0;
@@ -1582,7 +1597,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            'Asignado a: $asignadoConEspecialidad',
+                            'Asignado a: $trabajador',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1608,6 +1623,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   backgroundColor: Colors.red,
                 ),
               );
+            } else if (lista) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('No se pueden agregar fallas porque la orden ya está lista.', style: TextStyle(fontSize: 15)),
+                  backgroundColor: Colors.orange,
+                ),
+              );
             } else if (enReparacion) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -1620,16 +1642,16 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
             }
           },
           icon: Icon(
-            (enReparacion || cancelada) ? Icons.lock_outline : Icons.add_circle_outline,
+            bloqueado ? Icons.lock_outline : Icons.add_circle_outline,
             size: 18,
-            color: (enReparacion || cancelada) ? Colors.grey : const Color(0xFF0066FF),
+            color: bloqueado ? Colors.grey : const Color(0xFF0066FF),
           ),
           label: Text(
             'Nueva falla',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: (enReparacion || cancelada) ? Colors.grey : const Color(0xFF0066FF),
+              color: bloqueado ? Colors.grey : const Color(0xFF0066FF),
             ),
           ),
           style: TextButton.styleFrom(
@@ -1823,6 +1845,8 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
   ) {
     final bool enReparacion = currentStatus.toLowerCase() == 'en reparación';
     final bool cancelada = _esOrdenCancelada(currentData);
+    final bool lista = _esOrdenLista(currentData);
+    final bool bloqueadoEdicion = enReparacion || cancelada || lista;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1859,10 +1883,11 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
           ),
           
           const SizedBox(width: 8),
+          // BOTÓN DE EDITAR ORDEN (BLOQUEADO SI ESTÁ EN REPARACIÓN, LISTA O CANCELADA)
           Expanded(
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: cancelada ? Colors.grey : primaryDark,
+                backgroundColor: bloqueadoEdicion ? Colors.grey : primaryDark,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1876,6 +1901,13 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                     const SnackBar(
                       content: Text('Acción no permitida: la orden está cancelada', style: TextStyle(fontSize: 15)),
                       backgroundColor: Colors.red,
+                    ),
+                  );
+                } else if (lista) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Acción no permitida: la orden ya está lista', style: TextStyle(fontSize: 15)),
+                      backgroundColor: Colors.orange,
                     ),
                   );
                 } else if (enReparacion) {
@@ -1897,7 +1929,7 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
                   );
                 }
               },
-              icon: Icon((enReparacion || cancelada) ? Icons.lock_outline : Icons.edit, size: 18),
+              icon: Icon(bloqueadoEdicion ? Icons.lock_outline : Icons.edit, size: 18),
               label: const Text(
                 'Editar Orden',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
@@ -1905,7 +1937,8 @@ class _OrdenesDetallesViewState extends State<OrdenesDetallesView> {
             ),
           ),
           const SizedBox(width: 8),
-          // 🖨️ BOTÓN DE REPORTE/IMPRESIÓN QUE NAVEGA A LA VISTA DEDICADA
+          
+          // BOTÓN DE REPORTE/IMPRESIÓN (BLOQUEADO SI ESTÁ CANCELADA)
           Tooltip(
             message: cancelada ? 'Acción no disponible (Orden cancelada)' : 'Ver / Imprimir Reporte',
             child: ElevatedButton(
