@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart'; // 🛑 NECESARIO PARA DESCARGAR IMÁGENES DE RED EN EL PDF
 import 'package:share_plus/share_plus.dart';
 
 class ReporteOrdenView extends StatefulWidget {
@@ -72,7 +73,8 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
               'direccion': data['direccion'] ?? data['ubicacion'] ?? 'Taller Automotriz',
               'telefono': data['telefono'] ?? '9192063705',
               'correo': data['email'] ?? data['correo'] ?? 'admin@taller.com',
-              'logo': data['foto_url'] ?? data['logoUrl'] ?? data['logo'] ?? '',
+              // 🛑 PRIORIDAD A logo_url COMO LO GUARDA TU TALLER
+              'logo': data['logo_url'] ?? data['foto_url'] ?? data['logo'] ?? '',
             };
             _isLoadingTaller = false;
           });
@@ -86,8 +88,8 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     }
   }
 
-  // 🖼️ HELPERS PARA LOGO CON BORDES REDONDEADOS
-  pw.Widget _buildPdfLogo(String logoStr) {
+  // 🖼️ HELPER ASÍNCRONO PARA LOGO CON BORDES REDONDEADOS (SOPORTA URL DE RED Y BASE64)
+  Future<pw.Widget> _buildPdfLogo(String logoStr) async {
     if (logoStr.isEmpty) return pw.Container();
     try {
       if (logoStr.startsWith('data:image')) {
@@ -96,6 +98,14 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
           horizontalRadius: 6,
           verticalRadius: 6,
           child: pw.Image(pw.MemoryImage(bytes), width: 45, height: 45, fit: pw.BoxFit.cover),
+        );
+      } else if (logoStr.startsWith('http')) {
+        // 🛑 Descarga los bytes físicos para que el archivo PDF compartido no pierda la imagen
+        final netImage = await networkImage(logoStr);
+        return pw.ClipRRect(
+          horizontalRadius: 6,
+          verticalRadius: 6,
+          child: pw.Image(netImage, width: 45, height: 45, fit: pw.BoxFit.cover),
         );
       }
       return pw.Container(width: 45, height: 45, color: PdfColors.grey200);
@@ -133,7 +143,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     );
   }
 
-  // 📅 HELPER PARA FORMATEAR FECHA (SIN SÍMBOLOS EXTRAÑOS PARA WHATSAPP)
+  // 📅 HELPER PARA FORMATEAR FECHA
   String _obtenerFechaTexto(dynamic fechaFirestore, dynamic dateStr) {
     if (fechaFirestore != null && fechaFirestore is Timestamp) {
       final DateTime dt = fechaFirestore.toDate();
@@ -152,7 +162,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     return dateStr?.toString() ?? 'Fecha no disponible';
   }
 
-  // 📄 GENERAR PDF CON DISEÑO ESTILO "LA ESQUINA" (TEXTOS LIMPIOS PARA WHATSAPP)
+  // 📄 GENERAR PDF CON DISEÑO ESTILO "LA ESQUINA"
   Future<pw.Document> _generarPdf() async {
     final pdf = pw.Document();
     
@@ -182,6 +192,12 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     final correoTaller = _infoTaller['correo'] ?? 'admin@taller.com';
     final logoTaller = _infoTaller['logo']?.toString() ?? '';
 
+    // 🛑 CARGAMOS EL LOGO DE FORMA ASÍNCRONA PARA EL PDF COMPARTIDO
+    pw.Widget logoWidget = pw.Container();
+    if (logoTaller.isNotEmpty) {
+      logoWidget = await _buildPdfLogo(logoTaller);
+    }
+
     const primaryColor = PdfColor.fromInt(0xFF0A192F);
     const lightBg = PdfColor.fromInt(0xFFF4F6F9);
 
@@ -206,7 +222,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         if (logoTaller.isNotEmpty) ...[
-                          _buildPdfLogo(logoTaller),
+                          logoWidget,
                           pw.SizedBox(width: 10),
                         ],
                         pw.Expanded(
@@ -386,7 +402,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
               ),
               pw.SizedBox(height: 10),
 
-              // 💰 RESUMEN FINANCIERO ALINEADO A LA DERECHA
+              // 💰 RESUMEN FINANCIERO
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.end,
                 children: [
@@ -620,7 +636,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 🔝 ENCABEZADO VISTA (DIRECCIÓN COMPLETA + ICONOS + LOGO REDONDEADO)
+                      // 🔝 ENCABEZADO VISTA
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -851,7 +867,7 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       ),
                       const SizedBox(height: 10),
 
-                      // 💰 RESUMEN FINANCIERO ALINEADO A LA DERECHA
+                      // 💰 RESUMEN FINANCIERO
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [

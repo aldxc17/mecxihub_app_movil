@@ -8,17 +8,23 @@ import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/notification_service.dart';
 import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 
-// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE TRABAJADOR ASIGNADO) ---
+// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE PRECIO INDIVIDUAL Y TRABAJADOR) ---
 class FallaItem {
   final TextEditingController descripcionController = TextEditingController();
+  final TextEditingController precioController = TextEditingController(text: '');
   String? categoria;
   double precioServicio;
   String? trabajadorAsignado;
 
-  FallaItem({this.categoria, this.precioServicio = 0.0, this.trabajadorAsignado});
+  FallaItem({this.categoria, this.precioServicio = 0.0, this.trabajadorAsignado}) {
+    if (precioServicio > 0) {
+      precioController.text = precioServicio.toStringAsFixed(2);
+    }
+  }
 
   void dispose() {
     descripcionController.dispose();
+    precioController.dispose();
   }
 }
 
@@ -51,6 +57,11 @@ class _CrearOrdenState extends State<CrearOrden> {
 
   final TextEditingController _placasController = TextEditingController();
   final TextEditingController _kmController = TextEditingController();
+
+  // CONTROLLERS PARA MARCA, MODELO Y COLOR LIBRES
+  final TextEditingController _marcaController = TextEditingController();
+  final TextEditingController _modeloController = TextEditingController();
+  final TextEditingController _colorController = TextEditingController();
 
   final TextEditingController _costoEstimadoController = TextEditingController();
   final TextEditingController _anticipoController = TextEditingController();
@@ -85,10 +96,7 @@ class _CrearOrdenState extends State<CrearOrden> {
   DateTime? _fechaEntregaDT;
 
   // --- VARIABLES DE ESTADO PARA SELECCIONES E IMÁGENES ---
-  String? _selectedMarca;
-  String? _selectedModelo;
   String? _selectedAnio;
-  String? _selectedColor;
   String? _selectedPrioridad;
   String? _selectedMetodoPago;
 
@@ -99,10 +107,7 @@ class _CrearOrdenState extends State<CrearOrden> {
   bool _isSearchingVehicle = false;
 
   // --- LISTAS FIJAS ---
-  final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
-  final List<String> _modelos = ['Corolla', 'Versa', 'Civic', 'Focus', 'Aveo', 'Jetta', 'Otro'];
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
-  final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
 
@@ -116,12 +121,24 @@ class _CrearOrdenState extends State<CrearOrden> {
     _cargarServiciosTaller();
   }
 
+  // --- 🛠️ HELPER PARA EXTRAER UN VALOR NUMÉRICO SEGURO DE UN PRECIO TIPO STRING/RANGO ---
+  double _parsePrecioString(dynamic precioRaw) {
+    if (precioRaw == null) return 0.0;
+    String precioStr = precioRaw.toString().trim();
+    
+    if (precioStr.contains('-')) {
+      precioStr = precioStr.split('-').first.trim();
+    }
+    
+    precioStr = precioStr.replaceAll(RegExp(r'[^\d.]'), '');
+    return double.tryParse(precioStr) ?? 0.0;
+  }
+
   // --- CARGAR SERVICIOS Y EQUIPO DESDE LA SUBCOLECCIÓN 'personal' Y 'talleres' ---
   Future<void> _cargarServiciosTaller() async {
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo();
       
-      // 1. Cargar servicios del documento principal del taller
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -148,7 +165,6 @@ class _CrearOrdenState extends State<CrearOrden> {
         }
       }
 
-      // 2. Cargar el equipo de trabajo directamente desde la subcolección 'personal'
       final personalSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -212,6 +228,7 @@ class _CrearOrdenState extends State<CrearOrden> {
     }
   }
 
+  // --- 🧮 CÁLCULO AUTOMÁTICO DEL COSTO ACUMULADO ---
   void _calcularCostoTotal() {
     double total = 0.0;
     for (var falla in _fallasLista) {
@@ -228,6 +245,9 @@ class _CrearOrdenState extends State<CrearOrden> {
     _clienteEmailController.dispose();
     _placasController.dispose();
     _kmController.dispose();
+    _marcaController.dispose();
+    _modeloController.dispose();
+    _colorController.dispose();
     _costoEstimadoController.dispose();
     _anticipoController.dispose();
     _fechaIngresoController.dispose();
@@ -333,20 +353,17 @@ class _CrearOrdenState extends State<CrearOrden> {
           FocusScope.of(context).requestFocus(_kmFocus);
           break;
         case CampoComando.marca:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _marcas);
-          if (match != null) _selectedMarca = match;
+          _marcaController.text = cmd.valor;
           break;
         case CampoComando.modelo:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _modelos);
-          if (match != null) _selectedModelo = match;
+          _modeloController.text = cmd.valor;
           break;
         case CampoComando.anio:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _anios);
           if (match != null) _selectedAnio = match;
           break;
         case CampoComando.color:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _colores);
-          if (match != null) _selectedColor = match;
+          _colorController.text = cmd.valor;
           break;
         case CampoComando.falla:
           if (_fallasLista.isNotEmpty) {
@@ -362,7 +379,9 @@ class _CrearOrdenState extends State<CrearOrden> {
             _fallasLista[_fallaActivaIndex].categoria = match;
             final servicioEncontrado = _serviciosTaller.firstWhere((s) => s['nombre'] == match, orElse: () => {});
             if (servicioEncontrado.isNotEmpty) {
-              _fallasLista[_fallaActivaIndex].precioServicio = (servicioEncontrado['precio'] as num?)?.toDouble() ?? 0.0;
+              final double precioSrv = _parsePrecioString(servicioEncontrado['precio']);
+              _fallasLista[_fallaActivaIndex].precioServicio = precioSrv;
+              _fallasLista[_fallaActivaIndex].precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
               _calcularCostoTotal();
             }
           }
@@ -430,12 +449,12 @@ class _CrearOrdenState extends State<CrearOrden> {
 
         setState(() {
           if (vehiculoData != null) {
-            _selectedMarca = vehiculoData['marca'];
-            _selectedModelo = vehiculoData['modelo'];
-            _selectedAnio = vehiculoData['anio'];
-            _selectedColor = vehiculoData['color'];
+            _marcaController.text = vehiculoData['marca'] ?? '';
+            _modeloController.text = vehiculoData['modelo'] ?? '';
+            _selectedAnio = vehiculoData['anio']?.toString();
+            _colorController.text = vehiculoData['color'] ?? '';
             _placasController.text = vehiculoData['placas'] ?? placaQuery.toUpperCase();
-            _kmController.text = vehiculoData['kilometraje'] ?? '';
+            _kmController.text = vehiculoData['kilometraje']?.toString() ?? '';
             _fotoVehiculoUrl = vehiculoData['foto_url'];
           }
           _clienteNombreController.text = data['cliente_nombre'] ?? '';
@@ -653,6 +672,17 @@ class _CrearOrdenState extends State<CrearOrden> {
     final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
     final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
+    // VALIDACIONES ESTRICTAS DE ANTICIPO
+    if (anticipo <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El anticipo no puede ser menor o igual a 0', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -663,10 +693,10 @@ class _CrearOrdenState extends State<CrearOrden> {
       return;
     }
 
-    if (_selectedMarca == null || _selectedModelo == null || _selectedAnio == null) {
+    if (_marcaController.text.trim().isEmpty || _modeloController.text.trim().isEmpty || _selectedAnio == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Selecciona Marca, Modelo y Año del vehículo', style: TextStyle(fontSize: 15)),
+          content: Text('Completa Marca, Modelo y Año del vehículo', style: TextStyle(fontSize: 15)),
           backgroundColor: Colors.orange,
         ),
       );
@@ -689,7 +719,6 @@ class _CrearOrdenState extends State<CrearOrden> {
 
     try {
       final String tallerIdEfectivo = await _getTallerIdEfectivo();
-
       final String folio = 'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
 
       final List<Map<String, dynamic>> fallasMapeadas = _fallasLista.map((f) => {
@@ -703,7 +732,7 @@ class _CrearOrdenState extends State<CrearOrden> {
       final Map<String, dynamic> nuevaOrden = {
         'taller_id': tallerIdEfectivo,
         'folio': folio,
-        'estado': 'Pendiente', // Valor fijo inalterable por defecto
+        'estado': 'Pendiente', 
         'prioridad_general': _selectedPrioridad ?? 'Media',
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
@@ -711,12 +740,12 @@ class _CrearOrdenState extends State<CrearOrden> {
         'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : FieldValue.serverTimestamp(),
         'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : null,
         'vehiculo': {
-          'marca': _selectedMarca,
-          'modelo': _selectedModelo,
+          'marca': _marcaController.text.trim(),
+          'modelo': _modeloController.text.trim(),
           'anio': _selectedAnio,
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
-          'color': _selectedColor ?? 'No especificado',
+          'color': _colorController.text.trim().isEmpty ? 'No especificado' : _colorController.text.trim(),
           'foto_url': _fotoVehiculoUrl ?? '',
         },
         'falla': fallasMapeadas.isNotEmpty ? fallasMapeadas.first : {},
@@ -734,8 +763,8 @@ class _CrearOrdenState extends State<CrearOrden> {
       await NotificationService.notificarOrdenNueva(
         tallerId: tallerIdEfectivo,
         folio: folio,
-        marca: _selectedMarca ?? '',
-        modelo: _selectedModelo ?? '',
+        marca: _marcaController.text.trim(),
+        modelo: _modeloController.text.trim(),
         clienteNombre: _clienteNombreController.text.trim(),
       );
 
@@ -822,15 +851,15 @@ class _CrearOrdenState extends State<CrearOrden> {
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: const [
-                                          Text(
+                                        children: [
+                                          const Text(
                                             'Nueva orden de trabajo',
                                             style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
-                                          SizedBox(height: 2),
-                                          Text(
+                                          const SizedBox(height: 2),
+                                          const Text(
                                             'Registra los detalles del servicio que realizará el taller.',
                                             style: TextStyle(color: Colors.black54, fontSize: 15),
                                             maxLines: 1,
@@ -949,7 +978,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                   Expanded(
                                     child: _buildTextField(
                                       'Correo',
-                                      'Correo opcional',
+                                      'Opcional',
                                       Icons.email_outlined,
                                       controller: _clienteEmailController,
                                       focusNode: _emailFocus,
@@ -972,9 +1001,25 @@ class _CrearOrdenState extends State<CrearOrden> {
                               _buildStepTitle('2', 'Información del vehículo'),
                               Row(
                                 children: [
-                                  Expanded(child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) => setState(() => _selectedMarca = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Marca *',
+                                      'Ej. Toyota',
+                                      Icons.time_to_leave_outlined,
+                                      controller: _marcaController,
+                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) => setState(() => _selectedModelo = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Modelo *',
+                                      'Ej. Corolla',
+                                      Icons.directions_car_outlined,
+                                      controller: _modeloController,
+                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
                                 ],
@@ -992,7 +1037,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       validator: (value) {
                                         if (value == null || value.trim().isEmpty) return 'Requerido';
                                         final cleanValue = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-                                        if (cleanValue.length < 5 || cleanValue.length > 8) return 'De 5 a 8 caracteres';
+                                        if (cleanValue.length < 5 || cleanValue.length > 8) return 'De 5 a 8 chars';
                                         return null;
                                       },
                                     ),
@@ -1015,7 +1060,14 @@ class _CrearOrdenState extends State<CrearOrden> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) => setState(() => _selectedColor = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Color',
+                                      'Ej. Rojo',
+                                      Icons.color_lens_outlined,
+                                      controller: _colorController,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 12),
@@ -1149,7 +1201,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO
+                                                    // CATEGORÍA (Servicio del taller) CON PARSEGURO DE PRECIOS TIPO STRING (RANGO)
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1174,11 +1226,11 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                                   style: const TextStyle(color: Colors.black, fontSize: 15),
                                                                   isExpanded: true,
                                                                   items: _serviciosTaller.map((servicio) {
-                                                                    final nombreServicio = servicio['nombre'] ?? '';
-                                                                    final precioServicio = servicio['precio'] ?? 0;
+                                                                    final nombreServicio = servicio['nombre']?.toString() ?? '';
+                                                                    final String precioServicioStr = servicio['precio']?.toString() ?? '0';
                                                                     return DropdownMenuItem<String>(
                                                                       value: nombreServicio,
-                                                                      child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                      child: Text('$nombreServicio (\$$precioServicioStr)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
                                                                     );
                                                                   }).toList(),
                                                                   validator: (value) {
@@ -1190,7 +1242,9 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                                       fallaItem.categoria = val;
                                                                       final servicioSel = _serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
                                                                       if (servicioSel.isNotEmpty) {
-                                                                        fallaItem.precioServicio = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
+                                                                        final double precioSrv = _parsePrecioString(servicioSel['precio']);
+                                                                        fallaItem.precioServicio = precioSrv;
+                                                                        fallaItem.precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
                                                                       }
                                                                       _calcularCostoTotal();
                                                                     });
@@ -1203,7 +1257,43 @@ class _CrearOrdenState extends State<CrearOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // ASIGNACIÓN DE TRABAJADOR DESDE LA SUBCOLECCIÓN 'personal'
+                                                    // CAMPO DE PRECIO INDIVIDUAL CON PLACEHOLDER
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Precio de esta falla/servicio (MXN) *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        TextFormField(
+                                                          controller: fallaItem.precioController,
+                                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                                          style: const TextStyle(fontSize: 15),
+                                                          decoration: InputDecoration(
+                                                            hintText: '0.00',
+                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                                                            prefixIcon: const Icon(Icons.attach_money, size: 18, color: Colors.grey),
+                                                            filled: true,
+                                                            fillColor: bgLight,
+                                                            isDense: true,
+                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                          ),
+                                                          onChanged: (val) {
+                                                            setState(() {
+                                                              fallaItem.precioServicio = double.tryParse(val.trim()) ?? 0.0;
+                                                              _calcularCostoTotal();
+                                                            });
+                                                          },
+                                                          validator: (val) {
+                                                            if (val == null || val.trim().isEmpty) return 'Requerido';
+                                                            if (double.tryParse(val.trim()) == null) return 'Monto inválido';
+                                                            return null;
+                                                          },
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    // ASIGNACIÓN DE TRABAJADOR
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1252,7 +1342,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                           },
                                         ),
 
-                                  // --- BOTÓN "Nueva falla" UBICADO ABAJO DE LAS TARJETAS ---
+                                  // --- BOTÓN "Nueva falla" ---
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton.icon(
@@ -1269,12 +1359,12 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       ),
                                     ),
                                   ),
-                                   _buildDropdownField('Prioridad general *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
+                                    _buildDropdownField('Prioridad general *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
                                 ],
                               ),
+                              
                               const SizedBox(height: 16),
-
-                              // SECCIÓN 4: FECHAS Y ESTADO (Campo de estado visible inalterable)
+                              // SECCIÓN 4: FECHAS Y ESTADO
                               _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
@@ -1284,7 +1374,6 @@ class _CrearOrdenState extends State<CrearOrden> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              // Campo de Estado de solo lectura (Valor por defecto "Pendiente")
                               _buildDisabledField('Estado inicial', 'Pendiente', Icons.circle_notifications_outlined),
                               const SizedBox(height: 24),
 
@@ -1312,7 +1401,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: _buildTextField(
-                                      'Anticipo',
+                                      'Anticipo *',
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _anticipoController,
@@ -1320,13 +1409,12 @@ class _CrearOrdenState extends State<CrearOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value != null && value.trim().isNotEmpty) {
-                                          final anticipo = double.tryParse(value.trim());
-                                          final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
-                                          
-                                          if (anticipo == null || anticipo < 0) return 'Inválido';
-                                          if (anticipo > costoEstimado) return 'No mayor al costo';
-                                        }
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        final anticipo = double.tryParse(value.trim());
+                                        final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+                                        
+                                        if (anticipo == null || anticipo <= 0) return 'Mayor a 0';
+                                        if (anticipo > costoEstimado) return 'No mayor al costo';
                                         return null;
                                       },
                                     ),
@@ -1340,6 +1428,7 @@ class _CrearOrdenState extends State<CrearOrden> {
                               // SECCIÓN 6: EVIDENCIAS FOTOGRÁFICAS
                               _buildStepTitle('6', 'Evidencias fotográficas'),
                               _buildEvidenciasGrid(),
+                              const SizedBox(height: 24),
                             ],
                           ),
                         ),
@@ -1474,7 +1563,6 @@ class _CrearOrdenState extends State<CrearOrden> {
     );
   }
 
-  // --- WIDGET PARA CAMPO DE SOLO LECTURA (ESTADO FIJO "PENDIENTE") ---
   Widget _buildDisabledField(String label, String value, IconData icon) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

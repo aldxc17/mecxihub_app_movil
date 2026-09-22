@@ -7,9 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 
-// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE TRABAJADOR ASIGNADO) ---
+// --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE PRECIO INDIVIDUAL Y TRABAJADOR) ---
 class FallaItemEdit {
   final TextEditingController descripcionController = TextEditingController();
+  final TextEditingController precioController = TextEditingController(text: '');
   String? categoria;
   double precioServicio;
   String? trabajadorAsignado;
@@ -18,10 +19,14 @@ class FallaItemEdit {
     if (descripcion != null) {
       descripcionController.text = descripcion;
     }
+    if (precioServicio > 0) {
+      precioController.text = precioServicio.toStringAsFixed(2);
+    }
   }
 
   void dispose() {
     descripcionController.dispose();
+    precioController.dispose();
   }
 }
 
@@ -48,18 +53,43 @@ class _EditarOrdenState extends State<EditarOrden> {
   final _formKey = GlobalKey<FormState>();
 
   // --- CONTROLADORES PARA CAMPOS DE TEXTO ---
-  late TextEditingController _clienteNombreController;
-  late TextEditingController _clienteTelefonoController;
-  late TextEditingController _clienteEmailController;
+  late final TextEditingController _clienteNombreController = TextEditingController(
+    text: widget.datosOrden['cliente_nombre'] ?? '',
+  );
+  late final TextEditingController _clienteTelefonoController = TextEditingController(
+    text: widget.datosOrden['cliente_telefono'] ?? '',
+  );
+  late final TextEditingController _clienteEmailController = TextEditingController(
+    text: widget.datosOrden['cliente_email'] ?? '',
+  );
 
-  late TextEditingController _placasController;
-  late TextEditingController _kmController;
+  late final TextEditingController _placasController = TextEditingController(
+    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['placas']?.toString() ?? '',
+  );
+  late final TextEditingController _kmController = TextEditingController(
+    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['kilometraje']?.toString() ?? '',
+  );
 
-  late TextEditingController _costoEstimadoController;
-  late TextEditingController _anticipoController;
+  // CONTROLLERS PARA MARCA, MODELO Y COLOR LIBRES
+  late final TextEditingController _marcaController = TextEditingController(
+    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['marca']?.toString() ?? '',
+  );
+  late final TextEditingController _modeloController = TextEditingController(
+    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['modelo']?.toString() ?? '',
+  );
+  late final TextEditingController _colorController = TextEditingController(
+    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['color']?.toString() ?? '',
+  );
 
-  late TextEditingController _fechaIngresoController;
-  late TextEditingController _fechaEntregaController;
+  late final TextEditingController _costoEstimadoController = TextEditingController(
+    text: ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {})['costo_estimado'] ?? 0.0).toString(),
+  );
+  late final TextEditingController _anticipoController = TextEditingController(
+    text: ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {})['anticipo'] ?? 0.0).toString(),
+  );
+
+  late final TextEditingController _fechaIngresoController = TextEditingController();
+  late final TextEditingController _fechaEntregaController = TextEditingController();
 
   // --- LISTA DINÁMICA DE FALLAS, SERVICIOS Y EQUIPO DESDE FIRESTORE ---
   final List<FallaItemEdit> _fallasLista = [];
@@ -88,93 +118,89 @@ class _EditarOrdenState extends State<EditarOrden> {
   DateTime? _fechaEntregaDT;
 
   // --- VARIABLES DE ESTADO ---
-  String? _selectedMarca;
-  String? _selectedModelo;
   String? _selectedAnio;
-  String? _selectedColor;
-  String? _selectedPrioridad; // PRIORIDAD GENERAL DE LA ORDEN
+  String? _selectedPrioridad; 
   String? _selectedMetodoPago;
   
-  // Variable para almacenar el estado fijo de la orden
   String _estadoActual = 'Pendiente';
-
   String? _fotoVehiculoUrl;
   List<String> _evidenciasUrls = [];
 
   bool _isSaving = false;
 
   // --- LISTAS FIJAS DE OPCIONES ---
-  final List<String> _marcas = ['Toyota', 'Nissan', 'Honda', 'Ford', 'Chevrolet', 'Volkswagen', 'Otro'];
-  final List<String> _modelos = ['Corolla', 'Versa', 'Civic', 'Focus', 'Aveo', 'Jetta', 'Otro'];
   final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
-  final List<String> _colores = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Otro'];
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
   final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
 
   @override
   void initState() {
     super.initState();
+    _cargarFechasYConfiguracion();
     _cargarDatosIniciales();
   }
 
-  // Carga primero los datos del taller/personal y después mapea la orden
-  Future<void> _cargarDatosIniciales() async {
+  // --- 🛠️ HELPER PARA EXTRAER UN VALOR NUMÉRICO SEGURO DE UN PRECIO TIPO STRING/RANGO ---
+  double _parsePrecioString(dynamic precioRaw) {
+    if (precioRaw == null) return 0.0;
+    String precioStr = precioRaw.toString().trim();
+    
+    if (precioStr.contains('-')) {
+      precioStr = precioStr.split('-').first.trim();
+    }
+    
+    precioStr = precioStr.replaceAll(RegExp(r'[^\d.]'), '');
+    return double.tryParse(precioStr) ?? 0.0;
+  }
+
+  // --- HELPER SEGURO PARA FECHAS FLEXIBLES (TIMESTAMP O STRING WEB) ---
+  DateTime? _parseFechaFlexible(dynamic rawFecha) {
+    if (rawFecha == null) return null;
+    if (rawFecha is Timestamp) {
+      return rawFecha.toDate();
+    }
+    if (rawFecha is String) {
+      return DateTime.tryParse(rawFecha);
+    }
+    return null;
+  }
+
+  void _cargarFechasYConfiguracion() {
     final data = widget.datosOrden;
     final vehiculo = data['vehiculo'] as Map<String, dynamic>? ?? {};
     final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
 
-    _clienteNombreController = TextEditingController(text: data['cliente_nombre'] ?? '');
-    _clienteTelefonoController = TextEditingController(text: data['cliente_telefono'] ?? '');
-    _clienteEmailController = TextEditingController(text: data['cliente_email'] ?? '');
+    // Configurar fechas de manera segura
+    _fechaIngresoDT = _parseFechaFlexible(data['fecha_orden']) ?? DateTime.now();
+    _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
 
-    _placasController = TextEditingController(text: vehiculo['placas'] ?? '');
-    _kmController = TextEditingController(text: vehiculo['kilometraje'] ?? '');
-
-    _costoEstimadoController = TextEditingController(text: (presupuesto['costo_estimado'] ?? 0.0).toString());
-    _anticipoController = TextEditingController(text: (presupuesto['anticipo'] ?? 0.0).toString());
-
-    // Cargar fechas
-    if (data['fecha_orden'] != null && data['fecha_orden'] is Timestamp) {
-      _fechaIngresoDT = (data['fecha_orden'] as Timestamp).toDate();
-      _fechaIngresoController = TextEditingController(text: "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}");
-    } else {
-      _fechaIngresoDT = DateTime.now();
-      _fechaIngresoController = TextEditingController(text: "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}");
+    _fechaEntregaDT = _parseFechaFlexible(data['fecha_entrega_estimada']);
+    if (_fechaEntregaDT != null) {
+      _fechaEntregaController.text = "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}";
     }
 
-    if (data['fecha_entrega_estimada'] != null && data['fecha_entrega_estimada'] is Timestamp) {
-      _fechaEntregaDT = (data['fecha_entrega_estimada'] as Timestamp).toDate();
-      _fechaEntregaController = TextEditingController(text: "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}");
-    } else {
-      _fechaEntregaController = TextEditingController();
-    }
+    _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio']?.toString() ?? '', _anios);
 
-    // Cargar selecciones generales
-    _selectedMarca = VoiceDictationService.buscarCoincidencia(vehiculo['marca'] ?? '', _marcas);
-    _selectedModelo = VoiceDictationService.buscarCoincidencia(vehiculo['modelo'] ?? '', _modelos);
-    _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio'] ?? '', _anios);
-    _selectedColor = VoiceDictationService.buscarCoincidencia(vehiculo['color'] ?? '', _colores);
-
-    String prioridadPorDefecto = data['prioridad_general'] ?? 'Media';
-    if (data['falla'] != null && data['falla']['prioridad'] != null) {
-      prioridadPorDefecto = data['falla']['prioridad'];
+    String prioridadPorDefecto = data['prioridad_general']?.toString() ?? 'Media';
+    if (data['falla'] != null && data['falla'] is Map && data['falla']['prioridad'] != null) {
+      prioridadPorDefecto = data['falla']['prioridad'].toString();
     }
     _selectedPrioridad = VoiceDictationService.buscarCoincidencia(prioridadPorDefecto, _prioridades) ?? 'Media';
 
-    // Guardar el estado actual de la orden (sin modificarlo)
-    _estadoActual = data['estado'] ?? data['status'] ?? 'Pendiente';
-    
-    _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago'] ?? 'Efectivo', _metodosPago);
+    _estadoActual = data['estado']?.toString() ?? data['status']?.toString() ?? 'Pendiente';
+    _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago']?.toString() ?? 'Efectivo', _metodosPago);
 
-    _fotoVehiculoUrl = vehiculo['foto_url'];
+    _fotoVehiculoUrl = vehiculo['foto_url']?.toString();
     if (data['evidencias'] != null && data['evidencias'] is List) {
-      _evidenciasUrls = List<String>.from(data['evidencias']);
+      _evidenciasUrls = List<String>.from(data['evidencias'].map((e) => e.toString()));
     }
+  }
 
-    // 🛑 1. PRIMERO CARGAMOS LOS SERVICIOS Y LA SUBCOLECCIÓN 'personal' DESDE FIRESTORE
+  // Carga asíncrona de servicios y personal desde Firestore
+  Future<void> _cargarDatosIniciales() async {
+    final data = widget.datosOrden;
     await _cargarDatosTaller();
 
-    // 🛑 2. DESPUÉS CARGAMOS LAS FALLAS PARA QUE LOS DROPDOWNS RECONOZCAN LOS NOMBRES
     List<dynamic> fallasCargadas = data['fallas_multiples'] as List<dynamic>? ?? [];
     if (fallasCargadas.isEmpty && data['falla'] != null) {
       fallasCargadas = [data['falla']];
@@ -182,37 +208,38 @@ class _EditarOrdenState extends State<EditarOrden> {
       fallasCargadas = [{
         'descripcion': data['falla_descripcion'],
         'categoria': 'General',
+        'precio': data['presupuesto']?['costo_estimado'] ?? 0.0,
         'trabajador_asignado': data['trabajador_asignado'],
       }];
     }
 
-    setState(() {
-      if (fallasCargadas.isNotEmpty) {
-        for (var f in fallasCargadas) {
-          final map = f as Map<String, dynamic>? ?? {};
-          final catGuardada = map['categoria'] ?? 'General';
-          final precioGuardado = (map['precio'] as num?)?.toDouble() ?? 0.0;
-          final trabajadorGuardado = map['trabajador_asignado'] ?? data['trabajador_asignado'];
-          
-          _fallasLista.add(FallaItemEdit(
-            descripcion: map['descripcion'] ?? '',
-            categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
-            precioServicio: precioGuardado,
-            trabajadorAsignado: _equipoTaller.contains(trabajadorGuardado) ? trabajadorGuardado : null,
-          ));
+    if (mounted) {
+      setState(() {
+        if (fallasCargadas.isNotEmpty) {
+          for (var f in fallasCargadas) {
+            final map = f as Map<String, dynamic>? ?? {};
+            final catGuardada = map['categoria']?.toString() ?? 'General';
+            final precioGuardado = _parsePrecioString(map['precio']);
+            final trabajadorGuardado = map['trabajador_asignado']?.toString() ?? data['trabajador_asignado']?.toString();
+            
+            _fallasLista.add(FallaItemEdit(
+              descripcion: map['descripcion']?.toString() ?? '',
+              categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
+              precioServicio: precioGuardado,
+              trabajadorAsignado: _equipoTaller.contains(trabajadorGuardado) ? trabajadorGuardado : null,
+            ));
+          }
+        } else {
+          _agregarFalla();
         }
-      } else {
-        _agregarFalla();
-      }
-    });
+      });
+    }
   }
 
-  // --- CARGAR SERVICIOS Y PERSONAL DESDE LA SUBCOLECCIÓN 'personal' Y EL TALLER ---
   Future<void> _cargarDatosTaller() async {
     try {
-      final String tallerIdEfectivo = widget.datosOrden['taller_id'] ?? await _getTallerIdEfectivo();
+      final String tallerIdEfectivo = widget.datosOrden['taller_id']?.toString() ?? await _getTallerIdEfectivo();
       
-      // 1. Cargar servicios del documento principal del taller
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -239,7 +266,6 @@ class _EditarOrdenState extends State<EditarOrden> {
         }
       }
 
-      // 2. Cargar el equipo de trabajo desde la subcolección 'personal' (coincidente con crear orden)
       final personalSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -258,13 +284,14 @@ class _EditarOrdenState extends State<EditarOrden> {
         }
       }
 
-      setState(() {
-        _equipoTaller = nombresPersonal;
-        _isLoadingServicios = false;
-      });
+      if (mounted) {
+        setState(() {
+          _equipoTaller = nombresPersonal;
+          _isLoadingServicios = false;
+        });
+      }
     } catch (e) {
       debugPrint('Error cargando datos del taller: $e');
-    } finally {
       if (mounted) {
         setState(() => _isLoadingServicios = false);
       }
@@ -322,6 +349,9 @@ class _EditarOrdenState extends State<EditarOrden> {
     _clienteEmailController.dispose();
     _placasController.dispose();
     _kmController.dispose();
+    _marcaController.dispose();
+    _modeloController.dispose();
+    _colorController.dispose();
     _costoEstimadoController.dispose();
     _anticipoController.dispose();
     _fechaIngresoController.dispose();
@@ -427,20 +457,17 @@ class _EditarOrdenState extends State<EditarOrden> {
           FocusScope.of(context).requestFocus(_kmFocus);
           break;
         case CampoComando.marca:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _marcas);
-          if (match != null) _selectedMarca = match;
+          _marcaController.text = cmd.valor;
           break;
         case CampoComando.modelo:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _modelos);
-          if (match != null) _selectedModelo = match;
+          _modeloController.text = cmd.valor;
           break;
         case CampoComando.anio:
           final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _anios);
           if (match != null) _selectedAnio = match;
           break;
         case CampoComando.color:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _colores);
-          if (match != null) _selectedColor = match;
+          _colorController.text = cmd.valor;
           break;
         case CampoComando.falla:
           if (_fallasLista.isNotEmpty) {
@@ -456,7 +483,9 @@ class _EditarOrdenState extends State<EditarOrden> {
             _fallasLista[_fallaActivaIndex].categoria = match;
             final servicioEncontrado = _serviciosTaller.firstWhere((s) => s['nombre'] == match, orElse: () => {});
             if (servicioEncontrado.isNotEmpty) {
-              _fallasLista[_fallaActivaIndex].precioServicio = (servicioEncontrado['precio'] as num?)?.toDouble() ?? 0.0;
+              final double precioSrv = _parsePrecioString(servicioEncontrado['precio']);
+              _fallasLista[_fallaActivaIndex].precioServicio = precioSrv;
+              _fallasLista[_fallaActivaIndex].precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
               _calcularCostoTotal();
             }
           }
@@ -677,11 +706,31 @@ class _EditarOrdenState extends State<EditarOrden> {
     final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
     final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
+    if (anticipo <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El anticipo no puede ser menor o igual a 0', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('El anticipo no puede ser mayor al costo estimado', style: TextStyle(fontSize: 15)),
           backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (_marcaController.text.trim().isEmpty || _modeloController.text.trim().isEmpty || _selectedAnio == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Completa Marca, Modelo y Año del vehículo', style: TextStyle(fontSize: 15)),
+          backgroundColor: Colors.orange,
         ),
       );
       return;
@@ -719,12 +768,12 @@ class _EditarOrdenState extends State<EditarOrden> {
         'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : FieldValue.serverTimestamp(),
         'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : null,
         'vehiculo': {
-          'marca': _selectedMarca,
-          'modelo': _selectedModelo,
+          'marca': _marcaController.text.trim(),
+          'modelo': _modeloController.text.trim(),
           'anio': _selectedAnio,
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
-          'color': _selectedColor ?? 'No especificado',
+          'color': _colorController.text.trim().isEmpty ? 'No especificado' : _colorController.text.trim(),
           'foto_url': _fotoVehiculoUrl ?? '',
         },
         'falla': fallasMapeadas.isNotEmpty ? fallasMapeadas.first : {},
@@ -920,9 +969,25 @@ class _EditarOrdenState extends State<EditarOrden> {
                               _buildStepTitle('2', 'Información del vehículo'),
                               Row(
                                 children: [
-                                  Expanded(child: _buildDropdownField('Marca *', _selectedMarca, _marcas, Icons.time_to_leave_outlined, (val) => setState(() => _selectedMarca = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Marca *',
+                                      'Ej. Toyota',
+                                      Icons.time_to_leave_outlined,
+                                      controller: _marcaController,
+                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDropdownField('Modelo *', _selectedModelo, _modelos, Icons.directions_car_outlined, (val) => setState(() => _selectedModelo = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Modelo *',
+                                      'Ej. Corolla',
+                                      Icons.directions_car_outlined,
+                                      controller: _modeloController,
+                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
                                 ],
@@ -963,7 +1028,14 @@ class _EditarOrdenState extends State<EditarOrden> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDropdownField('Color', _selectedColor, _colores, Icons.color_lens_outlined, (val) => setState(() => _selectedColor = val))),
+                                  Expanded(
+                                    child: _buildTextField(
+                                      'Color',
+                                      'Ej. Rojo',
+                                      Icons.color_lens_outlined,
+                                      controller: _colorController,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 12),
@@ -1097,7 +1169,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                       ],
                                                     ),
                                                     const SizedBox(height: 10),
-                                                    // CATEGORÍA (Servicio del taller) A TODO EL ANCHO
+                                                    // CATEGORÍA (Servicio del taller) CON PARSEGURO DE PRECIOS
                                                     Column(
                                                       crossAxisAlignment: CrossAxisAlignment.start,
                                                       children: [
@@ -1122,11 +1194,11 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                                   style: const TextStyle(color: Colors.black, fontSize: 15),
                                                                   isExpanded: true,
                                                                   items: _serviciosTaller.map((servicio) {
-                                                                    final nombreServicio = servicio['nombre'] ?? '';
-                                                                    final precioServicio = servicio['precio'] ?? 0;
+                                                                    final nombreServicio = servicio['nombre']?.toString() ?? '';
+                                                                    final String precioServicioStr = servicio['precio']?.toString() ?? '0';
                                                                     return DropdownMenuItem<String>(
                                                                       value: nombreServicio,
-                                                                      child: Text('$nombreServicio (\$$precioServicio)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                      child: Text('$nombreServicio (\$$precioServicioStr)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
                                                                     );
                                                                   }).toList(),
                                                                   validator: (value) {
@@ -1138,7 +1210,9 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                                       fallaItem.categoria = val;
                                                                       final servicioSel = _serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
                                                                       if (servicioSel.isNotEmpty) {
-                                                                        fallaItem.precioServicio = (servicioSel['precio'] as num?)?.toDouble() ?? 0.0;
+                                                                        final double precioSrv = _parsePrecioString(servicioSel['precio']);
+                                                                        fallaItem.precioServicio = precioSrv;
+                                                                        fallaItem.precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
                                                                       }
                                                                       _calcularCostoTotal();
                                                                     });
@@ -1147,6 +1221,42 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                               ),
                                                             ],
                                                           ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    // CAMPO DE PRECIO INDIVIDUAL
+                                                    Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        const Text('Precio de esta falla/servicio (MXN) *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
+                                                        const SizedBox(height: 4),
+                                                        TextFormField(
+                                                          controller: fallaItem.precioController,
+                                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                                          style: const TextStyle(fontSize: 15),
+                                                          decoration: InputDecoration(
+                                                            hintText: '0.00',
+                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                                                            prefixIcon: const Icon(Icons.attach_money, size: 18, color: Colors.grey),
+                                                            filled: true,
+                                                            fillColor: bgLight,
+                                                            isDense: true,
+                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                          ),
+                                                          onChanged: (val) {
+                                                            setState(() {
+                                                              fallaItem.precioServicio = double.tryParse(val.trim()) ?? 0.0;
+                                                              _calcularCostoTotal();
+                                                            });
+                                                          },
+                                                          validator: (val) {
+                                                            if (val == null || val.trim().isEmpty) return 'Requerido';
+                                                            if (double.tryParse(val.trim()) == null) return 'Monto inválido';
+                                                            return null;
+                                                          },
                                                         ),
                                                       ],
                                                     ),
@@ -1259,7 +1369,7 @@ class _EditarOrdenState extends State<EditarOrden> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: _buildTextField(
-                                      'Anticipo',
+                                      'Anticipo *',
                                       'Monto',
                                       Icons.attach_money,
                                       controller: _anticipoController,
@@ -1267,13 +1377,12 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value != null && value.trim().isEmpty) {
-                                          final anticipo = double.tryParse(value.trim());
-                                          final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
-                                          
-                                          if (anticipo == null || anticipo < 0) return 'Inválido';
-                                          if (anticipo > costoEstimado) return 'No mayor al costo';
-                                        }
+                                        if (value == null || value.trim().isEmpty) return 'Requerido';
+                                        final anticipo = double.tryParse(value.trim());
+                                        final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+                                        
+                                        if (anticipo == null || anticipo <= 0) return 'Mayor a 0';
+                                        if (anticipo > costoEstimado) return 'No mayor al costo';
                                         return null;
                                       },
                                     ),

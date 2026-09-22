@@ -34,6 +34,18 @@ class _OrdenesViewState extends State<OrdenesView> {
     return (savedId != null && savedId.isNotEmpty) ? savedId : widget.tallerId;
   }
 
+  // --- 🛠️ HELPER SEGURO PARA CONVERTIR FECHA (TIMESTAMP O STRING DE LA WEB) ---
+  DateTime _parseFechaOrden(dynamic rawFecha) {
+    if (rawFecha == null) return DateTime.now();
+    if (rawFecha is Timestamp) {
+      return rawFecha.toDate();
+    }
+    if (rawFecha is String) {
+      return DateTime.tryParse(rawFecha) ?? DateTime.now();
+    }
+    return DateTime.now();
+  }
+
   // Función para obtener colores dinámicos según el tipo de falla/categoría
   Map<String, Color> _getColorsByCategoria(String categoria) {
     final cat = categoria.toLowerCase().trim();
@@ -138,41 +150,28 @@ class _OrdenesViewState extends State<OrdenesView> {
                         final presupuesto =
                             data['presupuesto'] as Map<String, dynamic>? ?? {};
 
-                        final String status = data['estado'] ?? 'Pendiente';
-                        final Timestamp? fechaTimestamp =
-                            data['fecha_orden'] as Timestamp?;
-                        DateTime dateTimeParsed = DateTime.now();
+                        final String status = data['estado'] ?? data['status'] ?? 'Pendiente';
+                        
+                        // 🛑 USO DE CONVERSIÓN SEGURA PARA FECHAS
+                        final DateTime dateTimeParsed = _parseFechaOrden(data['fecha_orden']);
                         String dateStr = 'Reciente';
 
-                        if (fechaTimestamp != null) {
-                          dateTimeParsed = fechaTimestamp.toDate();
-                          final dt = dateTimeParsed;
-                          final List<String> meses = [
-                            'ene',
-                            'feb',
-                            'mar',
-                            'abr',
-                            'may',
-                            'jun',
-                            'jul',
-                            'ago',
-                            'sep',
-                            'oct',
-                            'nov',
-                            'dic',
-                          ];
-                          final int hora = dt.hour > 12
-                              ? dt.hour - 12
-                              : (dt.hour == 0 ? 12 : dt.hour);
-                          final String amPm = dt.hour >= 12 ? 'PM' : 'AM';
-                          final String minutos = dt.minute.toString().padLeft(
-                            2,
-                            '0',
-                          );
+                        final dt = dateTimeParsed;
+                        final List<String> meses = [
+                          'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+                          'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+                        ];
+                        final int hora = dt.hour > 12
+                            ? dt.hour - 12
+                            : (dt.hour == 0 ? 12 : dt.hour);
+                        final String amPm = dt.hour >= 12 ? 'PM' : 'AM';
+                        final String minutos = dt.minute.toString().padLeft(
+                              2,
+                              '0',
+                            );
 
-                          dateStr =
-                              '${dt.day} ${meses[dt.month - 1]} ${dt.year} • $hora:$minutos $amPm';
-                        }
+                        dateStr =
+                            '${dt.day} ${meses[dt.month - 1]} ${dt.year} • $hora:$minutos $amPm';
 
                         // Colores e íconos dinámicos según el estado
                         Color statusColor = Colors.orange;
@@ -191,11 +190,11 @@ class _OrdenesViewState extends State<OrdenesView> {
                           icon = Icons.cancel_outlined;
                         }
 
-                        // Extracción de datos del auto
-                        final String marca = vehiculo['marca'] ?? '';
-                        final String modelo = vehiculo['modelo'] ?? '';
-                        final String anio = vehiculo['anio'] ?? '';
-                        final String placas = vehiculo['placas'] ?? '';
+                        // 🛑 EXTRACCIÓN SEGURA DE DATOS DEL AUTO (CON .toString() PARA EVITAR ERROR DE TIPO CON INT)
+                        final String marca = vehiculo['marca']?.toString() ?? '';
+                        final String modelo = vehiculo['modelo']?.toString() ?? '';
+                        final String anio = vehiculo['anio']?.toString() ?? '';
+                        final String placas = vehiculo['placas']?.toString() ?? '';
                         final String carStr = '$marca $modelo $anio • $placas'
                             .trim();
 
@@ -371,7 +370,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                       Text(
                                         'Administra y da seguimiento a todas las órdenes de tu taller.',
                                         style: TextStyle(
-                                          fontSize: 15, // Estandarizado a 15 sp
+                                          fontSize: 15,
                                           color: Colors.black54,
                                         ),
                                       ),
@@ -709,7 +708,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                 Text(
                   text,
                   style: TextStyle(
-                    fontSize: 14, // Estandarizado a 14 sp
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: isActive ? Colors.white : Colors.black87,
                   ),
@@ -717,7 +716,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                 Text(
                   count,
                   style: TextStyle(
-                    fontSize: 13, // Estandarizado a 13 sp
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: isActive ? Colors.white70 : Colors.black54,
                   ),
@@ -796,7 +795,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                           folio,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16, // Estandarizado a 16 sp
+                            fontSize: 16,
                             color: Color(0xFF002244),
                           ),
                           maxLines: 1,
@@ -817,7 +816,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                           status,
                           style: TextStyle(
                             color: statusColor,
-                            fontSize: 13, // Estandarizado a 13 sp
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -829,7 +828,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                     client,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15, // Estandarizado a 15 sp
+                      fontSize: 15,
                       color: Colors.black87,
                     ),
                     maxLines: 1,
@@ -839,7 +838,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                   Text(
                     car,
                     style: const TextStyle(
-                      fontSize: 14, // Estandarizado a 14 sp
+                      fontSize: 14,
                       color: Colors.black54,
                     ),
                     maxLines: 1,
@@ -868,7 +867,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                                 tags[index],
                                 style: TextStyle(
                                   color: textTagColors[index],
-                                  fontSize: 13, // Estandarizado a 13 sp
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -891,7 +890,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                               Text(
                                 date,
                                 style: const TextStyle(
-                                  fontSize: 13, // Estandarizado a 13 sp
+                                  fontSize: 13,
                                   color: Colors.black54,
                                 ),
                               ),
@@ -909,7 +908,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                               Text(
                                 price,
                                 style: const TextStyle(
-                                  fontSize: 15, // Estandarizado a 15 sp
+                                  fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.black87,
                                 ),
@@ -917,12 +916,6 @@ class _OrdenesViewState extends State<OrdenesView> {
                             ],
                           ),
                         ],
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.chevron_right,
-                        color: Colors.grey,
-                        size: 20,
                       ),
                     ],
                   ),

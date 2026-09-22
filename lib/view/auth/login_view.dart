@@ -377,7 +377,7 @@ class _LoginViewState extends State<LoginView> {
                             ),
                             GestureDetector(
                               onTap: _isBloqueado ? null : () async {
-                                final Uri url = Uri.parse('https://pub.dev/documentation/url_launcher/latest/');
+                                final Uri url = Uri.parse('http://192.168.3.12/mecxihub/public/login?modal=recuperar');
                                 try {
                                   await launchUrl(
                                     url, 
