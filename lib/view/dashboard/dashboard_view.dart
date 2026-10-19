@@ -105,7 +105,7 @@ class _DashboardViewState extends State<DashboardView> {
     return fechaRaw?.toString() ?? 'Hace un momento';
   }
 
-void _mostrarModalResponderResena({
+  void _mostrarModalResponderResena({
     required BuildContext context,
     required String resenaDocId,
     required String clienteNombre,
@@ -136,7 +136,8 @@ void _mostrarModalResponderResena({
       text: respuestaExistente ?? '',
     );
     bool isSaving = false;
-    String? errorMessage; // Variable para controlar el mensaje de error visual dentro del modal
+    String?
+    errorMessage; // Variable para controlar el mensaje de error visual dentro del modal
 
     showModalBottomSheet(
       context: context,
@@ -207,12 +208,20 @@ void _mostrarModalResponderResena({
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.orange,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               errorMessage!,
-                              style: TextStyle(color: Colors.orange.shade900, fontSize: 14, fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                color: Colors.orange.shade900,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -235,13 +244,17 @@ void _mostrarModalResponderResena({
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: errorMessage != null ? Colors.orange : Colors.grey.shade300,
+                          color: errorMessage != null
+                              ? Colors.orange
+                              : Colors.grey.shade300,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: errorMessage != null ? Colors.orange : const Color(0xFF0066FF),
+                          color: errorMessage != null
+                              ? Colors.orange
+                              : const Color(0xFF0066FF),
                         ),
                       ),
                     ),
@@ -263,12 +276,15 @@ void _mostrarModalResponderResena({
                       onPressed: isSaving
                           ? null
                           : () async {
-                              final String textoRespuesta = respuestaController.text.trim();
+                              final String textoRespuesta = respuestaController
+                                  .text
+                                  .trim();
 
                               if (textoRespuesta.isEmpty) {
                                 // Actualizamos el estado del modal para mostrar el error visualmente arriba del TextField
                                 setModalState(() {
-                                  errorMessage = 'Por favor escribe un mensaje antes de publicar.';
+                                  errorMessage =
+                                      'Por favor escribe un mensaje antes de publicar.';
                                 });
                                 return;
                               }
@@ -284,11 +300,12 @@ void _mostrarModalResponderResena({
                                     .collection('resenas')
                                     .doc(resenaDocId)
                                     .update({
-                                  'respuesta_taller': {
-                                    'comentario': textoRespuesta,
-                                    'fecha_respuesta': FieldValue.serverTimestamp(),
-                                  },
-                                });
+                                      'respuesta_taller': {
+                                        'comentario': textoRespuesta,
+                                        'fecha_respuesta':
+                                            FieldValue.serverTimestamp(),
+                                      },
+                                    });
 
                                 await NotificationService.registrarNotificacion(
                                   tallerId: currentTallerId,
@@ -895,11 +912,11 @@ void _mostrarModalResponderResena({
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.green,
+                        color: Colors.white24,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
-                        'En línea',
+                        'MecxiBot',
                         style: TextStyle(color: Colors.white, fontSize: 13),
                       ),
                     ),
@@ -907,7 +924,7 @@ void _mostrarModalResponderResena({
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Tu asistente inteligente está listo para ayudarte con diagnósticos, estimaciones y más.',
+                  'Describe síntomas para explorar posibles causas y revisiones recomendadas.',
                   style: TextStyle(color: Colors.white70, fontSize: 15),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -922,15 +939,6 @@ void _mostrarModalResponderResena({
                     ),
                   ),
                   onPressed: () {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(
-                      const SnackBar(
-                        content: Text('Módulo en Desarrollo...', style: TextStyle(fontSize: 15)),
-                        backgroundColor: Colors.blueAccent,
-                        duration: Duration(seconds: 3),
-                      )
-                    );
                     Navigator.push(
                       context,
                       MaterialPageRoute(

@@ -1,5 +1,12 @@
+import 'dart:typed_data';
+
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:mecxihub_app_movil/services/ai_assistant_service.dart';
 import 'package:mecxihub_app_movil/widgets/custom_bottom_bar.dart';
 import 'package:mecxihub_app_movil/widgets/custom_drawer.dart';
 import 'package:mecxihub_app_movil/widgets/custom_header.dart';
@@ -12,55 +19,351 @@ class AsistenteIAView extends StatefulWidget {
 }
 
 class _AsistenteIAViewState extends State<AsistenteIAView> {
-  late stt.SpeechToText _speech;
-  bool _isListening = false;
+  late final stt.SpeechToText _speech;
+  final ImagePicker _imagePicker = ImagePicker();
+  static final AiAssistantService _assistant = AiAssistantService();
   final TextEditingController _textController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
+  final GlobalKey _messageFieldKey = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
+  final List<AiChatAttachment> _pendingAttachments = [];
+  static final List<_ChatMessage> _messages = [
+    _ChatMessage(
+      text:
+          'Hola, soy MecxiBot, tu asistente mecánico. Cuéntame qué síntomas presenta '
+          'el vehículo y te ayudaré a explorar posibles causas y revisiones.',
+      isUser: false,
+    ),
+  ];
+  bool _isListening = false;
+  bool _isSending = false;
+  bool _hasReceivedChunk = false;
+  bool _hasDraftText = false;
+
+  bool get _hasPendingOrderAction => _messages.any(
+    (message) => message.pendingAction != null && message.actionResult == null,
+  );
+
+  static const int _maxAttachmentCount = 5;
+  static const int _maxAttachmentBytes = 14 * 1024 * 1024;
 
   @override
   void initState() {
     super.initState();
     _speech = stt.SpeechToText();
+    _textController.addListener(_handleDraftChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _handleDraftChanged() {
+    final hasDraftText = _textController.text.trim().isNotEmpty;
+    if (hasDraftText == _hasDraftText || !mounted) return;
+    setState(() => _hasDraftText = hasDraftText);
   }
 
   @override
   void dispose() {
+    _textController.removeListener(_handleDraftChanged);
     _textController.dispose();
+    _inputFocusNode.dispose();
+    _scrollController.dispose();
     _speech.stop();
     super.dispose();
   }
 
-  void _listen() async {
-    if (!_isListening) {
-      bool available = await _speech.initialize(
-        onStatus: (val) {
-          if (val == 'notListening' || val == 'done') {
-            setState(() => _isListening = false);
-          }
-        },
-        onError: (val) => setState(() => _isListening = false),
+  Future<void> _listen() async {
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if (mounted && (status == 'notListening' || status == 'done')) {
+          setState(() => _isListening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _isListening = false);
+      },
+    );
+
+    if (!mounted) return;
+    if (!available) {
+      _showMessage('No fue posible iniciar el reconocimiento de voz.');
+      return;
+    }
+
+    setState(() => _isListening = true);
+    await _speech.listen(
+      listenOptions: stt.SpeechListenOptions(
+        localeId: 'es_MX',
+        listenMode: stt.ListenMode.dictation,
+        partialResults: true,
+      ),
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() {
+          _textController.text = result.recognizedWords;
+          _textController.selection = TextSelection.collapsed(
+            offset: _textController.text.length,
+          );
+        });
+      },
+    );
+  }
+
+  Future<void> _sendMessage() async {
+    final attachments = List<AiChatAttachment>.of(_pendingAttachments);
+    final typedText = _textController.text.trim();
+    if ((typedText.isEmpty && attachments.isEmpty) || _isSending) return;
+    final text = typedText.isNotEmpty
+        ? typedText
+        : attachments.any((attachment) => attachment.isImage)
+        ? 'Analiza la imagen adjunta y dime qué observas. No supongas detalles que no sean visibles.'
+        : 'Analiza el documento adjunto y resume la información relevante.';
+
+    if (_isListening) {
+      await _speech.stop();
+    }
+    _textController.clear();
+    setState(() {
+      _isListening = false;
+      _isSending = true;
+      _hasReceivedChunk = false;
+      _pendingAttachments.clear();
+      _messages.add(
+        _ChatMessage(text: text, isUser: true, attachments: attachments),
       );
-      if (available) {
-        setState(() => _isListening = true);
-        _speech.listen(
-          localeId: 'es_MX',
-          onResult: (val) => setState(() {
-            _textController.text = val.recognizedWords;
-            _textController.selection = TextSelection.fromPosition(
-              TextPosition(offset: _textController.text.length),
+    });
+    _scrollToLatest();
+
+    try {
+      await for (final chunk in _assistant.sendMessageStream(
+        text,
+        attachments: attachments,
+      )) {
+        if (!mounted) return;
+        setState(() {
+          switch (chunk) {
+            case AiAssistantText(:final text):
+              if (!_hasReceivedChunk) {
+                _messages.add(_ChatMessage(text: text, isUser: false));
+                _hasReceivedChunk = true;
+              } else {
+                final lastMessage = _messages.last;
+                _messages[_messages.length - 1] = _ChatMessage(
+                  text: lastMessage.text + text,
+                  isUser: false,
+                );
+              }
+            case AiAssistantOrderAction(:final action):
+              _messages.add(
+                _ChatMessage(
+                  text: 'Revisa la propuesta de orden antes de guardarla.',
+                  isUser: false,
+                  pendingAction: action,
+                ),
+              );
+              _hasReceivedChunk = true;
+          }
+        });
+        _scrollToLatest();
+      }
+      if (!_hasReceivedChunk) {
+        throw StateError('MecxiBot no devolvió una respuesta de texto.');
+      }
+    } on FirebaseAIException catch (error) {
+      _showRequestError(error);
+    } on Exception catch (error) {
+      _showRequestError(error);
+    } finally {
+      if (mounted && _isSending) {
+        setState(() => _isSending = false);
+      }
+      _scrollToLatest();
+    }
+  }
+
+  void _showRequestError(Object error) {
+    debugPrint('Error al consultar MecxiBot: $error');
+    if (!mounted) return;
+    final detail = error is FirebaseAIException
+        ? error.message
+        : error.toString();
+    setState(() {
+      _messages.add(
+        _ChatMessage(
+          text:
+              'No pude obtener una respuesta de MecxiBot.\n\nDetalle: $detail',
+          isUser: false,
+          isError: true,
+        ),
+      );
+      _isSending = false;
+    });
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showAttachmentMenu() async {
+    final source = await showModalBottomSheet<_AttachmentSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Imagen de galería'),
+              onTap: () => Navigator.pop(context, _AttachmentSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(context, _AttachmentSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('Documento PDF'),
+              onTap: () => Navigator.pop(context, _AttachmentSource.pdf),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    try {
+      switch (source) {
+        case _AttachmentSource.gallery:
+          final files = await _imagePicker.pickMultiImage(
+            imageQuality: 82,
+            maxWidth: 1600,
+            maxHeight: 1600,
+            limit: 4,
+          );
+          final attachments = <AiChatAttachment>[];
+          for (final file in files) {
+            attachments.add(
+              AiChatAttachment(
+                name: file.name,
+                mimeType: 'image/jpeg',
+                bytes: await file.readAsBytes(),
+              ),
             );
-          }),
+          }
+          _addAttachments(attachments);
+          break;
+        case _AttachmentSource.camera:
+          final file = await _imagePicker.pickImage(
+            source: ImageSource.camera,
+            imageQuality: 82,
+            maxWidth: 1600,
+            maxHeight: 1600,
+          );
+          if (file != null) {
+            _addAttachments([
+              AiChatAttachment(
+                name: file.name,
+                mimeType: 'image/jpeg',
+                bytes: await file.readAsBytes(),
+              ),
+            ]);
+          }
+          break;
+        case _AttachmentSource.pdf:
+          final result = await FilePicker.platform.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['pdf'],
+            withReadStream: true,
+          );
+          final file = result?.files.single;
+          if (file != null) {
+            if (file.size > _maxAttachmentBytes) {
+              _showMessage('El documento PDF no puede superar 14 MB.');
+              break;
+            }
+            final bytes = file.bytes ?? await _readStreamBytes(file.readStream);
+            _addAttachments([
+              AiChatAttachment(
+                name: file.name,
+                mimeType: 'application/pdf',
+                bytes: bytes,
+              ),
+            ]);
+          }
+          break;
+      }
+    } on Exception catch (error) {
+      debugPrint('Error al adjuntar archivo: $error');
+      if (mounted) {
+        _showMessage('No se pudo abrir el archivo seleccionado.');
+      }
+    }
+  }
+
+  void _addAttachments(List<AiChatAttachment> attachments) {
+    if (attachments.isEmpty) return;
+    final newCount = _pendingAttachments.length + attachments.length;
+    final totalBytes = [
+      ..._pendingAttachments,
+      ...attachments,
+    ].fold<int>(0, (sum, attachment) => sum + attachment.bytes.length);
+
+    if (newCount > _maxAttachmentCount) {
+      _showMessage(
+        'Puedes adjuntar hasta $_maxAttachmentCount archivos por mensaje.',
+      );
+      return;
+    }
+    if (totalBytes > _maxAttachmentBytes) {
+      _showMessage('El tamaño total de los archivos no puede superar 14 MB.');
+      return;
+    }
+
+    setState(() => _pendingAttachments.addAll(attachments));
+  }
+
+  void _removeAttachment(AiChatAttachment attachment) {
+    setState(() => _pendingAttachments.remove(attachment));
+  }
+
+  Future<Uint8List> _readStreamBytes(Stream<List<int>>? stream) async {
+    if (stream == null) {
+      throw StateError('No fue posible leer el documento seleccionado.');
+    }
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in stream) {
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
         );
       }
-    } else {
-      setState(() => _isListening = false);
-      _speech.stop();
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final Color bgLight = const Color(0xFFF4F7FA);
-    final Color accentBlue = const Color(0xFF0066FF);
+    const bgLight = Color(0xFFF4F7FA);
+    const accentBlue = Color(0xFF0066FF);
 
     return Scaffold(
       backgroundColor: bgLight,
@@ -70,125 +373,60 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
         child: Column(
           children: [
             const CustomHeader(),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: bgLight,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: const [
-                                                Text(
-                                                  'Asistente IA ✨',
-                                                  style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                SizedBox(height: 2),
-                                                Text(
-                                                  'Tu experto mecánico inteligente',
-                                                  style: TextStyle(color: Color.fromARGB(179, 90, 88, 88), fontSize: 15),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(20),
-                                            child: SizedBox(
-                                              width: 75,
-                                              height: 60,
-                                              child: Image.asset('assets/images/ai_bot.png', fit: BoxFit.contain),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: Container(
-                                  width: MediaQuery.of(context).size.width * 0.82,
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4)],
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor: Colors.blue,
-                                        child: Icon(Icons.person, size: 16, color: Colors.white),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: const [
-                                            Text(
-                                              'El cliente comenta que el auto vibra al frenar a altas velocidades y escuchan un chirrido.',
-                                              style: TextStyle(fontSize: 15, color: Colors.black87),
-                                            ),
-                                            SizedBox(height: 4),
-                                            Align(
-                                              alignment: Alignment.bottomRight,
-                                              child: Text('9:30 AM', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                                            )
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              _buildAnalysisCard(),
-                              const SizedBox(height: 12),
-                              _buildChecklistCard(),
-                              const SizedBox(height: 16),
-                            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'MecxiBot',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                      _buildChatInputArea(accentBlue),
-                    ],
+                        SizedBox(height: 2),
+                        Text(
+                          'Orientación para diagnóstico mecánico',
+                          style: TextStyle(color: Colors.black54, fontSize: 14),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  Image.asset(
+                    'assets/images/ai_bot.png',
+                    width: 65,
+                    height: 56,
+                    fit: BoxFit.contain,
+                  ),
+                ],
               ),
             ),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                itemCount:
+                    _messages.length +
+                    (_isSending && !_hasReceivedChunk ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == _messages.length) {
+                    return const _TypingIndicator();
+                  }
+                  return _MessageBubble(
+                    message: _messages[index],
+                    onConfirmAction: _confirmOrderAction,
+                    onCancelAction: _cancelOrderAction,
+                    isActionBusy: _isSending,
+                  );
+                },
+              ),
+            ),
+            _buildChatInputArea(accentBlue),
           ],
         ),
       ),
@@ -196,216 +434,640 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     );
   }
 
-  Widget _buildAnalysisCard() {
+  Widget _buildChatInputArea(Color accentBlue) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.auto_awesome_outlined, color: Colors.purple, size: 18),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Análisis del asistente IA',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_pendingAttachments.isNotEmpty)
+              SizedBox(
+                height: 82,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: _pendingAttachments.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final attachment = _pendingAttachments[index];
+                    return _PendingAttachmentTile(
+                      attachment: attachment,
+                      onRemove: () => _removeAttachment(attachment),
+                    );
+                  },
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Con base en los síntomas proporcionados, estas son las posibles causas más probables:',
-            style: TextStyle(fontSize: 14, color: Colors.black54),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 6,
-                child: Column(
-                  children: [
-                    _buildProbabilidadItem('1', 'Disco de freno desgastado', 'Alta', Colors.green),
-                    _buildProbabilidadItem('2', 'Balatas de freno desgastadas', 'Alta', Colors.green),
-                    _buildProbabilidadItem('3', 'Suciedad en las pastillas', 'Media', Colors.orange),
-                    _buildProbabilidadItem('4', 'Baleros de rueda dañados', 'Baja', Colors.grey),
-                  ],
-                ),
-              ),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProbabilidadItem(String num, String causa, String nivel, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 10,
-            backgroundColor: const Color(0xFF002244).withValues(alpha: 0.1),
-            child: Text(num, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              causa,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeInOut,
+              alignment: Alignment.bottomCenter,
+              child: _hasDraftText
+                  ? Column(
+                      key: const ValueKey('expanded-composer'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildMessageField(accentBlue, maxLines: 5),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            _buildAttachmentButton(),
+                            const Spacer(),
+                            _buildVoiceButton(),
+                            const SizedBox(width: 8),
+                            _buildSendButton(),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Row(
+                      key: const ValueKey('compact-composer'),
+                      children: [
+                        _buildAttachmentButton(),
+                        Expanded(child: _buildMessageField(accentBlue)),
+                        _buildVoiceButton(),
+                        const SizedBox(width: 4),
+                        _buildSendButton(),
+                      ],
+                    ),
             ),
-          ),
-          Text(' $nivel', style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.bold)),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildChecklistCard() {
+  Widget _buildMessageField(Color accentBlue, {int maxLines = 1}) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Expanded(
-                child: Text(
-                  'Checklist sugerido',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+      padding: EdgeInsets.symmetric(
+        horizontal: maxLines == 1 ? 8 : 14,
+        vertical: maxLines == 1 ? 6 : 8,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F7FA),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: TextField(
+        key: _messageFieldKey,
+        controller: _textController,
+        focusNode: _inputFocusNode,
+        readOnly: _hasPendingOrderAction,
+        style: const TextStyle(fontSize: 15),
+        minLines: 1,
+        maxLines: maxLines,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        decoration: InputDecoration(
+          hintText: _isListening
+              ? 'Escuchando voz...'
+              : 'Escribe un mensaje...',
+          hintStyle: TextStyle(
+            color: _isListening ? accentBlue : Colors.grey,
+            fontSize: 14,
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 6,
-                child: Column(
-                  children: [
-                    _buildChecklistItem('Inspeccionar espesor discos'),
-                    _buildChecklistItem('Revisar estado de balatas'),
-                    _buildChecklistItem('Verificar alineación rines'),
-                    _buildChecklistItem('Inspeccionar baleros rueda'),
-                  ],
-                ),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachmentButton() {
+    return IconButton(
+      tooltip: 'Adjuntar imagen o documento',
+      onPressed: _isSending || _hasPendingOrderAction
+          ? null
+          : _showAttachmentMenu,
+      color: const Color(0xFF333333),
+      icon: const Icon(Icons.add, size: 28),
+    );
+  }
+
+  Widget _buildVoiceButton() {
+    return IconButton(
+      tooltip: _isListening ? 'Detener dictado' : 'Dictar mensaje',
+      onPressed: _isSending || _hasPendingOrderAction ? null : _listen,
+      color: _isListening ? Colors.red : const Color(0xFF333333),
+      icon: Icon(_isListening ? Icons.mic : Icons.mic_none, size: 24),
+    );
+  }
+
+  Widget _buildSendButton() {
+    return IconButton(
+      tooltip: 'Enviar mensaje',
+      onPressed: _isSending || _hasPendingOrderAction ? null : _sendMessage,
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xFFE5E5E5),
+        foregroundColor: const Color(0xFF555555),
+        minimumSize: const Size(48, 48),
+        shape: const CircleBorder(),
+      ),
+      icon: _isSending
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                color: Color(0xFF555555),
+                strokeWidth: 2,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 4,
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFE8F0FE), borderRadius: BorderRadius.circular(12)),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.assignment_turned_in_outlined, color: Colors.blue, size: 24),
-                      SizedBox(height: 4),
-                      Text('Sigue estos pasos para un diagnóstico seguro.', style: TextStyle(fontSize: 12, color: Colors.black87), textAlign: TextAlign.center),
+            )
+          : const Icon(Icons.arrow_upward),
+    );
+  }
+
+  Future<void> _confirmOrderAction(AiPendingOrderAction action) async {
+    if (_isSending) return;
+    setState(() => _isSending = true);
+    try {
+      final result = await _assistant.confirmOrderAction(action);
+      final message = action.type == 'create_order_draft'
+          ? 'La orden $result se creó correctamente.'
+          : 'La orden $result se actualizó correctamente.';
+      if (!mounted) return;
+      _markOrderActionComplete(action, message);
+      try {
+        await _assistant.respondToOrderAction(
+          action,
+          confirmed: true,
+          message: message,
+        );
+      } on Exception catch (error) {
+        debugPrint(
+          'No se pudo sincronizar la confirmación de MecxiBot: $error',
+        );
+        if (mounted) {
+          _showMessage(
+            'La orden se guardó, pero MecxiBot no pudo cerrar la confirmación. '
+            'Reinicia el chat antes de enviar otro mensaje.',
+          );
+        }
+      }
+    } on Exception catch (error) {
+      debugPrint('Error al guardar propuesta de MecxiBot: $error');
+      if (mounted) {
+        _showMessage('No se pudo guardar la orden: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  Future<void> _cancelOrderAction(AiPendingOrderAction action) async {
+    if (_isSending) return;
+    setState(() => _isSending = true);
+    try {
+      await _assistant.respondToOrderAction(
+        action,
+        confirmed: false,
+        message: 'El usuario canceló la propuesta. No se guardó ningún cambio.',
+      );
+      if (mounted) {
+        _markOrderActionComplete(action, 'Propuesta cancelada; no se guardó.');
+      }
+    } on Exception catch (error) {
+      debugPrint('No se pudo cancelar propuesta de MecxiBot: $error');
+      if (mounted) _showMessage('No se pudo cancelar la propuesta: $error');
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  void _markOrderActionComplete(
+    AiPendingOrderAction action,
+    String resultMessage,
+  ) {
+    final messageIndex = _messages.indexWhere(
+      (message) => identical(message.pendingAction, action),
+    );
+    if (messageIndex == -1) return;
+    setState(() {
+      final message = _messages[messageIndex];
+      _messages[messageIndex] = _ChatMessage(
+        text: message.text,
+        isUser: false,
+        pendingAction: action,
+        actionResult: resultMessage,
+      );
+    });
+    _scrollToLatest();
+  }
+}
+
+enum _AttachmentSource { gallery, camera, pdf }
+
+class _ChatMessage {
+  const _ChatMessage({
+    required this.text,
+    required this.isUser,
+    this.isError = false,
+    this.attachments = const [],
+    this.pendingAction,
+    this.actionResult,
+  });
+
+  final String text;
+  final bool isUser;
+  final bool isError;
+  final List<AiChatAttachment> attachments;
+  final AiPendingOrderAction? pendingAction;
+  final String? actionResult;
+}
+
+class _PendingAttachmentTile extends StatelessWidget {
+  const _PendingAttachmentTile({
+    required this.attachment,
+    required this.onRemove,
+  });
+
+  final AiChatAttachment attachment;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Container(
+          width: attachment.isImage ? 72 : 180,
+          height: 72,
+          margin: const EdgeInsets.only(top: 4, right: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F7FA),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: attachment.isImage
+              ? Image.memory(attachment.bytes, fit: BoxFit.cover)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 22, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.picture_as_pdf, color: Colors.red),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          attachment.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              )
-            ],
-          )
-        ],
-      ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: GestureDetector(
+            onTap: onRemove,
+            child: const CircleAvatar(
+              radius: 12,
+              backgroundColor: Color(0xFF002244),
+              child: Icon(Icons.close, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _buildChecklistItem(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Icon(Icons.check_box_outline_blank, size: 18, color: Colors.grey.shade400),
-          const SizedBox(width: 6),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Colors.black87), maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ],
-      ),
-    );
-  }
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({
+    required this.message,
+    required this.onConfirmAction,
+    required this.onCancelAction,
+    required this.isActionBusy,
+  });
 
-  Widget _buildChatInputArea(Color accentBlue) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      color: Colors.white,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF4F7FA),
-                borderRadius: BorderRadius.circular(20),
+  final _ChatMessage message;
+  final Future<void> Function(AiPendingOrderAction) onConfirmAction;
+  final Future<void> Function(AiPendingOrderAction) onCancelAction;
+  final bool isActionBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final isUser = message.isUser;
+    final color = isUser
+        ? const Color(0xFF0066FF)
+        : message.isError
+        ? const Color(0xFFFFF1F0)
+        : Colors.white;
+    final textColor = isUser ? Colors.white : const Color(0xFF202124);
+
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.82,
+        ),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            if (!isUser)
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 4,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isUser) ...[
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: message.isError
+                    ? Colors.red.shade100
+                    : const Color(0xFFE8F0FE),
+                child: Icon(
+                  message.isError ? Icons.error_outline : Icons.auto_awesome,
+                  size: 16,
+                  color: message.isError ? Colors.red : Colors.blue,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      style: const TextStyle(fontSize: 15),
-                      maxLines: null, // 👈 Permite líneas múltiples ilimitadas
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        hintText: _isListening ? 'Escuchando voz...' : 'Escribe tu mensaje...',
-                        hintStyle: TextStyle(
-                          color: _isListening ? accentBlue : Colors.grey,
-                          fontSize: 15,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
+                  _buildContent(context, textColor),
+                  if (message.pendingAction case final action?)
+                    _OrderActionPreview(
+                      action: action,
+                      result: message.actionResult,
+                      isBusy: isActionBusy,
+                      onConfirm: () => onConfirmAction(action),
+                      onCancel: () => onCancelAction(action),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4.0),
-                    child: Icon(Icons.attach_file, color: Colors.grey, size: 22),
-                  ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, Color textColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message.attachments.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: message.attachments.map((attachment) {
+              if (attachment.isImage) {
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    attachment.bytes,
+                    width: 180,
+                    height: 140,
+                    fit: BoxFit.cover,
+                  ),
+                );
+              }
+              return Chip(
+                avatar: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                label: Text(attachment.name, overflow: TextOverflow.ellipsis),
+              );
+            }).toList(),
           ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2.0),
-            child: GestureDetector(
-              onTap: _listen,
-              child: CircleAvatar(
-                radius: 24,
-                backgroundColor: _isListening ? Colors.red : accentBlue,
-                child: Icon(
-                  _isListening ? Icons.mic : Icons.mic_none,
-                  color: Colors.white,
-                  size: 22,
+        if (message.attachments.isNotEmpty && message.text.isNotEmpty)
+          const SizedBox(height: 8),
+        if (message.text.isNotEmpty)
+          message.isUser || message.isError
+              ? Text(
+                  message.text,
+                  style: TextStyle(fontSize: 15, color: textColor, height: 1.4),
+                )
+              : MarkdownBody(
+                  data: message.text,
+                  selectable: true,
+                  styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                      .copyWith(
+                        p: TextStyle(
+                          fontSize: 15,
+                          color: textColor,
+                          height: 1.4,
+                        ),
+                        h1: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                        h2: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                        h3: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                        strong: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                        listBullet: TextStyle(fontSize: 15, color: textColor),
+                        code: TextStyle(
+                          fontSize: 13,
+                          color: textColor,
+                          fontFamily: 'monospace',
+                          backgroundColor: const Color(0xFFE9EDF2),
+                        ),
+                      ),
                 ),
-              ),
+      ],
+    );
+  }
+}
+
+class _TypingIndicator extends StatelessWidget {
+  const _TypingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'MecxiBot está escribiendo...',
+              style: TextStyle(color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderActionPreview extends StatelessWidget {
+  const _OrderActionPreview({
+    required this.action,
+    required this.result,
+    required this.isBusy,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  final AiPendingOrderAction action;
+  final String? result;
+  final bool isBusy;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCreate = action.type == 'create_order_draft';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F7FA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD9E2EF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isCreate ? 'Nueva orden propuesta' : 'Cambios propuestos',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          ..._summaryLines().map(
+            (line) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(line, style: const TextStyle(fontSize: 13)),
             ),
           ),
+          if (result case final actionResult?) ...[
+            const SizedBox(height: 8),
+            Text(
+              actionResult,
+              style: TextStyle(
+                color: actionResult.startsWith('Propuesta cancelada')
+                    ? Colors.black54
+                    : Colors.green.shade800,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: isBusy ? null : onCancel,
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: isBusy ? null : onConfirm,
+                  child: isBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Confirmar y guardar'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+
+  List<String> _summaryLines() {
+    final values = action.arguments;
+    if (action.type == 'create_order_draft') {
+      final faults = values['faults'];
+      return [
+        'Cliente: ${values['client_name']} · ${values['client_phone']}',
+        'Vehículo: ${values['make']} ${values['model']} ${values['year']}',
+        'Placas: ${values['plates']} · Kilometraje: ${values['mileage']} km',
+        if (faults is List)
+          for (final rawFault in faults.whereType<Map>())
+            'Falla: ${rawFault['description']} (${rawFault['category']})',
+        'Presupuesto: \$${values['estimated_cost']} MXN · Anticipo: '
+            '\$${values['advance']} MXN',
+        if (values['delivery_date'] != null)
+          'Entrega estimada: ${values['delivery_date']}',
+      ];
+    }
+
+    final changes = _asMap(values['changes']);
+    final vehicle = _asMap(changes['vehicle']);
+    final dates = _asMap(changes['dates']);
+    final budget = _asMap(changes['budget']);
+    final faults = changes['faults'];
+    return [
+      'Folio: ${values['folio']}',
+      if (vehicle.isNotEmpty)
+        'Vehículo: ${vehicle.entries.map((entry) => '${_vehicleLabel(entry.key)}: ${entry.value}').join(', ')}',
+      if (faults is List)
+        for (final rawFault in faults.whereType<Map>())
+          'Falla: ${rawFault['description']} (${rawFault['category']})',
+      if (dates.isNotEmpty)
+        'Fechas: ${dates.entries.map((entry) => '${_dateLabel(entry.key)}: ${entry.value}').join(', ')}',
+      if (budget.isNotEmpty)
+        'Presupuesto: ${budget.entries.map((entry) => '${_budgetLabel(entry.key)}: ${entry.value}').join(', ')}',
+    ];
+  }
+
+  Map<String, Object?> _asMap(Object? value) {
+    if (value is Map<String, Object?>) return value;
+    if (value is Map) return Map<String, Object?>.from(value);
+    return const {};
+  }
+
+  String _vehicleLabel(String key) => switch (key) {
+    'marca' => 'Marca',
+    'modelo' => 'Modelo',
+    'anio' => 'Año',
+    'placas' => 'Placas',
+    'kilometraje' => 'Kilometraje',
+    'color' => 'Color',
+    _ => key,
+  };
+
+  String _dateLabel(String key) => switch (key) {
+    'entry_date' => 'Ingreso',
+    'delivery_date' => 'Entrega',
+    _ => key,
+  };
+
+  String _budgetLabel(String key) => switch (key) {
+    'estimated_cost' => 'Costo estimado',
+    'advance' => 'Anticipo',
+    'payment_method' => 'Método de pago',
+    _ => key,
+  };
 }

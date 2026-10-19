@@ -1,18 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/auth/login_view.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
 import 'package:mecxihub_app_movil/services/notification_service.dart';
+import 'firebase_ai_options.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // 1. Inicializar Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await FirebaseAppCheck.instance.activate(
+    androidProvider: kDebugMode
+        ? AndroidProvider.debug
+        : AndroidProvider.playIntegrity,
+    appleProvider: kDebugMode
+        ? AppleProvider.debug
+        : AppleProvider.appAttestWithDeviceCheckFallback,
   );
+  if (kDebugMode) {
+    await _requestDebugAppCheckToken(FirebaseAppCheck.instance);
+  }
+
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    final aiApp =
+        Firebase.apps.any((app) => app.name == FirebaseAiOptions.appName)
+        ? Firebase.app(FirebaseAiOptions.appName)
+        : await Firebase.initializeApp(
+            name: FirebaseAiOptions.appName,
+            options: FirebaseAiOptions.android,
+          );
+
+    final aiAppCheck = FirebaseAppCheck.instanceFor(app: aiApp);
+    await aiAppCheck.activate(
+      androidProvider: kDebugMode
+          ? AndroidProvider.debug
+          : AndroidProvider.playIntegrity,
+    );
+    if (kDebugMode) {
+      await _requestDebugAppCheckToken(aiAppCheck);
+    }
+  }
 
   // 2. Obtener el taller_id guardado previamente para suscribir las notificaciones push
   final prefs = await SharedPreferences.getInstance();
@@ -22,6 +55,28 @@ void main() async {
   await NotificationService.initialize(defaultTallerId: savedTallerId);
 
   runApp(const MyApp());
+}
+
+Future<void> _requestDebugAppCheckToken(FirebaseAppCheck appCheck) async {
+  try {
+    final token = await appCheck.getToken(true);
+    if (token == null) {
+      debugPrint(
+        'App Check no devolvió token para ${appCheck.app.name}. '
+        'Revisa Logcat y la configuración del proveedor debug.',
+      );
+    } else {
+      debugPrint(
+        'App Check solicitó el token debug para ${appCheck.app.name}. '
+        'Busca "DebugAppCheckProvider" en Logcat.',
+      );
+    }
+  } on Exception catch (error) {
+    debugPrint(
+      'No se pudo solicitar token debug de App Check para '
+      '${appCheck.app.name}: $error',
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -44,9 +99,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: false,
-      ),
+      theme: ThemeData(useMaterial3: false),
       home: FutureBuilder<Widget>(
         future: _obtenerPantallaInicial(),
         builder: (context, snapshot) {
@@ -67,11 +120,12 @@ class MyApp extends StatelessWidget {
                         child: Image.asset(
                           'assets/images/logo.png',
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Icon(
-                            Icons.build_circle,
-                            color: Colors.orange,
-                            size: 45,
-                          ),
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Icon(
+                                Icons.build_circle,
+                                color: Colors.orange,
+                                size: 45,
+                              ),
                         ),
                       ),
                     ),
