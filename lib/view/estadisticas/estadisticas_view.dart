@@ -508,7 +508,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           }),
                                         );
 
-                                        if (valoresGrafica.length > 12) {
+                                        if (valoresGrafica.length >= 12) {
                                           return SingleChildScrollView(
                                             scrollDirection: Axis.horizontal,
                                             physics: const BouncingScrollPhysics(),
