@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -587,30 +588,17 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
       final message = action.type == 'create_order_draft'
           ? 'La orden $result se creó correctamente.'
           : 'La orden $result se actualizó correctamente.';
+      _assistant.resolveOrderAction(action, message: message);
       if (!mounted) return;
       _markOrderActionComplete(action, message);
-      try {
-        await _assistant.respondToOrderAction(
-          action,
-          confirmed: true,
-          message: message,
-        );
-      } on Exception catch (error) {
-        debugPrint(
-          'No se pudo sincronizar la confirmación de MecxiBot: $error',
-        );
-        if (mounted) {
-          _showMessage(
-            'La orden se guardó, pero MecxiBot no pudo cerrar la confirmación. '
-            'Reinicia el chat antes de enviar otro mensaje.',
-          );
-        }
-      }
+    } on FirebaseException catch (error) {
+      _reportOrderActionError(error);
+    } on ArgumentError catch (error) {
+      _reportOrderActionError(error);
+    } on StateError catch (error) {
+      _reportOrderActionError(error);
     } on Exception catch (error) {
-      debugPrint('Error al guardar propuesta de MecxiBot: $error');
-      if (mounted) {
-        _showMessage('No se pudo guardar la orden: $error');
-      }
+      _reportOrderActionError(error);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -620,17 +608,17 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     if (_isSending) return;
     setState(() => _isSending = true);
     try {
-      await _assistant.respondToOrderAction(
+      _assistant.resolveOrderAction(
         action,
-        confirmed: false,
-        message: 'El usuario canceló la propuesta. No se guardó ningún cambio.',
+        message: 'La propuesta fue cancelada por el usuario; no se guardó.',
       );
       if (mounted) {
         _markOrderActionComplete(action, 'Propuesta cancelada; no se guardó.');
       }
+    } on StateError catch (error) {
+      _reportOrderActionError(error);
     } on Exception catch (error) {
-      debugPrint('No se pudo cancelar propuesta de MecxiBot: $error');
-      if (mounted) _showMessage('No se pudo cancelar la propuesta: $error');
+      _reportOrderActionError(error);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -651,6 +639,21 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
         isUser: false,
         pendingAction: action,
         actionResult: resultMessage,
+      );
+    });
+    _scrollToLatest();
+  }
+
+  void _reportOrderActionError(Object error) {
+    debugPrint('Error al procesar propuesta de MecxiBot: $error');
+    if (!mounted) return;
+    setState(() {
+      _messages.add(
+        _ChatMessage(
+          text: 'No se pudo procesar la propuesta.\n\nDetalle: $error',
+          isUser: false,
+          isError: true,
+        ),
       );
     });
     _scrollToLatest();
@@ -976,6 +979,12 @@ class _OrderActionPreview extends StatelessWidget {
                     : Colors.green.shade800,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ] else if (isBusy) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Procesando propuesta...',
+              style: TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ] else ...[
             const SizedBox(height: 8),
