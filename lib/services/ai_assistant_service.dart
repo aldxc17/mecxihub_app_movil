@@ -50,52 +50,66 @@ class AiAssistantOrderAction extends AiAssistantStreamPart {
   final AiPendingOrderAction action;
 }
 
+class _PendingActionChatState {
+  const _PendingActionChatState({
+    required this.historyBeforeMessage,
+    required this.userMessage,
+  });
+
+  final List<Content> historyBeforeMessage;
+  final Content userMessage;
+}
+
 class AiAssistantService {
   factory AiAssistantService() => _instance;
 
-  AiAssistantService._internal()
-    : _chat =
-          FirebaseAI.googleAI(
-                app: Firebase.app(FirebaseAiOptions.appName),
-                appCheck: FirebaseAppCheck.instanceFor(
-                  app: Firebase.app(FirebaseAiOptions.appName),
-                ),
-              )
-              .generativeModel(
-                model: 'gemini-3.8-flash',
-                tools: [_orderActionTool],
-                systemInstruction: Content.text(
-                  'Eres un asistente para un taller mecánico en México. '
-                  'Tu nombre es MecxiBot. '
-                  'Responde en español, con claridad y de forma práctica. '
-                  'Ayuda a orientar diagnósticos a partir de los síntomas, '
-                  'explica posibles causas y recomienda inspecciones seguras. '
-                  'Analiza las imágenes y los documentos adjuntos si los hay. '
-                  'Cuando recibas contexto de órdenes o estadísticas, úsalo '
-                  'como información consultada del taller activo; si no se '
-                  'incluye, no afirmes que consultaste la base de datos. '
-                  'Cuando el mensaje incluya contexto verificado del taller, '
-                  'responde usando esos datos y nunca digas que no tienes acceso '
-                  'a las órdenes ni pidas que el usuario las copie; ese contexto '
-                  'actual tiene prioridad sobre afirmaciones anteriores del chat. '
-                  'No presentes un diagnóstico remoto como definitivo, no inventes '
-                  'precios ni datos del vehículo y aclara cuándo se requiere una '
-                  'revisión presencial. Si hay riesgo de seguridad, recomienda '
-                  'no conducir el vehículo hasta que lo revise un profesional. '
-                  'Si el usuario pide crear una orden, solicita los datos '
-                  'obligatorios faltantes en vez de inventarlos; solo prepara una '
-                  'propuesta con una llamada a create_order_draft cuando estén '
-                  'completos. Si pide editar una orden, identifica su folio y '
-                  'prepara una propuesta mediante update_order_draft. Nunca '
-                  'afirmes que guardaste algo: la app pedirá confirmación y '
-                  'realizará la escritura después.',
-                ),
-              )
-              .startChat();
+  AiAssistantService._internal() {
+    _model =
+        FirebaseAI.googleAI(
+          app: Firebase.app(FirebaseAiOptions.appName),
+          appCheck: FirebaseAppCheck.instanceFor(
+            app: Firebase.app(FirebaseAiOptions.appName),
+          ),
+        ).generativeModel(
+          model: 'gemini-3.8-flash',
+          tools: [_orderActionTool],
+          systemInstruction: Content.text(
+            'Eres un asistente para un taller mecánico en México. '
+            'Tu nombre es MecxiBot. '
+            'Responde en español, con claridad y de forma práctica. '
+            'Ayuda a orientar diagnósticos a partir de los síntomas, '
+            'explica posibles causas y recomienda inspecciones seguras. '
+            'Analiza las imágenes y los documentos adjuntos si los hay. '
+            'Cuando recibas contexto de órdenes o estadísticas, úsalo '
+            'como información consultada del taller activo; si no se '
+            'incluye, no afirmes que consultaste la base de datos. '
+            'Cuando el mensaje incluya contexto verificado del taller, '
+            'responde usando esos datos y nunca digas que no tienes acceso '
+            'a las órdenes ni pidas que el usuario las copie; ese contexto '
+            'actual tiene prioridad sobre afirmaciones anteriores del chat. '
+            'No presentes un diagnóstico remoto como definitivo, no inventes '
+            'precios ni datos del vehículo y aclara cuándo se requiere una '
+            'revisión presencial. Si hay riesgo de seguridad, recomienda '
+            'no conducir el vehículo hasta que lo revise un profesional. '
+            'Si el usuario pide crear una orden, solicita los datos '
+            'obligatorios faltantes en vez de inventarlos; solo prepara una '
+            'propuesta con una llamada a create_order_draft cuando estén '
+            'completos. Devuelve fechas en formato ISO YYYY-MM-DD. '
+            'Si pide editar una orden, identifica su folio y '
+            'prepara una propuesta mediante update_order_draft. Nunca '
+            'afirmes que guardaste algo: la app pedirá confirmación y '
+            'realizará la escritura después.',
+          ),
+        );
+    _chat = _model.startChat();
+  }
 
   static final AiAssistantService _instance = AiAssistantService._internal();
 
-  final ChatSession _chat;
+  late final GenerativeModel _model;
+  late ChatSession _chat;
+  final Map<AiPendingOrderAction, _PendingActionChatState>
+  _pendingActionChatStates = {};
   final AiWorkshopContextService _contextService = AiWorkshopContextService();
 
   Stream<AiAssistantStreamPart> sendMessageStream(
@@ -118,10 +132,10 @@ class AiAssistantService {
       ),
     );
 
+    final historyBeforeMessage = _chat.history.toList(growable: false);
+    final userMessage = Content.multi(parts);
     FunctionCall? pendingFunctionCall;
-    await for (final response in _chat.sendMessageStream(
-      Content.multi(parts),
-    )) {
+    await for (final response in _chat.sendMessageStream(userMessage)) {
       final chunk = response.text;
       if (chunk != null && chunk.isNotEmpty) {
         yield AiAssistantText(chunk);
@@ -134,9 +148,12 @@ class AiAssistantService {
       }
     }
     if (pendingFunctionCall != null) {
-      yield AiAssistantOrderAction(
-        AiPendingOrderAction(functionCall: pendingFunctionCall),
+      final action = AiPendingOrderAction(functionCall: pendingFunctionCall);
+      _pendingActionChatStates[action] = _PendingActionChatState(
+        historyBeforeMessage: historyBeforeMessage,
+        userMessage: userMessage,
       );
+      yield AiAssistantOrderAction(action);
     }
   }
 
@@ -149,21 +166,21 @@ class AiAssistantService {
     };
   }
 
-  Future<void> respondToOrderAction(
+  void resolveOrderAction(
     AiPendingOrderAction action, {
-    required bool confirmed,
     required String message,
-  }) async {
-    await for (final _ in _chat.sendMessageStream(
-      Content.functionResponses([
-        FunctionResponse(action.type, {
-          'confirmed': confirmed,
-          'result': message,
-        }, id: action.functionCall.id),
-      ]),
-    )) {
-      // Consume the model response so the in-memory chat history stays in sync.
+  }) {
+    final state = _pendingActionChatStates.remove(action);
+    if (state == null) {
+      throw StateError('La propuesta ya no está activa en esta conversación.');
     }
+    _chat = _model.startChat(
+      history: [
+        ...state.historyBeforeMessage,
+        state.userMessage,
+        Content.model([TextPart(message)]),
+      ],
+    );
   }
 
   Future<String> _getActiveWorkshopId() async {
@@ -661,13 +678,91 @@ class AiAssistantService {
 
   DateTime? _optionalDate(Object? value) {
     if (value == null) return null;
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) {
-      throw ArgumentError(
-        'La fecha debe usar formato ISO, por ejemplo 2026-10-30.',
+    if (value is DateTime) return value;
+    if (value is Timestamp) return value.toDate();
+
+    final text = value.toString().trim();
+    final isoDate = DateTime.tryParse(text);
+    if (isoDate != null) return isoDate;
+
+    final numericDate = RegExp(
+      r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
+    ).firstMatch(text);
+    if (numericDate != null) {
+      return _validatedDate(
+        int.parse(numericDate.group(3)!),
+        int.parse(numericDate.group(2)!),
+        int.parse(numericDate.group(1)!),
       );
     }
+
+    final spanishDate = RegExp(
+      r'^(\d{1,2})\s*(?:de\s+)?([a-z]+)(?:\s+de\s+(\d{4}))?$',
+    ).firstMatch(_normalizeDateText(text));
+    if (spanishDate != null) {
+      final month = _spanishMonthNumber(spanishDate.group(2)!);
+      if (month != null) {
+        final day = int.parse(spanishDate.group(1)!);
+        final hasYear = spanishDate.group(3) != null;
+        var year =
+            int.tryParse(spanishDate.group(3) ?? '') ?? DateTime.now().year;
+        var date = _validatedDate(year, month, day);
+        if (!hasYear) {
+          final today = DateTime.now();
+          final todayDate = DateTime(today.year, today.month, today.day);
+          if (date.isBefore(todayDate)) {
+            year++;
+            date = _validatedDate(year, month, day);
+          }
+        }
+        return date;
+      }
+    }
+
+    throw ArgumentError(
+      'No pude interpretar la fecha "$text". Usa día/mes/año o, por ejemplo, '
+      '"15 de noviembre de 2026".',
+    );
+  }
+
+  DateTime _validatedDate(int year, int month, int day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      throw ArgumentError('La fecha indicada no existe.');
+    }
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      throw ArgumentError('La fecha indicada no existe.');
+    }
     return date;
+  }
+
+  int? _spanishMonthNumber(String month) => switch (month) {
+    'enero' || 'ene' => 1,
+    'febrero' || 'feb' => 2,
+    'marzo' || 'mar' => 3,
+    'abril' || 'abr' => 4,
+    'mayo' => 5,
+    'junio' || 'jun' => 6,
+    'julio' || 'jul' => 7,
+    'agosto' || 'ago' => 8,
+    'septiembre' || 'setiembre' || 'sep' || 'set' => 9,
+    'octubre' || 'oct' => 10,
+    'noviembre' || 'nov' => 11,
+    'diciembre' || 'dic' => 12,
+    _ => null,
+  };
+
+  String _normalizeDateText(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[áàä]'), 'a')
+        .replaceAll(RegExp(r'[éèë]'), 'e')
+        .replaceAll(RegExp(r'[íìï]'), 'i')
+        .replaceAll(RegExp(r'[óòö]'), 'o')
+        .replaceAll(RegExp(r'[úùü]'), 'u')
+        .replaceAll('ñ', 'n')
+        .replaceAll('.', '')
+        .trim();
   }
 
   bool _isValidYear(String year) {
