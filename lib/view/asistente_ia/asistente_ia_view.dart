@@ -288,7 +288,10 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
   }
 
   String _requestFailureCategory(Object error) {
-    final message = error.toString().toLowerCase();
+    final errorMessage = error is FirebaseAIException
+        ? error.message
+        : error.toString();
+    final message = errorMessage.toLowerCase();
     if (message.contains('app attestation failed') ||
         message.contains('firebase_app_check') ||
         message.contains('app check')) {
@@ -312,7 +315,8 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     if (message.contains('quota') ||
         message.contains('resource_exhausted') ||
         message.contains('429') ||
-        message.contains('rate limit')) {
+        message.contains('rate limit') ||
+        message.contains('too many requests')) {
       return 'quota';
     }
     return 'other';
