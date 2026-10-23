@@ -120,36 +120,67 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
   }
 
   Future<void> _sendMessage() async {
-    final attachments = List<AiChatAttachment>.of(_pendingAttachments);
-    final typedText = _textController.text.trim();
-    if ((typedText.isEmpty && attachments.isEmpty) || _isSending) return;
-    final text = typedText.isNotEmpty
-        ? typedText
-        : attachments.any((attachment) => attachment.isImage)
-        ? 'Analiza la imagen adjunta y dime qué observas. No supongas detalles que no sean visibles.'
-        : 'Analiza el documento adjunto y resume la información relevante.';
+    await _submitMessage();
+  }
 
-    if (_isListening) {
+  Future<void> _retryFailedMessage(_ChatMessage failedMessage) async {
+    if (_isSending || failedMessage.retryText == null) return;
+    setState(() => _messages.remove(failedMessage));
+    await _submitMessage(
+      text: failedMessage.retryText,
+      attachments: failedMessage.retryAttachments,
+      addUserMessage: false,
+    );
+  }
+
+  Future<void> _submitMessage({
+    String? text,
+    List<AiChatAttachment>? attachments,
+    bool addUserMessage = true,
+  }) async {
+    final requestAttachments = List<AiChatAttachment>.of(
+      attachments ?? _pendingAttachments,
+    );
+    final typedText = _textController.text.trim();
+    final requestText =
+        text ??
+        (typedText.isNotEmpty
+            ? typedText
+            : requestAttachments.any((attachment) => attachment.isImage)
+            ? 'Analiza la imagen adjunta y dime qué observas. No supongas detalles que no sean visibles.'
+            : 'Analiza el documento adjunto y resume la información relevante.');
+    if ((requestText.isEmpty && requestAttachments.isEmpty) || _isSending) {
+      return;
+    }
+
+    if (_isListening && addUserMessage) {
       await _speech.stop();
     }
-    _textController.clear();
+    if (addUserMessage) _textController.clear();
     setState(() {
       _isListening = false;
       _isSending = true;
       _hasReceivedChunk = false;
-      _pendingAttachments.clear();
-      _messages.add(
-        _ChatMessage(text: text, isUser: true, attachments: attachments),
-      );
+      if (addUserMessage) {
+        _pendingAttachments.clear();
+        _messages.add(
+          _ChatMessage(
+            text: requestText,
+            isUser: true,
+            attachments: requestAttachments,
+          ),
+        );
+      }
     });
     _scrollToLatest();
 
     try {
       await for (final chunk in _assistant.sendMessageStream(
-        text,
-        attachments: attachments,
+        requestText,
+        attachments: requestAttachments,
       )) {
         if (!mounted) return;
+        var fallbackActivated = false;
         setState(() {
           switch (chunk) {
             case AiAssistantText(:final text):
@@ -172,17 +203,36 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
                 ),
               );
               _hasReceivedChunk = true;
+            case AiAssistantFallbackActivated():
+              if (_hasReceivedChunk &&
+                  _messages.isNotEmpty &&
+                  !_messages.last.isUser) {
+                _messages.removeLast();
+              }
+              _hasReceivedChunk = false;
+              fallbackActivated = true;
           }
         });
+        if (fallbackActivated) {
+          _showMessage('Se cambió el modelo de IA.');
+        }
         _scrollToLatest();
       }
       if (!_hasReceivedChunk) {
         throw StateError('MecxiBot no devolvió una respuesta de texto.');
       }
     } on FirebaseAIException catch (error) {
-      _showRequestError(error);
+      _showRequestError(
+        error,
+        retryText: requestText,
+        retryAttachments: requestAttachments,
+      );
     } on Exception catch (error) {
-      _showRequestError(error);
+      _showRequestError(
+        error,
+        retryText: requestText,
+        retryAttachments: requestAttachments,
+      );
     } finally {
       if (mounted && _isSending) {
         setState(() => _isSending = false);
@@ -191,23 +241,52 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     }
   }
 
-  void _showRequestError(Object error) {
+  void _showRequestError(
+    Object error, {
+    required String retryText,
+    required List<AiChatAttachment> retryAttachments,
+  }) {
     debugPrint('Error al consultar MecxiBot: $error');
     if (!mounted) return;
-    final detail = error is FirebaseAIException
-        ? error.message
-        : error.toString();
+    if (_hasReceivedChunk &&
+        _messages.isNotEmpty &&
+        !_messages.last.isUser &&
+        _messages.last.pendingAction == null &&
+        !_messages.last.isError) {
+      _messages.removeLast();
+    }
+    final errorMessage = _isConnectionError(error)
+        ? 'Conexión perdida. Revisa tu conexión e inténtalo de nuevo.'
+        : 'No se pudo completar la solicitud. Inténtalo de nuevo.';
     setState(() {
       _messages.add(
         _ChatMessage(
-          text:
-              'No pude obtener una respuesta de MecxiBot.\n\nDetalle: $detail',
+          text: errorMessage,
           isUser: false,
           isError: true,
+          retryText: retryText,
+          retryAttachments: retryAttachments,
         ),
       );
       _isSending = false;
     });
+  }
+
+  bool _isConnectionError(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('socketexception') ||
+        message.contains('clientexception') ||
+        message.contains('connection abort') ||
+        message.contains('connection reset') ||
+        message.contains('connection refused') ||
+        message.contains('connection closed') ||
+        message.contains('failed host lookup') ||
+        message.contains('network is unreachable') ||
+        message.contains('no address associated') ||
+        message.contains('handshakeexception') ||
+        message.contains('timed out') ||
+        message.contains('timeout') ||
+        message.contains('unavailable');
   }
 
   void _showMessage(String message) {
@@ -422,6 +501,7 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
                     message: _messages[index],
                     onConfirmAction: _confirmOrderAction,
                     onCancelAction: _cancelOrderAction,
+                    onRetry: _retryFailedMessage,
                     isActionBusy: _isSending,
                   );
                 },
@@ -647,14 +727,13 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
   void _reportOrderActionError(Object error) {
     debugPrint('Error al procesar propuesta de MecxiBot: $error');
     if (!mounted) return;
+    final message = error is ArgumentError
+        ? error.message.toString()
+        : error is StateError
+        ? error.message.toString()
+        : 'No se pudo guardar la orden. Revisa tu conexión e inténtalo de nuevo.';
     setState(() {
-      _messages.add(
-        _ChatMessage(
-          text: 'No se pudo procesar la propuesta.\n\nDetalle: $error',
-          isUser: false,
-          isError: true,
-        ),
-      );
+      _messages.add(_ChatMessage(text: message, isUser: false, isError: true));
     });
     _scrollToLatest();
   }
@@ -670,6 +749,8 @@ class _ChatMessage {
     this.attachments = const [],
     this.pendingAction,
     this.actionResult,
+    this.retryText,
+    this.retryAttachments = const [],
   });
 
   final String text;
@@ -678,6 +759,8 @@ class _ChatMessage {
   final List<AiChatAttachment> attachments;
   final AiPendingOrderAction? pendingAction;
   final String? actionResult;
+  final String? retryText;
+  final List<AiChatAttachment> retryAttachments;
 }
 
 class _PendingAttachmentTile extends StatelessWidget {
@@ -743,12 +826,14 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     required this.onConfirmAction,
     required this.onCancelAction,
+    required this.onRetry,
     required this.isActionBusy,
   });
 
   final _ChatMessage message;
   final Future<void> Function(AiPendingOrderAction) onConfirmAction;
   final Future<void> Function(AiPendingOrderAction) onCancelAction;
+  final Future<void> Function(_ChatMessage) onRetry;
   final bool isActionBusy;
 
   @override
@@ -811,6 +896,20 @@ class _MessageBubble extends StatelessWidget {
                       isBusy: isActionBusy,
                       onConfirm: () => onConfirmAction(action),
                       onCancel: () => onCancelAction(action),
+                    ),
+                  if (message.isError && message.retryText != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextButton.icon(
+                        onPressed: isActionBusy ? null : () => onRetry(message),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Reintentar'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF0066FF),
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                        ),
+                      ),
                     ),
                 ],
               ),
