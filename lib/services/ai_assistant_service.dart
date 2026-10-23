@@ -1,8 +1,8 @@
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/services/ai_workshop_context_service.dart';
 import 'package:mecxihub_app_movil/firebase_ai_options.dart';
@@ -80,6 +80,7 @@ class AiAssistantService {
   late GenerativeModel _model;
   late ChatSession _chat;
   String _activeModelName = _primaryModelName;
+  String get activeModelName => _activeModelName;
   final Map<AiPendingOrderAction, _PendingActionChatState>
   _pendingActionChatStates = {};
   final AiWorkshopContextService _contextService = AiWorkshopContextService();
@@ -171,6 +172,9 @@ class AiAssistantService {
     );
 
     final userMessage = Content.multi(parts);
+    if (kDebugMode) {
+      debugPrint('[MecxiBot] Enviando solicitud con modelo=$_activeModelName.');
+    }
     try {
       await for (final part in _streamCurrentModel(
         userMessage,
@@ -183,11 +187,17 @@ class AiAssistantService {
           !_isQuotaOrRateLimit(error)) {
         rethrow;
       }
+      if (kDebugMode) {
+        debugPrint(
+          '[MecxiBot] Cuota agotada en modelo=$_activeModelName; '
+          'se intentará modelo=$_fallbackModelName.',
+        );
+      }
       _activateFallbackModel(historyBeforeMessage);
-      yield const AiAssistantFallbackActivated();
       await for (final part in _streamCurrentModel(
         userMessage,
         historyBeforeMessage,
+        isFallback: true,
       )) {
         yield part;
       }
@@ -347,10 +357,18 @@ class AiAssistantService {
 
   Stream<AiAssistantStreamPart> _streamCurrentModel(
     Content userMessage,
-    List<Content> historyBeforeMessage,
-  ) async* {
+    List<Content> historyBeforeMessage, {
+    bool isFallback = false,
+  }) async* {
     FunctionCall? pendingFunctionCall;
+    var fallbackNotificationSent = false;
     await for (final response in _chat.sendMessageStream(userMessage)) {
+      if (isFallback &&
+          !fallbackNotificationSent &&
+          response.candidates.isNotEmpty) {
+        fallbackNotificationSent = true;
+        yield const AiAssistantFallbackActivated();
+      }
       final chunk = response.text;
       if (chunk != null && chunk.isNotEmpty) {
         yield AiAssistantText(chunk);

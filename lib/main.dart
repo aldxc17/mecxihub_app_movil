@@ -58,23 +58,31 @@ void main() async {
 }
 
 Future<void> _requestDebugAppCheckToken(FirebaseAppCheck appCheck) async {
+  final app = appCheck.app;
+  debugPrint(
+    '[AppCheck] Solicitando token debug para app=${app.name} '
+    'proyecto=${app.options.projectId} appId=${app.options.appId}. '
+    'Registra el token debug emitido por Firebase en ese proyecto.',
+  );
   try {
     final token = await appCheck.getToken(true);
     if (token == null) {
       debugPrint(
-        'App Check no devolvió token para ${appCheck.app.name}. '
+        '[AppCheck] No se devolvió token para ${app.name}. '
         'Revisa Logcat y la configuración del proveedor debug.',
       );
     } else {
       debugPrint(
-        'App Check solicitó el token debug para ${appCheck.app.name}. '
-        'Busca "DebugAppCheckProvider" en Logcat.',
+        '[AppCheck] Se obtuvo token para ${app.name}. '
+        'Busca el token emitido por "DebugAppCheckProvider" en Logcat y '
+        'regístralo como token debug de esta app en el proyecto indicado. '
+        'El valor del token no se imprime desde la aplicación.',
       );
     }
   } on Exception catch (error) {
     debugPrint(
-      'No se pudo solicitar token debug de App Check para '
-      '${appCheck.app.name}: $error',
+      '[AppCheck] No se pudo solicitar token debug para ${app.name} '
+      '(${app.options.projectId}): $error',
     );
   }
 }
