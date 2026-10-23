@@ -1,8 +1,8 @@
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/services/ai_workshop_context_service.dart';
 import 'package:mecxihub_app_movil/firebase_ai_options.dart';
@@ -80,6 +80,7 @@ class AiAssistantService {
   late GenerativeModel _model;
   late ChatSession _chat;
   String _activeModelName = _primaryModelName;
+  String get activeModelName => _activeModelName;
   final Map<AiPendingOrderAction, _PendingActionChatState>
   _pendingActionChatStates = {};
   final AiWorkshopContextService _contextService = AiWorkshopContextService();
@@ -154,7 +155,14 @@ class AiAssistantService {
       return;
     }
 
+    final stopwatch = Stopwatch()..start();
     final workshopContext = await _contextService.getContextForMessage(message);
+    if (kDebugMode) {
+      debugPrint(
+        '[MecxiBot] Contexto de Firestore listo en '
+        '${stopwatch.elapsedMilliseconds} ms.',
+      );
+    }
     final prompt = workshopContext == null
         ? message
         : '$message\n\n'
@@ -171,23 +179,46 @@ class AiAssistantService {
     );
 
     final userMessage = Content.multi(parts);
+    if (kDebugMode) {
+      debugPrint('[MecxiBot] Enviando solicitud con modelo=$_activeModelName.');
+    }
+    var firstPartLogged = false;
     try {
       await for (final part in _streamCurrentModel(
         userMessage,
         historyBeforeMessage,
       )) {
+        if (kDebugMode && !firstPartLogged) {
+          firstPartLogged = true;
+          debugPrint(
+            '[MecxiBot] Primera respuesta en ${stopwatch.elapsedMilliseconds} ms '
+            '(modelo=$_activeModelName).',
+          );
+        }
         yield part;
       }
     } on FirebaseAIException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MecxiBot] Falló tras ${stopwatch.elapsedMilliseconds} ms '
+          '(modelo=$_activeModelName).',
+        );
+      }
       if (_activeModelName != _primaryModelName ||
           !_isQuotaOrRateLimit(error)) {
         rethrow;
       }
+      if (kDebugMode) {
+        debugPrint(
+          '[MecxiBot] Cuota agotada en modelo=$_activeModelName; '
+          'se intentará modelo=$_fallbackModelName.',
+        );
+      }
       _activateFallbackModel(historyBeforeMessage);
-      yield const AiAssistantFallbackActivated();
       await for (final part in _streamCurrentModel(
         userMessage,
         historyBeforeMessage,
+        isFallback: true,
       )) {
         yield part;
       }
@@ -199,6 +230,14 @@ class AiAssistantService {
     List<AiChatAttachment> attachments,
     List<Content> history,
   ) {
+    final markupOrScriptPattern = RegExp(
+      r'<\s*/?\s*(script|iframe|img|svg|object|embed|style|link|body|form|input|meta)\b|javascript\s*:|\bon(error|load|click|mouseover|focus)\s*=|\b(alert|eval|prompt|confirm)\s*\(|document\.(cookie|write|location)|\bwindow\.location|(union\s+select|drop\s+table|or\s+1\s*=\s*1)',
+      caseSensitive: false,
+    );
+    if (markupOrScriptPattern.hasMatch(message)) {
+      return true;
+    }
+
     final normalizedMessage = _normalizeForScope(message);
     final securityOrOverridePatterns = [
       RegExp(
@@ -347,10 +386,18 @@ class AiAssistantService {
 
   Stream<AiAssistantStreamPart> _streamCurrentModel(
     Content userMessage,
-    List<Content> historyBeforeMessage,
-  ) async* {
+    List<Content> historyBeforeMessage, {
+    bool isFallback = false,
+  }) async* {
     FunctionCall? pendingFunctionCall;
+    var fallbackNotificationSent = false;
     await for (final response in _chat.sendMessageStream(userMessage)) {
+      if (isFallback &&
+          !fallbackNotificationSent &&
+          response.candidates.isNotEmpty) {
+        fallbackNotificationSent = true;
+        yield const AiAssistantFallbackActivated();
+      }
       final chunk = response.text;
       if (chunk != null && chunk.isNotEmpty) {
         yield AiAssistantText(chunk);

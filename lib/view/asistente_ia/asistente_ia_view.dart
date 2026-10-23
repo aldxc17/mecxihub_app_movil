@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:image_picker/image_picker.dart';
@@ -246,7 +247,15 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     required String retryText,
     required List<AiChatAttachment> retryAttachments,
   }) {
-    debugPrint('Error al consultar MecxiBot: $error');
+    final failureCategory = _requestFailureCategory(error);
+    if (kDebugMode) {
+      debugPrint(
+        '[MecxiBot] Falló la solicitud. '
+        'modelo=${_assistant.activeModelName} '
+        'categoría=$failureCategory tipo=${error.runtimeType}',
+      );
+      debugPrint('[MecxiBot] Detalle del proveedor: $error');
+    }
     if (!mounted) return;
     if (_hasReceivedChunk &&
         _messages.isNotEmpty &&
@@ -255,9 +264,15 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
         !_messages.last.isError) {
       _messages.removeLast();
     }
-    final errorMessage = _isConnectionError(error)
-        ? 'Conexión perdida. Revisa tu conexión e inténtalo de nuevo.'
-        : 'No se pudo completar la solicitud. Inténtalo de nuevo.';
+    final errorMessage = switch (failureCategory) {
+      'app_check' =>
+        'No se pudo validar la app para usar MecxiBot. Verifica la configuración de App Check y vuelve a intentarlo.',
+      'connection' =>
+        'Conexión perdida. Revisa tu conexión e inténtalo de nuevo.',
+      'quota' =>
+        'Se alcanzó el límite de solicitudes de MecxiBot. Inténtalo más tarde.',
+      _ => 'No se pudo completar la solicitud. Inténtalo de nuevo.',
+    };
     setState(() {
       _messages.add(
         _ChatMessage(
@@ -272,9 +287,14 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
     });
   }
 
-  bool _isConnectionError(Object error) {
+  String _requestFailureCategory(Object error) {
     final message = error.toString().toLowerCase();
-    return message.contains('socketexception') ||
+    if (message.contains('app attestation failed') ||
+        message.contains('firebase_app_check') ||
+        message.contains('app check')) {
+      return 'app_check';
+    }
+    if (message.contains('socketexception') ||
         message.contains('clientexception') ||
         message.contains('connection abort') ||
         message.contains('connection reset') ||
@@ -286,7 +306,16 @@ class _AsistenteIAViewState extends State<AsistenteIAView> {
         message.contains('handshakeexception') ||
         message.contains('timed out') ||
         message.contains('timeout') ||
-        message.contains('unavailable');
+        message.contains('unavailable')) {
+      return 'connection';
+    }
+    if (message.contains('quota') ||
+        message.contains('resource_exhausted') ||
+        message.contains('429') ||
+        message.contains('rate limit')) {
+      return 'quota';
+    }
+    return 'other';
   }
 
   void _showMessage(String message) {
