@@ -79,6 +79,21 @@ class _NotificacionesViewState extends State<NotificacionesView> {
     }
   }
 
+  // --- FUNCIÓN AUXILIAR SEGURA PARA EXTRAER TIMESTAMP ---
+  Timestamp? _obtenerTimestamp(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    final rawFecha = data['fecha'];
+    if (rawFecha is Timestamp) {
+      return rawFecha;
+    } else if (rawFecha is String) {
+      final parsedDate = DateTime.tryParse(rawFecha);
+      if (parsedDate != null) {
+        return Timestamp.fromDate(parsedDate);
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     const Color primaryDark = Color(0xFF002244);
@@ -173,10 +188,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
 
                                 final docs = snapshot.data!.docs;
 
-                                // Ordenamiento por fecha descendente
+                                // Ordenamiento por fecha descendente de forma segura
                                 docs.sort((a, b) {
-                                  final aFecha = (a.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
-                                  final bFecha = (b.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
+                                  final aFecha = _obtenerTimestamp(a);
+                                  final bFecha = _obtenerTimestamp(b);
                                   if (aFecha == null || bFecha == null) return 0;
                                   return bFecha.compareTo(aFecha);
                                 });
@@ -204,10 +219,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                 final List<QueryDocumentSnapshot> notifAnteriores = [];
 
                                 for (var doc in docsFiltrados) {
-                                  final data = doc.data() as Map<String, dynamic>;
-                                  final fechaRaw = data['fecha'];
-                                  if (fechaRaw is Timestamp) {
-                                    final dt = fechaRaw.toDate();
+                                  final dtTimestamp = _obtenerTimestamp(doc);
+                                  
+                                  if (dtTimestamp != null) {
+                                    final dt = dtTimestamp.toDate();
                                     final diffDias = hoy.difference(dt).inDays;
 
                                     if (dt.day == hoy.day && dt.month == hoy.month && dt.year == hoy.year) {
@@ -265,6 +280,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
   Widget _renderNotificationCard(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final config = _getConfigTipo(data['tipo']?.toString() ?? '');
+    final timestampCard = _obtenerTimestamp(doc);
 
     return GestureDetector(
       onTap: () {
@@ -277,7 +293,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
         iconColor: config['color'],
         title: data['titulo'] ?? 'Notificación',
         description: data['descripcion'] ?? '',
-        time: _formatearHora(data['fecha'] as Timestamp?),
+        time: _formatearHora(timestampCard),
         tag: data['tag'] ?? 'General',
         tagColor: config['tagColor'],
         isUnread: !(data['leido'] ?? true),
@@ -290,7 +306,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
     final List<String> categorias = ['Todas', 'Órdenes', 'Perfil'];
 
     return Container(
-      height: 60, // 👈 Altura incrementada para asegurar el área táctil requerida
+      height: 60,
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -311,10 +327,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
 
   Widget _buildFilterChip(String title, bool isSelected, Color accentBlue) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48), // 👈 Asegura mínimo 48dp de altura táctil
+      constraints: const BoxConstraints(minHeight: 48),
       child: Container(
         margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // 👈 Padding vertical ampliado
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: isSelected ? accentBlue : Colors.white,
           borderRadius: BorderRadius.circular(16),
