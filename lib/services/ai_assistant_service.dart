@@ -72,8 +72,8 @@ class AiAssistantService {
     _chat = _model.startChat();
   }
 
-  static const String _primaryModelName = 'gemini-3.8-flash';
-  static const String _fallbackModelName = 'gemini-3.5-flash';
+  static const String _primaryModelName = 'gemini-3.5-flash-lite';
+  static const String _fallbackModelName = 'gemini-3.8-flash';
 
   static final AiAssistantService _instance = AiAssistantService._internal();
 
@@ -197,30 +197,49 @@ class AiAssistantService {
         }
         yield part;
       }
-    } on FirebaseAIException catch (error) {
+    } on Exception catch (error) {
       if (kDebugMode) {
         debugPrint(
           '[MecxiBot] Falló tras ${stopwatch.elapsedMilliseconds} ms '
           '(modelo=$_activeModelName).',
         );
       }
-      if (_activeModelName != _primaryModelName ||
-          !_isQuotaOrRateLimit(error)) {
+      if (!_isQuotaOrRateLimit(error)) {
         rethrow;
       }
+      final alternateModelName = _activeModelName == _primaryModelName
+          ? _fallbackModelName
+          : _primaryModelName;
       if (kDebugMode) {
         debugPrint(
           '[MecxiBot] Cuota agotada en modelo=$_activeModelName; '
-          'se intentará modelo=$_fallbackModelName.',
+          'se intentará modelo=$alternateModelName.',
         );
       }
-      _activateFallbackModel(historyBeforeMessage);
-      await for (final part in _streamCurrentModel(
-        userMessage,
-        historyBeforeMessage,
-        isFallback: true,
-      )) {
-        yield part;
+      _activateFallbackModel(alternateModelName, historyBeforeMessage);
+      if (kDebugMode) {
+        debugPrint(
+          '[MecxiBot] Reenviando la misma solicitud con '
+          'modelo=$_activeModelName.',
+        );
+      }
+      try {
+        await for (final part in _streamCurrentModel(
+          userMessage,
+          historyBeforeMessage,
+          isFallback: true,
+        )) {
+          yield part;
+        }
+      } on Exception catch (fallbackError) {
+        if (kDebugMode) {
+          debugPrint(
+            '[MecxiBot] Falló el modelo alternativo=$_activeModelName '
+            'tras ${stopwatch.elapsedMilliseconds} ms: '
+            '$fallbackError',
+          );
+        }
+        rethrow;
       }
     }
   }
@@ -419,8 +438,11 @@ class AiAssistantService {
     }
   }
 
-  bool _isQuotaOrRateLimit(FirebaseAIException error) {
-    final message = error.message.toLowerCase();
+  bool _isQuotaOrRateLimit(Exception error) {
+    final errorMessage = error is FirebaseAIException
+        ? error.message
+        : error.toString();
+    final message = errorMessage.toLowerCase();
     return message.contains('quota') ||
         message.contains('resource_exhausted') ||
         message.contains('429') ||
@@ -428,9 +450,9 @@ class AiAssistantService {
         message.contains('too many requests');
   }
 
-  void _activateFallbackModel(List<Content> history) {
-    _activeModelName = _fallbackModelName;
-    _model = _createModel(_fallbackModelName);
+  void _activateFallbackModel(String modelName, List<Content> history) {
+    _activeModelName = modelName;
+    _model = _createModel(modelName);
     _chat = _model.startChat(history: List<Content>.of(history));
   }
 
