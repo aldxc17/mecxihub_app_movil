@@ -155,7 +155,14 @@ class AiAssistantService {
       return;
     }
 
+    final stopwatch = Stopwatch()..start();
     final workshopContext = await _contextService.getContextForMessage(message);
+    if (kDebugMode) {
+      debugPrint(
+        '[MecxiBot] Contexto de Firestore listo en '
+        '${stopwatch.elapsedMilliseconds} ms.',
+      );
+    }
     final prompt = workshopContext == null
         ? message
         : '$message\n\n'
@@ -175,14 +182,28 @@ class AiAssistantService {
     if (kDebugMode) {
       debugPrint('[MecxiBot] Enviando solicitud con modelo=$_activeModelName.');
     }
+    var firstPartLogged = false;
     try {
       await for (final part in _streamCurrentModel(
         userMessage,
         historyBeforeMessage,
       )) {
+        if (kDebugMode && !firstPartLogged) {
+          firstPartLogged = true;
+          debugPrint(
+            '[MecxiBot] Primera respuesta en ${stopwatch.elapsedMilliseconds} ms '
+            '(modelo=$_activeModelName).',
+          );
+        }
         yield part;
       }
     } on FirebaseAIException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MecxiBot] Falló tras ${stopwatch.elapsedMilliseconds} ms '
+          '(modelo=$_activeModelName).',
+        );
+      }
       if (_activeModelName != _primaryModelName ||
           !_isQuotaOrRateLimit(error)) {
         rethrow;
@@ -209,6 +230,14 @@ class AiAssistantService {
     List<AiChatAttachment> attachments,
     List<Content> history,
   ) {
+    final markupOrScriptPattern = RegExp(
+      r'<\s*/?\s*(script|iframe|img|svg|object|embed|style|link|body|form|input|meta)\b|javascript\s*:|\bon(error|load|click|mouseover|focus)\s*=|\b(alert|eval|prompt|confirm)\s*\(|document\.(cookie|write|location)|\bwindow\.location|(union\s+select|drop\s+table|or\s+1\s*=\s*1)',
+      caseSensitive: false,
+    );
+    if (markupOrScriptPattern.hasMatch(message)) {
+      return true;
+    }
+
     final normalizedMessage = _normalizeForScope(message);
     final securityOrOverridePatterns = [
       RegExp(
