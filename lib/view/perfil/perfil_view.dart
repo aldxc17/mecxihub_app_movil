@@ -1266,8 +1266,8 @@ class PerfilView extends StatelessWidget {
                                     _buildEquipoSubcollectionCard(context, targetTallerId, accentBlue, primaryDark),
                                     const SizedBox(height: 14),
 
-                                    _buildPlanCard(tallerData, accentBlue),
-                                    const SizedBox(height: 14),
+                                    // _buildPlanCard(tallerData, accentBlue),
+                                    // const SizedBox(height: 14),
                                   ],
                                 ),
                               );

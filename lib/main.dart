@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:mecxihub_app_movil/services/connectivity_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mecxihub_app_movil/view/auth/login_view.dart';
 import 'package:mecxihub_app_movil/view/dashboard/dashboard_view.dart';
@@ -53,7 +54,7 @@ void main() async {
 
   // 3. Inicializar el servicio de Notificaciones (Push y Locales)
   await NotificationService.initialize(defaultTallerId: savedTallerId);
-
+  ConnectivityService().initialize();
   runApp(const MyApp());
 }
 
@@ -98,6 +99,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: ConnectivityService.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: false),
       home: FutureBuilder<Widget>(
