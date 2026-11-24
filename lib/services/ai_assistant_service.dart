@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,12 +85,8 @@ class AiAssistantService {
   final AiWorkshopContextService _contextService = AiWorkshopContextService();
 
   GenerativeModel _createModel(String modelName) {
-    return FirebaseAI.googleAI(
-      app: Firebase.app(FirebaseAiOptions.appName),
-      appCheck: FirebaseAppCheck.instanceFor(
-        app: Firebase.app(FirebaseAiOptions.appName),
-      ),
-    ).generativeModel(
+    final aiApp = Firebase.app(FirebaseAiOptions.appName);
+    return FirebaseAI.googleAI(app: aiApp).generativeModel(
       model: modelName,
       tools: [_orderActionTool],
       systemInstruction: Content.text(

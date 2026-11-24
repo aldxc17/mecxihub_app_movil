@@ -70,11 +70,13 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
           setState(() {
             _infoTaller = {
               'nombre': data['nombre'] ?? data['nombre_taller'] ?? 'La esquina',
-              'direccion': data['direccion'] ?? data['ubicacion'] ?? 'Taller Automotriz',
+              'direccion':
+                  data['direccion'] ?? data['ubicacion'] ?? 'Taller Automotriz',
               'telefono': data['telefono'] ?? '9192063705',
               'correo': data['email'] ?? data['correo'] ?? 'admin@taller.com',
               // 🛑 PRIORIDAD A logo_url COMO LO GUARDA TU TALLER
-              'logo': data['logo_url'] ?? data['foto_url'] ?? data['logo'] ?? '',
+              'logo':
+                  data['logo_url'] ?? data['foto_url'] ?? data['logo'] ?? '',
             };
             _isLoadingTaller = false;
           });
@@ -97,7 +99,12 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
         return pw.ClipRRect(
           horizontalRadius: 6,
           verticalRadius: 6,
-          child: pw.Image(pw.MemoryImage(bytes), width: 45, height: 45, fit: pw.BoxFit.cover),
+          child: pw.Image(
+            pw.MemoryImage(bytes),
+            width: 45,
+            height: 45,
+            fit: pw.BoxFit.cover,
+          ),
         );
       } else if (logoStr.startsWith('http')) {
         // 🛑 Descarga los bytes físicos para que el archivo PDF compartido no pierda la imagen
@@ -105,7 +112,12 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
         return pw.ClipRRect(
           horizontalRadius: 6,
           verticalRadius: 6,
-          child: pw.Image(netImage, width: 45, height: 45, fit: pw.BoxFit.cover),
+          child: pw.Image(
+            netImage,
+            width: 45,
+            height: 45,
+            fit: pw.BoxFit.cover,
+          ),
         );
       }
       return pw.Container(width: 45, height: 45, color: PdfColors.grey200);
@@ -148,8 +160,18 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     if (fechaFirestore != null && fechaFirestore is Timestamp) {
       final DateTime dt = fechaFirestore.toDate();
       final List<String> meses = [
-        'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-        'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+        'ene',
+        'feb',
+        'mar',
+        'abr',
+        'may',
+        'jun',
+        'jul',
+        'ago',
+        'sep',
+        'oct',
+        'nov',
+        'dic',
       ];
       final String mes = meses[dt.month - 1];
       final int hora = dt.hour > 12
@@ -165,24 +187,35 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
   // 📄 GENERAR PDF CON DISEÑO ESTILO "LA ESQUINA"
   Future<pw.Document> _generarPdf() async {
     final pdf = pw.Document();
-    
+
     final folio = widget.datosOrden['folio']?.toString() ?? widget.docId;
-    final cliente = widget.datosOrden['cliente_nombre']?.toString() ?? 'Cliente sin nombre';
-    final telefonoCliente = widget.datosOrden['cliente_telefono']?.toString() ?? 'No registrado';
+    final cliente =
+        widget.datosOrden['cliente_nombre']?.toString() ?? 'Cliente sin nombre';
+    final telefonoCliente =
+        widget.datosOrden['cliente_telefono']?.toString() ?? 'No registrado';
     final estado = widget.datosOrden['estado']?.toString() ?? 'Pendiente';
-    final fechaTexto = _obtenerFechaTexto(widget.datosOrden['fecha_orden'], widget.datosOrden['dateStr']);
-    final creadoPor = widget.datosOrden['creado_por']?.toString() ?? 'Administrador';
-    final prioridad = widget.datosOrden['prioridad_general']?.toString() ?? 'Media';
-    
-    final vehiculo = widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {};
+    final fechaTexto = _obtenerFechaTexto(
+      widget.datosOrden['fecha_orden'],
+      widget.datosOrden['dateStr'],
+    );
+    final creadoPor =
+        widget.datosOrden['creado_por']?.toString() ?? 'Administrador';
+    final prioridad =
+        widget.datosOrden['prioridad_general']?.toString() ?? 'Media';
+
+    final vehiculo =
+        widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {};
     final marca = vehiculo['marca'] ?? '';
     final modelo = vehiculo['modelo'] ?? '';
     final anio = vehiculo['anio'] ?? '';
     final placas = vehiculo['placas'] ?? 'S/P';
 
-    final fallas = widget.datosOrden['fallas_multiples'] as List<dynamic>? ?? [];
-    final presupuesto = widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {};
-    final costoEstimado = (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
+    final fallas =
+        widget.datosOrden['fallas_multiples'] as List<dynamic>? ?? [];
+    final presupuesto =
+        widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {};
+    final costoEstimado =
+        (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
     final anticipo = (presupuesto['anticipo'] as num?)?.toDouble() ?? 0.0;
     final precioFinal = costoEstimado;
 
@@ -202,7 +235,8 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     const lightBg = PdfColor.fromInt(0xFFF4F6F9);
 
     final now = DateTime.now();
-    final fechaActualStr = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final fechaActualStr =
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     pdf.addPage(
       pw.Page(
@@ -229,11 +263,36 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
-                              pw.Text(nombreTaller, style: pw.TextStyle(color: primaryColor, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                              pw.Text(
+                                nombreTaller,
+                                style: pw.TextStyle(
+                                  color: primaryColor,
+                                  fontSize: 18,
+                                  fontWeight: pw.FontWeight.bold,
+                                ),
+                              ),
                               pw.SizedBox(height: 4),
-                              pw.Text('Dirección: $direccionTaller', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-                              pw.Text('Teléfono: $telefonoTaller', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-                              pw.Text('Correo: $correoTaller', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+                              pw.Text(
+                                'Dirección: $direccionTaller',
+                                style: const pw.TextStyle(
+                                  fontSize: 8.5,
+                                  color: PdfColors.grey700,
+                                ),
+                              ),
+                              pw.Text(
+                                'Teléfono: $telefonoTaller',
+                                style: const pw.TextStyle(
+                                  fontSize: 8.5,
+                                  color: PdfColors.grey700,
+                                ),
+                              ),
+                              pw.Text(
+                                'Correo: $correoTaller',
+                                style: const pw.TextStyle(
+                                  fontSize: 8.5,
+                                  color: PdfColors.grey700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -243,7 +302,10 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   pw.SizedBox(width: 10),
                   pw.Container(
                     width: 175,
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: pw.BoxDecoration(
                       border: pw.Border.all(color: PdfColors.grey400, width: 1),
                       borderRadius: pw.BorderRadius.circular(6),
@@ -251,14 +313,46 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.center,
                       children: [
-                        pw.Text('ORDEN DE TRABAJO', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                        pw.Text(
+                          'ORDEN DE TRABAJO',
+                          style: pw.TextStyle(
+                            fontSize: 9,
+                            fontWeight: pw.FontWeight.bold,
+                            color: primaryColor,
+                          ),
+                        ),
                         pw.SizedBox(height: 3),
-                        pw.Text(folio, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                        pw.Text(
+                          folio,
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
                         pw.SizedBox(height: 3),
-                        pw.Text(fechaTexto, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                        pw.Text(
+                          fechaTexto,
+                          style: const pw.TextStyle(
+                            fontSize: 8,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
                         pw.Divider(color: PdfColors.grey300, height: 6),
-                        pw.Text('Creado por: $creadoPor', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
-                        pw.Text('Prioridad: $prioridad', style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                        pw.Text(
+                          'Creado por: $creadoPor',
+                          style: const pw.TextStyle(
+                            fontSize: 7.5,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                        pw.Text(
+                          'Prioridad: $prioridad',
+                          style: pw.TextStyle(
+                            fontSize: 7.5,
+                            fontWeight: pw.FontWeight.bold,
+                            color: primaryColor,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -282,19 +376,60 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('DATOS DEL CLIENTE', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                          pw.Text(
+                            'DATOS DEL CLIENTE',
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              fontWeight: pw.FontWeight.bold,
+                              color: primaryColor,
+                            ),
+                          ),
                           pw.Divider(color: PdfColors.grey200, height: 8),
                           pw.Row(
                             children: [
-                              pw.SizedBox(width: 50, child: pw.Text('Nombre:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))),
-                              pw.Expanded(child: pw.Text(cliente, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                              pw.SizedBox(
+                                width: 50,
+                                child: pw.Text(
+                                  'Nombre:',
+                                  style: const pw.TextStyle(
+                                    fontSize: 8.5,
+                                    color: PdfColors.grey600,
+                                  ),
+                                ),
+                              ),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  cliente,
+                                  style: pw.TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                           pw.SizedBox(height: 3),
                           pw.Row(
                             children: [
-                              pw.SizedBox(width: 50, child: pw.Text('Teléfono:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))),
-                              pw.Expanded(child: pw.Text(telefonoCliente, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                              pw.SizedBox(
+                                width: 50,
+                                child: pw.Text(
+                                  'Teléfono:',
+                                  style: const pw.TextStyle(
+                                    fontSize: 8.5,
+                                    color: PdfColors.grey600,
+                                  ),
+                                ),
+                              ),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  telefonoCliente,
+                                  style: pw.TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -312,19 +447,60 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('DATOS DEL VEHÍCULO', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                          pw.Text(
+                            'DATOS DEL VEHÍCULO',
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              fontWeight: pw.FontWeight.bold,
+                              color: primaryColor,
+                            ),
+                          ),
                           pw.Divider(color: PdfColors.grey200, height: 8),
                           pw.Row(
                             children: [
-                              pw.SizedBox(width: 50, child: pw.Text('Vehículo:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))),
-                              pw.Expanded(child: pw.Text('$marca $modelo $anio'.trim(), style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                              pw.SizedBox(
+                                width: 50,
+                                child: pw.Text(
+                                  'Vehículo:',
+                                  style: const pw.TextStyle(
+                                    fontSize: 8.5,
+                                    color: PdfColors.grey600,
+                                  ),
+                                ),
+                              ),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  '$marca $modelo $anio'.trim(),
+                                  style: pw.TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                           pw.SizedBox(height: 3),
                           pw.Row(
                             children: [
-                              pw.SizedBox(width: 50, child: pw.Text('Placas:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600))),
-                              pw.Expanded(child: pw.Text(placas, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                              pw.SizedBox(
+                                width: 50,
+                                child: pw.Text(
+                                  'Placas:',
+                                  style: const pw.TextStyle(
+                                    fontSize: 8.5,
+                                    color: PdfColors.grey600,
+                                  ),
+                                ),
+                              ),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  placas,
+                                  style: pw.TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -336,12 +512,22 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
               pw.SizedBox(height: 14),
 
               // 🛠️ FALLAS Y SERVICIOS TÍTULO
-              pw.Text('FALLAS Y SERVICIOS', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+              pw.Text(
+                'FALLAS Y SERVICIOS',
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: primaryColor,
+                ),
+              ),
               pw.SizedBox(height: 6),
 
               // 📊 TABLA DE SERVICIOS
               pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.4),
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey300,
+                  width: 0.4,
+                ),
                 columnWidths: {
                   0: const pw.FixedColumnWidth(28),
                   1: const pw.FlexColumnWidth(2),
@@ -352,15 +538,49 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   pw.TableRow(
                     decoration: const pw.BoxDecoration(color: primaryColor),
                     children: [
-                      pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('#', style: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
-                      pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('CATEGORÍA', style: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
-                      pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('DESCRIPCIÓN', style: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold))),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Text(
+                          '#',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontSize: 8.5,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Text(
+                          'CATEGORÍA',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontSize: 8.5,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Text(
+                          'DESCRIPCIÓN',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontSize: 8.5,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ),
                       pw.Padding(
                         padding: const pw.EdgeInsets.all(6),
                         child: pw.Text(
                           'PRECIO',
                           textAlign: pw.TextAlign.right,
-                          style: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontSize: 8.5,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],
@@ -368,10 +588,35 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   if (fallas.isEmpty)
                     pw.TableRow(
                       children: [
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('1', style: const pw.TextStyle(fontSize: 8.5))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('General', style: const pw.TextStyle(fontSize: 8.5))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('Sin especificar', style: const pw.TextStyle(fontSize: 8.5))),
-                        pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('\$0.00', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 8.5))),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Text(
+                            '1',
+                            style: const pw.TextStyle(fontSize: 8.5),
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Text(
+                            'General',
+                            style: const pw.TextStyle(fontSize: 8.5),
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Text(
+                            'Sin especificar',
+                            style: const pw.TextStyle(fontSize: 8.5),
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.all(6),
+                          child: pw.Text(
+                            '\$0.00',
+                            textAlign: pw.TextAlign.right,
+                            style: const pw.TextStyle(fontSize: 8.5),
+                          ),
+                        ),
                       ],
                     )
                   else
@@ -382,11 +627,31 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       final desc = f['descripcion']?.toString() ?? '-';
                       final price = (f['precio'] as num?)?.toDouble() ?? 0.0;
                       return pw.TableRow(
-                        decoration: pw.BoxDecoration(color: idx.isEven ? lightBg : PdfColors.white),
+                        decoration: pw.BoxDecoration(
+                          color: idx.isEven ? lightBg : PdfColors.white,
+                        ),
                         children: [
-                          pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text('$idx', style: const pw.TextStyle(fontSize: 8.5))),
-                          pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text(cat, style: const pw.TextStyle(fontSize: 8.5))),
-                          pw.Padding(padding: const pw.EdgeInsets.all(6), child: pw.Text(desc, style: const pw.TextStyle(fontSize: 8.5))),
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Text(
+                              '$idx',
+                              style: const pw.TextStyle(fontSize: 8.5),
+                            ),
+                          ),
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Text(
+                              cat,
+                              style: const pw.TextStyle(fontSize: 8.5),
+                            ),
+                          ),
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(6),
+                            child: pw.Text(
+                              desc,
+                              style: const pw.TextStyle(fontSize: 8.5),
+                            ),
+                          ),
                           pw.Padding(
                             padding: const pw.EdgeInsets.all(6),
                             child: pw.Text(
@@ -413,30 +678,66 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Costo estimado:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-                            pw.Text('\$${costoEstimado.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8.5)),
+                            pw.Text(
+                              'Costo estimado:',
+                              style: const pw.TextStyle(
+                                fontSize: 8.5,
+                                color: PdfColors.grey700,
+                              ),
+                            ),
+                            pw.Text(
+                              '\$${costoEstimado.toStringAsFixed(2)}',
+                              style: const pw.TextStyle(fontSize: 8.5),
+                            ),
                           ],
                         ),
                         pw.SizedBox(height: 3),
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Anticipo:', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-                            pw.Text('\$${anticipo.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8.5)),
+                            pw.Text(
+                              'Anticipo:',
+                              style: const pw.TextStyle(
+                                fontSize: 8.5,
+                                color: PdfColors.grey700,
+                              ),
+                            ),
+                            pw.Text(
+                              '\$${anticipo.toStringAsFixed(2)}',
+                              style: const pw.TextStyle(fontSize: 8.5),
+                            ),
                           ],
                         ),
                         pw.Divider(color: PdfColors.grey300, height: 6),
                         pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
                           decoration: pw.BoxDecoration(
                             color: const PdfColor.fromInt(0xFFE8EEF5),
                             borderRadius: pw.BorderRadius.circular(3),
                           ),
                           child: pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                                pw.MainAxisAlignment.spaceBetween,
                             children: [
-                              pw.Text('PRECIO FINAL:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: primaryColor)),
-                              pw.Text('\$${precioFinal.toStringAsFixed(2)}', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                              pw.Text(
+                                'PRECIO FINAL:',
+                                style: pw.TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: primaryColor,
+                                ),
+                              ),
+                              pw.Text(
+                                '\$${precioFinal.toStringAsFixed(2)}',
+                                style: pw.TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: primaryColor,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -454,17 +755,39 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   pw.Expanded(
                     child: pw.Container(
                       padding: const pw.EdgeInsets.all(10),
-                      decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey300), borderRadius: pw.BorderRadius.circular(6)),
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey300),
+                        borderRadius: pw.BorderRadius.circular(6),
+                      ),
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('FECHA DE ORDEN / ENTREGA', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                          pw.Text(
+                            'FECHA DE ORDEN / ENTREGA',
+                            style: pw.TextStyle(
+                              fontSize: 8,
+                              fontWeight: pw.FontWeight.bold,
+                              color: primaryColor,
+                            ),
+                          ),
                           pw.Divider(color: PdfColors.grey200, height: 6),
                           pw.Center(
                             child: pw.Column(
                               children: [
-                                pw.Text(fechaTexto, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-                                pw.Text('Generado el $fechaActualStr', style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey600)),
+                                pw.Text(
+                                  fechaTexto,
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                                pw.Text(
+                                  'Generado el $fechaActualStr',
+                                  style: const pw.TextStyle(
+                                    fontSize: 6.5,
+                                    color: PdfColors.grey600,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -476,16 +799,35 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                   pw.Expanded(
                     child: pw.Container(
                       padding: const pw.EdgeInsets.all(10),
-                      decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey300), borderRadius: pw.BorderRadius.circular(6)),
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey300),
+                        borderRadius: pw.BorderRadius.circular(6),
+                      ),
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('ESTADO ACTUAL', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                          pw.Text(
+                            'ESTADO ACTUAL',
+                            style: pw.TextStyle(
+                              fontSize: 8,
+                              fontWeight: pw.FontWeight.bold,
+                              color: primaryColor,
+                            ),
+                          ),
                           pw.Divider(color: PdfColors.grey200, height: 6),
                           pw.Center(
                             child: pw.Padding(
-                              padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                              child: pw.Text(estado, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                              padding: const pw.EdgeInsets.symmetric(
+                                vertical: 3,
+                              ),
+                              child: pw.Text(
+                                estado,
+                                style: pw.TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: primaryColor,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -500,10 +842,16 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
               pw.Container(
                 width: double.infinity,
                 padding: const pw.EdgeInsets.all(8),
-                decoration: pw.BoxDecoration(color: lightBg, borderRadius: pw.BorderRadius.circular(4)),
+                decoration: pw.BoxDecoration(
+                  color: lightBg,
+                  borderRadius: pw.BorderRadius.circular(4),
+                ),
                 child: pw.Text(
                   'Términos y condiciones: El taller no se hace responsable por objetos de valor dejados dentro del vehículo. El presupuesto puede variar si se encuentran fallas adicionales no contempladas en el diagnóstico inicial. El cliente autoriza la realización de los trabajos descritos en esta orden.',
-                  style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700),
+                  style: const pw.TextStyle(
+                    fontSize: 6.5,
+                    color: PdfColors.grey700,
+                  ),
                 ),
               ),
               pw.Spacer(),
@@ -514,14 +862,32 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                 children: [
                   pw.Column(
                     children: [
-                      pw.Container(width: 150, child: pw.Divider(color: PdfColors.black, thickness: 0.5)),
-                      pw.Text('Firma del Cliente', style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.Container(
+                        width: 150,
+                        child: pw.Divider(
+                          color: PdfColors.black,
+                          thickness: 0.5,
+                        ),
+                      ),
+                      pw.Text(
+                        'Firma del Cliente',
+                        style: const pw.TextStyle(fontSize: 7.5),
+                      ),
                     ],
                   ),
                   pw.Column(
                     children: [
-                      pw.Container(width: 150, child: pw.Divider(color: PdfColors.black, thickness: 0.5)),
-                      pw.Text('Firma del Taller', style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.Container(
+                        width: 150,
+                        child: pw.Divider(
+                          color: PdfColors.black,
+                          thickness: 0.5,
+                        ),
+                      ),
+                      pw.Text(
+                        'Firma del Taller',
+                        style: const pw.TextStyle(fontSize: 7.5),
+                      ),
                     ],
                   ),
                 ],
@@ -530,7 +896,13 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
 
               // 📌 FOOTER
               pw.Center(
-                child: pw.Text('Documento generado por MecxiHub - $fechaActualStr', style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey500)),
+                child: pw.Text(
+                  'Documento generado por MecxiHub - $fechaActualStr',
+                  style: const pw.TextStyle(
+                    fontSize: 6.5,
+                    color: PdfColors.grey500,
+                  ),
+                ),
               ),
             ],
           );
@@ -558,7 +930,9 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al generar PDF: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al generar PDF: $e')));
       }
     }
   }
@@ -570,27 +944,39 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
     const Color lightBg = Color(0xFFF4F6F9);
 
     final folio = widget.datosOrden['folio']?.toString() ?? widget.docId;
-    final cliente = widget.datosOrden['cliente_nombre']?.toString() ?? 'Cliente sin nombre';
-    final telefonoCliente = widget.datosOrden['cliente_telefono']?.toString() ?? 'No registrado';
+    final cliente =
+        widget.datosOrden['cliente_nombre']?.toString() ?? 'Cliente sin nombre';
+    final telefonoCliente =
+        widget.datosOrden['cliente_telefono']?.toString() ?? 'No registrado';
     final estado = widget.datosOrden['estado']?.toString() ?? 'Pendiente';
-    final fechaTexto = _obtenerFechaTexto(widget.datosOrden['fecha_orden'], widget.datosOrden['dateStr']);
-    final creadoPor = widget.datosOrden['creado_por']?.toString() ?? 'Administrador';
-    final prioridad = widget.datosOrden['prioridad_general']?.toString() ?? 'Media';
-    
-    final vehiculo = widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {};
+    final fechaTexto = _obtenerFechaTexto(
+      widget.datosOrden['fecha_orden'],
+      widget.datosOrden['dateStr'],
+    );
+    final creadoPor =
+        widget.datosOrden['creado_por']?.toString() ?? 'Administrador';
+    final prioridad =
+        widget.datosOrden['prioridad_general']?.toString() ?? 'Media';
+
+    final vehiculo =
+        widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {};
     final marca = vehiculo['marca'] ?? '';
     final modelo = vehiculo['modelo'] ?? '';
     final anio = vehiculo['anio'] ?? '';
     final placas = vehiculo['placas'] ?? 'S/P';
 
-    final fallas = widget.datosOrden['fallas_multiples'] as List<dynamic>? ?? [];
-    final presupuesto = widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {};
-    final costoEstimado = (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
+    final fallas =
+        widget.datosOrden['fallas_multiples'] as List<dynamic>? ?? [];
+    final presupuesto =
+        widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {};
+    final costoEstimado =
+        (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
     final anticipo = (presupuesto['anticipo'] as num?)?.toDouble() ?? 0.0;
     final precioFinal = costoEstimado;
 
     final now = DateTime.now();
-    final fechaActualStr = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final fechaActualStr =
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     final nombreTaller = _infoTaller['nombre'] ?? 'La esquina';
     final direccionTaller = _infoTaller['direccion'] ?? 'Taller Automotriz';
@@ -603,7 +989,14 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
       appBar: AppBar(
         backgroundColor: primaryDark,
         elevation: 0,
-        title: Text('Reporte #$folio', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Reporte #$folio',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
@@ -651,27 +1044,40 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                                 ],
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         nombreTaller,
-                                        style: TextStyle(color: primaryDark, fontSize: 18, fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          color: primaryDark,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 4),
                                       Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           const Padding(
                                             padding: EdgeInsets.only(top: 2),
-                                            child: Icon(Icons.location_on_outlined, size: 12, color: Colors.grey),
+                                            child: Icon(
+                                              Icons.location_on_outlined,
+                                              size: 12,
+                                              color: Colors.grey,
+                                            ),
                                           ),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
                                               direccionTaller,
-                                              style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.grey,
+                                              ),
                                               softWrap: true,
                                             ),
                                           ),
@@ -680,12 +1086,19 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                                       const SizedBox(height: 2),
                                       Row(
                                         children: [
-                                          const Icon(Icons.phone_outlined, size: 12, color: Colors.grey),
+                                          const Icon(
+                                            Icons.phone_outlined,
+                                            size: 12,
+                                            color: Colors.grey,
+                                          ),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
                                               telefonoTaller,
-                                              style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.grey,
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -695,12 +1108,19 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                                       const SizedBox(height: 2),
                                       Row(
                                         children: [
-                                          const Icon(Icons.email_outlined, size: 12, color: Colors.grey),
+                                          const Icon(
+                                            Icons.email_outlined,
+                                            size: 12,
+                                            color: Colors.grey,
+                                          ),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
                                               correoTaller,
-                                              style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.grey,
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -716,22 +1136,67 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                           const SizedBox(width: 8),
                           Container(
                             width: 145,
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade400, width: 1),
+                              border: Border.all(
+                                color: Colors.grey.shade400,
+                                width: 1,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                const Text('ORDEN DE TRABAJO', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: primaryDark)),
+                                const Text(
+                                  'ORDEN DE TRABAJO',
+                                  style: TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryDark,
+                                  ),
+                                ),
                                 const SizedBox(height: 2),
-                                Text(folio, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(
+                                  folio,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 const SizedBox(height: 2),
-                                Text(fechaTexto, textAlign: TextAlign.center, style: const TextStyle(fontSize: 8, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text(
+                                  fechaTexto,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 8,
+                                    color: Colors.grey,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 const Divider(height: 6),
-                                Text('Creado: $creadoPor', style: const TextStyle(fontSize: 7.5, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                Text('Prioridad: $prioridad', style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: primaryDark)),
+                                Text(
+                                  'Creado: $creadoPor',
+                                  style: const TextStyle(
+                                    fontSize: 7.5,
+                                    color: Colors.grey,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  'Prioridad: $prioridad',
+                                  style: const TextStyle(
+                                    fontSize: 7.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryDark,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -755,19 +1220,60 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('DATOS DEL CLIENTE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: primaryDark)),
+                                  const Text(
+                                    'DATOS DEL CLIENTE',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDark,
+                                    ),
+                                  ),
                                   const Divider(height: 8),
                                   Row(
                                     children: [
-                                      const SizedBox(width: 55, child: Text('Nombre:', style: TextStyle(fontSize: 10, color: Colors.grey))),
-                                      Expanded(child: Text(cliente, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                                      const SizedBox(
+                                        width: 55,
+                                        child: Text(
+                                          'Nombre:',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          cliente,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 3),
                                   Row(
                                     children: [
-                                      const SizedBox(width: 55, child: Text('Teléfono:', style: TextStyle(fontSize: 10, color: Colors.grey))),
-                                      Expanded(child: Text(telefonoCliente, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                                      const SizedBox(
+                                        width: 55,
+                                        child: Text(
+                                          'Teléfono:',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          telefonoCliente,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -785,19 +1291,60 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('DATOS DEL VEHÍCULO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: primaryDark)),
+                                  const Text(
+                                    'DATOS DEL VEHÍCULO',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDark,
+                                    ),
+                                  ),
                                   const Divider(height: 8),
                                   Row(
                                     children: [
-                                      const SizedBox(width: 55, child: Text('Vehículo:', style: TextStyle(fontSize: 10, color: Colors.grey))),
-                                      Expanded(child: Text('$marca $modelo $anio'.trim(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                                      const SizedBox(
+                                        width: 55,
+                                        child: Text(
+                                          'Vehículo:',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          '$marca $modelo $anio'.trim(),
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 3),
                                   Row(
                                     children: [
-                                      const SizedBox(width: 55, child: Text('Placas:', style: TextStyle(fontSize: 10, color: Colors.grey))),
-                                      Expanded(child: Text(placas, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                                      const SizedBox(
+                                        width: 55,
+                                        child: Text(
+                                          'Placas:',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          placas,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -809,12 +1356,22 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       const SizedBox(height: 14),
 
                       // 🛠️ FALLAS Y SERVICIOS TÍTULO
-                      const Text('FALLAS Y SERVICIOS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: primaryDark)),
+                      const Text(
+                        'FALLAS Y SERVICIOS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: primaryDark,
+                        ),
+                      ),
                       const SizedBox(height: 6),
 
                       // 📊 TABLA DE SERVICIOS
                       Table(
-                        border: TableBorder.all(color: Colors.grey.shade300, width: 0.5),
+                        border: TableBorder.all(
+                          color: Colors.grey.shade300,
+                          width: 0.5,
+                        ),
                         columnWidths: const {
                           0: FixedColumnWidth(30),
                           1: FlexColumnWidth(2),
@@ -825,22 +1382,85 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                           TableRow(
                             decoration: const BoxDecoration(color: primaryDark),
                             children: [
-                              const Padding(padding: EdgeInsets.all(6), child: Text('#', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))),
-                              const Padding(padding: EdgeInsets.all(6), child: Text('CATEGORÍA', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))),
-                              const Padding(padding: EdgeInsets.all(6), child: Text('DESCRIPCIÓN', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))),
+                              const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Text(
+                                  '#',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Text(
+                                  'CATEGORÍA',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Text(
+                                  'DESCRIPCIÓN',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                               Padding(
                                 padding: const EdgeInsets.all(6),
-                                child: Text('PRECIO', textAlign: TextAlign.right, style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                child: Text(
+                                  'PRECIO',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
                           if (fallas.isEmpty)
                             const TableRow(
                               children: [
-                                Padding(padding: EdgeInsets.all(6), child: Text('1', style: TextStyle(fontSize: 9))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('General', style: TextStyle(fontSize: 9))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('Sin especificar', style: TextStyle(fontSize: 9))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('\$0.00', textAlign: TextAlign.right, style: TextStyle(fontSize: 9))),
+                                Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Text(
+                                    '1',
+                                    style: TextStyle(fontSize: 9),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Text(
+                                    'General',
+                                    style: TextStyle(fontSize: 9),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Text(
+                                    'Sin especificar',
+                                    style: TextStyle(fontSize: 9),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Text(
+                                    '\$0.00',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(fontSize: 9),
+                                  ),
+                                ),
                               ],
                             )
                           else
@@ -849,16 +1469,41 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                               final f = entry.value as Map<String, dynamic>;
                               final cat = f['categoria']?.toString() ?? '-';
                               final desc = f['descripcion']?.toString() ?? '-';
-                              final price = (f['precio'] as num?)?.toDouble() ?? 0.0;
+                              final price =
+                                  (f['precio'] as num?)?.toDouble() ?? 0.0;
                               return TableRow(
-                                decoration: BoxDecoration(color: idx.isEven ? lightBg : Colors.white),
+                                decoration: BoxDecoration(
+                                  color: idx.isEven ? lightBg : Colors.white,
+                                ),
                                 children: [
-                                  Padding(padding: const EdgeInsets.all(6), child: Text('$idx', style: const TextStyle(fontSize: 9))),
-                                  Padding(padding: const EdgeInsets.all(6), child: Text(cat, style: const TextStyle(fontSize: 9))),
-                                  Padding(padding: const EdgeInsets.all(6), child: Text(desc, style: const TextStyle(fontSize: 9))),
                                   Padding(
                                     padding: const EdgeInsets.all(6),
-                                    child: Text('\$${price.toStringAsFixed(2)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 9)),
+                                    child: Text(
+                                      '$idx',
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Text(
+                                      cat,
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Text(
+                                      desc,
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Text(
+                                      '\$${price.toStringAsFixed(2)}',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
                                   ),
                                 ],
                               );
@@ -875,26 +1520,73 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                             width: 190,
                             child: Column(
                               children: [
-                                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                  const Text('Costo estimado:', style: TextStyle(fontSize: 9, color: Colors.grey)),
-                                  Text('\$${costoEstimado.toStringAsFixed(2)}', style: const TextStyle(fontSize: 9)),
-                                ]),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Costo estimado:',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                    Text(
+                                      '\$${costoEstimado.toStringAsFixed(2)}',
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
+                                  ],
+                                ),
                                 const SizedBox(height: 3),
-                                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                  const Text('Anticipo:', style: TextStyle(fontSize: 9, color: Colors.grey)),
-                                  Text('\$${anticipo.toStringAsFixed(2)}', style: const TextStyle(fontSize: 9)),
-                                ]),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Anticipo:',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                    Text(
+                                      '\$${anticipo.toStringAsFixed(2)}',
+                                      style: const TextStyle(fontSize: 9),
+                                    ),
+                                  ],
+                                ),
                                 const Divider(height: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFE8EEF5),
                                     borderRadius: BorderRadius.circular(3),
                                   ),
-                                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                    const Text('PRECIO FINAL:', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: primaryDark)),
-                                    Text('\$${precioFinal.toStringAsFixed(2)}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: primaryDark)),
-                                  ]),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'PRECIO FINAL:',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: primaryDark,
+                                        ),
+                                      ),
+                                      Text(
+                                        '\$${precioFinal.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: primaryDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -916,10 +1608,30 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                               ),
                               child: Column(
                                 children: [
-                                  const Text('FECHA DE ORDEN / ENTREGA', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: primaryDark)),
+                                  const Text(
+                                    'FECHA DE ORDEN / ENTREGA',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDark,
+                                    ),
+                                  ),
                                   const Divider(height: 6),
-                                  Text(fechaTexto, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
-                                  Text('Generado el $fechaActualStr', style: const TextStyle(fontSize: 7, color: Colors.grey)),
+                                  Text(
+                                    fechaTexto,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Generado el $fechaActualStr',
+                                    style: const TextStyle(
+                                      fontSize: 7,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -934,11 +1646,27 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                               ),
                               child: Column(
                                 children: [
-                                  const Text('ESTADO ACTUAL', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: primaryDark)),
+                                  const Text(
+                                    'ESTADO ACTUAL',
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDark,
+                                    ),
+                                  ),
                                   const Divider(height: 6),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 3),
-                                    child: Text(estado, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primaryDark)),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 3,
+                                    ),
+                                    child: Text(
+                                      estado,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryDark,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -952,7 +1680,10 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: lightBg, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(
+                          color: lightBg,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                         child: const Text(
                           'Términos y condiciones: El taller no se hace responsable por objetos de valor dejados dentro del vehículo. El presupuesto puede variar si se encuentran fallas adicionales no contempladas en el diagnóstico inicial. El cliente autoriza la realización de los trabajos descritos en esta orden.',
                           style: TextStyle(fontSize: 7, color: Colors.grey),
@@ -966,14 +1697,32 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
                         children: [
                           Column(
                             children: [
-                              SizedBox(width: 150, child: Divider(color: Colors.black.withOpacity(0.5), thickness: 0.5)),
-                              const Text('Firma del Cliente', style: TextStyle(fontSize: 8)),
+                              SizedBox(
+                                width: 150,
+                                child: Divider(
+                                  color: Colors.black.withOpacity(0.5),
+                                  thickness: 0.5,
+                                ),
+                              ),
+                              const Text(
+                                'Firma del Cliente',
+                                style: TextStyle(fontSize: 8),
+                              ),
                             ],
                           ),
                           Column(
                             children: [
-                              SizedBox(width: 150, child: Divider(color: Colors.black.withOpacity(0.5), thickness: 0.5)),
-                              const Text('Firma del Taller', style: TextStyle(fontSize: 8)),
+                              SizedBox(
+                                width: 150,
+                                child: Divider(
+                                  color: Colors.black.withOpacity(0.5),
+                                  thickness: 0.5,
+                                ),
+                              ),
+                              const Text(
+                                'Firma del Taller',
+                                style: TextStyle(fontSize: 8),
+                              ),
                             ],
                           ),
                         ],
@@ -982,7 +1731,13 @@ class _ReporteOrdenViewState extends State<ReporteOrdenView> {
 
                       // 📌 FOOTER
                       Center(
-                        child: Text('Documento generado por MecxiHub - $fechaActualStr', style: const TextStyle(fontSize: 7, color: Colors.grey)),
+                        child: Text(
+                          'Documento generado por MecxiHub - $fechaActualStr',
+                          style: const TextStyle(
+                            fontSize: 7,
+                            color: Colors.grey,
+                          ),
+                        ),
                       ),
                     ],
                   ),

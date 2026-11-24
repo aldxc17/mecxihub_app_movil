@@ -10,8 +10,9 @@ class ConnectivityService {
 
   final Connectivity _connectivity = Connectivity();
   late StreamSubscription<List<ConnectivityResult>> _subscription;
-  
-  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
   bool _wasOffline = false;
 
@@ -20,14 +21,17 @@ class ConnectivityService {
     _verificarEstadoInicial();
 
     // 2. Escuchamos los cambios en tiempo real
-    _subscription = _connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) async {
+    _subscription = _connectivity.onConnectivityChanged.listen((
+      List<ConnectivityResult> results,
+    ) async {
       await _procesarCambioConexion(results);
     });
   }
 
   Future<void> _verificarEstadoInicial() async {
     final results = await _connectivity.checkConnectivity();
-    final bool hasInterface = !results.contains(ConnectivityResult.none) && results.isNotEmpty;
+    final bool hasInterface =
+        !results.contains(ConnectivityResult.none) && results.isNotEmpty;
 
     bool hasInternet = false;
     if (hasInterface) {
@@ -39,7 +43,8 @@ class ConnectivityService {
   }
 
   Future<void> _procesarCambioConexion(List<ConnectivityResult> results) async {
-    final bool hasInterface = !results.contains(ConnectivityResult.none) && results.isNotEmpty;
+    final bool hasInterface =
+        !results.contains(ConnectivityResult.none) && results.isNotEmpty;
 
     bool hasInternet = false;
     if (hasInterface) {
@@ -53,14 +58,14 @@ class ConnectivityService {
     if (isOffline && !_wasOffline) {
       _wasOffline = true;
       _mostrarAlertaConexion(
-        '¡Sin conexión a internet!', 
+        '¡Sin conexión a internet!',
         'Verifica tus datos móviles o tu red Wi-Fi.',
         Colors.red,
       );
     } else if (!isOffline && _wasOffline) {
       _wasOffline = false;
       _mostrarAlertaConexion(
-        '¡Conexión restablecida!', 
+        '¡Conexión restablecida!',
         'Te has vuelto a conectar a internet.',
         Colors.green,
       );
@@ -86,7 +91,13 @@ class ConnectivityService {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(titulo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
               Text(mensaje, style: const TextStyle(fontSize: 13)),
             ],
           ),

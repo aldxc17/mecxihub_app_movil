@@ -1,4 +1,4 @@
-package com.example.mecxihub_app_movil
+package mx.com.mecxihub.app
 
 import io.flutter.embedding.android.FlutterActivity
 

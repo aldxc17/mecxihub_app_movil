@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAxUM3yHyYHhLyzZZX1Qdo-ksT5NljkVyg',
-    appId: '1:966526606246:android:077d1f80c1846f3ca80d67',
+    appId: '1:966526606246:android:46bf9e06ed6e9703a80d67',
     messagingSenderId: '966526606246',
     projectId: 'mecxihub-db',
     storageBucket: 'mecxihub-db.firebasestorage.app',
