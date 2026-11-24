@@ -8,7 +8,8 @@ import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 class EstadisticasView extends StatefulWidget {
   final String tallerId;
   final String? vistaModoInicial; // Parámetro opcional para forzar 'Por Días'
-  final int? barraSeleccionadaInicial; // Parámetro opcional para seleccionar el día exacto (ej. hoy)
+  final int?
+  barraSeleccionadaInicial; // Parámetro opcional para seleccionar el día exacto (ej. hoy)
 
   const EstadisticasView({
     super.key,
@@ -33,13 +34,33 @@ class _EstadisticasViewState extends State<EstadisticasView> {
 
   // --- NOMBRES DE LOS MESES EN ESPAÑOL ---
   final List<String> _mesesNombres = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
   ];
 
   final List<String> _mesesAbreviados = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
   ];
 
   @override
@@ -47,7 +68,7 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     super.initState();
     // Configuramos los valores iniciales recibidos o los predeterminados
     _vistaModo = widget.vistaModoInicial ?? 'Por Meses';
-    
+
     if (widget.barraSeleccionadaInicial != null) {
       _indiceBarraSeleccionada = widget.barraSeleccionadaInicial!;
     } else {
@@ -67,9 +88,17 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     setState(() {
       _indiceBarraSeleccionada = -1;
       if (_vistaModo == 'Por Días') {
-        _fechaSeleccionada = DateTime(_fechaSeleccionada.year, _fechaSeleccionada.month - 1, 1);
+        _fechaSeleccionada = DateTime(
+          _fechaSeleccionada.year,
+          _fechaSeleccionada.month - 1,
+          1,
+        );
       } else {
-        _fechaSeleccionada = DateTime(_fechaSeleccionada.year - 1, _fechaSeleccionada.month, 1);
+        _fechaSeleccionada = DateTime(
+          _fechaSeleccionada.year - 1,
+          _fechaSeleccionada.month,
+          1,
+        );
       }
     });
   }
@@ -79,19 +108,24 @@ class _EstadisticasViewState extends State<EstadisticasView> {
     setState(() {
       _indiceBarraSeleccionada = -1;
       if (_vistaModo == 'Por Días') {
-        _fechaSeleccionada = DateTime(_fechaSeleccionada.year, _fechaSeleccionada.month + 1, 1);
+        _fechaSeleccionada = DateTime(
+          _fechaSeleccionada.year,
+          _fechaSeleccionada.month + 1,
+          1,
+        );
       } else {
-        _fechaSeleccionada = DateTime(_fechaSeleccionada.year + 1, _fechaSeleccionada.month, 1);
+        _fechaSeleccionada = DateTime(
+          _fechaSeleccionada.year + 1,
+          _fechaSeleccionada.month,
+          1,
+        );
       }
     });
   }
 
   // FORMATO AUXILIAR DE NÚMEROS CON COMAS
   String _formatearMonto(double monto) {
-    return '\$${monto.toStringAsFixed(0).replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]},',
-        )} MXN';
+    return '\$${monto.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} MXN';
   }
 
   @override
@@ -113,7 +147,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
               child: FutureBuilder<String>(
                 future: _getTallerIdEfectivo(),
                 builder: (context, idSnapshot) {
-                  final String currentTallerId = idSnapshot.data ?? widget.tallerId;
+                  final String currentTallerId =
+                      idSnapshot.data ?? widget.tallerId;
 
                   return StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
@@ -121,7 +156,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                         .where('taller_id', isEqualTo: currentTallerId)
                         .snapshots(),
                     builder: (context, ordenesSnapshot) {
-                      if (ordenesSnapshot.connectionState == ConnectionState.waiting) {
+                      if (ordenesSnapshot.connectionState ==
+                          ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
                       }
 
@@ -147,9 +183,16 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                       late List<String> etiquetasGrafica;
 
                       if (_vistaModo == 'Por Días') {
-                        final int diasEnMes = DateTime(_fechaSeleccionada.year, _fechaSeleccionada.month + 1, 0).day;
+                        final int diasEnMes = DateTime(
+                          _fechaSeleccionada.year,
+                          _fechaSeleccionada.month + 1,
+                          0,
+                        ).day;
                         valoresGrafica = List.filled(diasEnMes, 0.0);
-                        etiquetasGrafica = List.generate(diasEnMes, (i) => '${i + 1}');
+                        etiquetasGrafica = List.generate(
+                          diasEnMes,
+                          (i) => '${i + 1}',
+                        );
                       } else {
                         valoresGrafica = List.filled(12, 0.0);
                         etiquetasGrafica = List.from(_mesesAbreviados);
@@ -158,17 +201,24 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                       // Procesamiento de las Órdenes de Firestore
                       for (var doc in docs) {
                         final data = doc.data() as Map<String, dynamic>;
-                        final String estado = data['estado']?.toString() ?? 'Pendiente';
+                        final String estado =
+                            data['estado']?.toString() ?? 'Pendiente';
 
                         // 🔴 EXCLUIR ÓRDENES CANCELADAS
                         if (estado == 'Cancelado' || estado == 'Cancelada') {
                           continue;
                         }
 
-                        final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
-                        final double costo = (presupuesto['costo_estimado'] as num?)?.toDouble() ?? 0.0;
-                        final fallaMap = data['falla'] as Map<String, dynamic>? ?? {};
-                        final String categoria = fallaMap['categoria']?.toString() ?? 'General';
+                        final presupuesto =
+                            data['presupuesto'] as Map<String, dynamic>? ?? {};
+                        final double costo =
+                            (presupuesto['costo_estimado'] as num?)
+                                ?.toDouble() ??
+                            0.0;
+                        final fallaMap =
+                            data['falla'] as Map<String, dynamic>? ?? {};
+                        final String categoria =
+                            fallaMap['categoria']?.toString() ?? 'General';
 
                         // Conteo Global de Estados Activos
                         if (estado == 'Listo' || estado == 'Listas') {
@@ -180,7 +230,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                         }
 
                         // Conteo por Categoría
-                        categoriaCounts[categoria] = (categoriaCounts[categoria] ?? 0) + 1;
+                        categoriaCounts[categoria] =
+                            (categoriaCounts[categoria] ?? 0) + 1;
 
                         // Evaluación por Fecha de la Orden
                         final dynamic fechaOrdenRaw = data['fecha_orden'];
@@ -188,7 +239,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                           final DateTime dt = fechaOrdenRaw.toDate();
 
                           // Métricas del Mes Actual
-                          if (dt.year == ahora.year && dt.month == ahora.month) {
+                          if (dt.year == ahora.year &&
+                              dt.month == ahora.month) {
                             ingresosMesAcc += costo;
                             vehiculosAtendidosMes++;
 
@@ -196,7 +248,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                               ordenesCompletadasMes++;
                             }
 
-                            final String clienteKey = data['cliente_telefono']?.toString() ??
+                            final String clienteKey =
+                                data['cliente_telefono']?.toString() ??
                                 data['cliente_email']?.toString() ??
                                 data['cliente_nombre']?.toString() ??
                                 doc.id;
@@ -206,7 +259,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                           }
 
                           // Carga de la Gráfica
-                          if (_vistaModo == 'Por Meses' && dt.year == _fechaSeleccionada.year) {
+                          if (_vistaModo == 'Por Meses' &&
+                              dt.year == _fechaSeleccionada.year) {
                             valoresGrafica[dt.month - 1] += costo;
                           } else if (_vistaModo == 'Por Días' &&
                               dt.year == _fechaSeleccionada.year &&
@@ -216,7 +270,10 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                         }
                       }
 
-                      final int totalOrdenesCalculadas = completadasTotal + enReparacionTotal + pendientesTotal;
+                      final int totalOrdenesCalculadas =
+                          completadasTotal +
+                          enReparacionTotal +
+                          pendientesTotal;
 
                       return SingleChildScrollView(
                         padding: const EdgeInsets.all(16.0),
@@ -229,7 +286,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: const [
                                       Text(
                                         'Estadísticas del taller',
@@ -318,15 +376,19 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Row(
                                         children: [
                                           Container(
                                             padding: const EdgeInsets.all(8),
                                             decoration: BoxDecoration(
-                                              color: accentBlue.withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(10),
+                                              color: accentBlue.withValues(
+                                                alpha: 0.1,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
                                             ),
                                             child: Icon(
                                               Icons.trending_up_rounded,
@@ -347,16 +409,27 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                       ),
 
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF4F7FA),
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(color: Colors.grey.shade300),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.grey.shade300,
+                                          ),
                                         ),
                                         child: DropdownButtonHideUnderline(
                                           child: DropdownButton<String>(
                                             value: _vistaModo,
-                                            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF002244)),
+                                            icon: const Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              size: 20,
+                                              color: Color(0xFF002244),
+                                            ),
                                             style: const TextStyle(
                                               fontSize: 15,
                                               fontWeight: FontWeight.bold,
@@ -370,15 +443,20 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                                 });
                                               }
                                             },
-                                            items: <String>[
-                                              'Por Meses',
-                                              'Por Días',
-                                            ].map<DropdownMenuItem<String>>((String value) {
-                                              return DropdownMenuItem<String>(
-                                                value: value,
-                                                child: Text(value),
-                                              );
-                                            }).toList(),
+                                            items:
+                                                <String>[
+                                                  'Por Meses',
+                                                  'Por Días',
+                                                ].map<DropdownMenuItem<String>>(
+                                                  (String value) {
+                                                    return DropdownMenuItem<
+                                                      String
+                                                    >(
+                                                      value: value,
+                                                      child: Text(value),
+                                                    );
+                                                  },
+                                                ).toList(),
                                           ),
                                         ),
                                       ),
@@ -387,16 +465,23 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                   const SizedBox(height: 12),
 
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF0F5FF),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.chevron_left_rounded, color: Color(0xFF0066FF)),
+                                          icon: const Icon(
+                                            Icons.chevron_left_rounded,
+                                            color: Color(0xFF0066FF),
+                                          ),
                                           onPressed: _retrocederPeriodo,
                                           visualDensity: VisualDensity.compact,
                                         ),
@@ -416,7 +501,10 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           ),
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.chevron_right_rounded, color: Color(0xFF0066FF)),
+                                          icon: const Icon(
+                                            Icons.chevron_right_rounded,
+                                            color: Color(0xFF0066FF),
+                                          ),
                                           onPressed: _avanzarPeriodo,
                                           visualDensity: VisualDensity.compact,
                                         ),
@@ -427,26 +515,35 @@ class _EstadisticasViewState extends State<EstadisticasView> {
 
                                   Builder(
                                     builder: (context) {
-                                      final double totalPeriodo = valoresGrafica.fold(0.0, (sum, item) => sum + item);
-                                      final bool haySeleccion = _indiceBarraSeleccionada >= 0 &&
-                                          _indiceBarraSeleccionada < valoresGrafica.length;
+                                      final double totalPeriodo = valoresGrafica
+                                          .fold(0.0, (sum, item) => sum + item);
+                                      final bool haySeleccion =
+                                          _indiceBarraSeleccionada >= 0 &&
+                                          _indiceBarraSeleccionada <
+                                              valoresGrafica.length;
 
                                       final double montoMostrar = haySeleccion
                                           ? valoresGrafica[_indiceBarraSeleccionada]
                                           : totalPeriodo;
 
-                                      final String etiquetaDetalle = haySeleccion
+                                      final String etiquetaDetalle =
+                                          haySeleccion
                                           ? (_vistaModo == 'Por Días'
-                                              ? 'Día ${_indiceBarraSeleccionada + 1} de ${_mesesNombres[_fechaSeleccionada.month - 1]}:'
-                                              : '${_mesesNombres[_indiceBarraSeleccionada]} ${_fechaSeleccionada.year}:')
+                                                ? 'Día ${_indiceBarraSeleccionada + 1} de ${_mesesNombres[_fechaSeleccionada.month - 1]}:'
+                                                : '${_mesesNombres[_indiceBarraSeleccionada]} ${_fechaSeleccionada.year}:')
                                           : 'Total del periodo:';
 
                                       return Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             etiquetaDetalle,
-                                            style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w500),
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: Colors.grey,
+                                              fontWeight: FontWeight.w500,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -472,48 +569,77 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                     height: 180,
                                     child: LayoutBuilder(
                                       builder: (context, constraints) {
-                                        final double maxIngreso = valoresGrafica.reduce((a, b) => a > b ? a : b);
-                                        final double maxBarHeight = constraints.maxHeight - 45;
+                                        final double maxIngreso = valoresGrafica
+                                            .reduce((a, b) => a > b ? a : b);
+                                        final double maxBarHeight =
+                                            constraints.maxHeight - 45;
 
                                         Widget chartContent = Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          crossAxisAlignment: CrossAxisAlignment.end,
-                                          children: List.generate(valoresGrafica.length, (index) {
-                                            final double valor = valoresGrafica[index];
-                                            final double alturaBarra = maxIngreso > 0
-                                                ? (valor / maxIngreso) * maxBarHeight
-                                                : 6.0;
-                                            final bool esElMaximo = valor > 0 && valor == maxIngreso;
-                                            final bool esSeleccionado = index == _indiceBarraSeleccionada;
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: List.generate(
+                                            valoresGrafica.length,
+                                            (index) {
+                                              final double valor =
+                                                  valoresGrafica[index];
+                                              final double alturaBarra =
+                                                  maxIngreso > 0
+                                                  ? (valor / maxIngreso) *
+                                                        maxBarHeight
+                                                  : 6.0;
+                                              final bool esElMaximo =
+                                                  valor > 0 &&
+                                                  valor == maxIngreso;
+                                              final bool esSeleccionado =
+                                                  index ==
+                                                  _indiceBarraSeleccionada;
 
-                                            return GestureDetector(
-                                              onTap: () {
-                                                setState(() {
-                                                  _indiceBarraSeleccionada = (_indiceBarraSeleccionada == index) ? -1 : index;
-                                                });
-                                              },
-                                              child: Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  horizontal: valoresGrafica.length > 12 ? 3.0 : 0.0,
+                                              return GestureDetector(
+                                                onTap: () {
+                                                  setState(() {
+                                                    _indiceBarraSeleccionada =
+                                                        (_indiceBarraSeleccionada ==
+                                                            index)
+                                                        ? -1
+                                                        : index;
+                                                  });
+                                                },
+                                                child: Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        valoresGrafica.length >
+                                                            12
+                                                        ? 3.0
+                                                        : 0.0,
+                                                  ),
+                                                  child: _buildBarChartItemTouch(
+                                                    label:
+                                                        etiquetasGrafica[index],
+                                                    valueHeight:
+                                                        alturaBarra < 6.0
+                                                        ? 6.0
+                                                        : alturaBarra,
+                                                    valor: valor,
+                                                    esMaximo: esElMaximo,
+                                                    esSeleccionado:
+                                                        esSeleccionado,
+                                                  ),
                                                 ),
-                                                child: _buildBarChartItemTouch(
-                                                  label: etiquetasGrafica[index],
-                                                  valueHeight: alturaBarra < 6.0 ? 6.0 : alturaBarra,
-                                                  valor: valor,
-                                                  esMaximo: esElMaximo,
-                                                  esSeleccionado: esSeleccionado,
-                                                ),
-                                              ),
-                                            );
-                                          }),
+                                              );
+                                            },
+                                          ),
                                         );
 
                                         if (valoresGrafica.length >= 12) {
                                           return SingleChildScrollView(
                                             scrollDirection: Axis.horizontal,
-                                            physics: const BouncingScrollPhysics(),
+                                            physics:
+                                                const BouncingScrollPhysics(),
                                             child: SizedBox(
-                                              width: valoresGrafica.length * 30.0,
+                                              width:
+                                                  valoresGrafica.length * 30.0,
                                               child: chartContent,
                                             ),
                                           );
@@ -540,10 +666,13 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: Colors.grey.shade100),
+                                      border: Border.all(
+                                        color: Colors.grey.shade100,
+                                      ),
                                     ),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         const Text(
                                           'Órdenes por estado',
@@ -560,7 +689,10 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           child: Stack(
                                             alignment: Alignment.center,
                                             children: [
-                                              const SizedBox(width: 70, height: 70),
+                                              const SizedBox(
+                                                width: 70,
+                                                height: 70,
+                                              ),
                                               Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
@@ -568,7 +700,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                                     '$totalOrdenesCalculadas',
                                                     style: const TextStyle(
                                                       fontSize: 17,
-                                                      fontWeight: FontWeight.bold,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                     ),
                                                   ),
                                                   const Text(
@@ -586,7 +719,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                         const SizedBox(height: 10),
                                         Expanded(
                                           child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceEvenly,
                                             children: [
                                               _buildMiniStatusRow(
                                                 Colors.blue,
@@ -620,10 +754,13 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: Colors.grey.shade100),
+                                      border: Border.all(
+                                        color: Colors.grey.shade100,
+                                      ),
                                     ),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         const Text(
                                           'Fallas frecuentes',
@@ -641,24 +778,38 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                               ? const Center(
                                                   child: Text(
                                                     'Sin fallas registradas',
-                                                    style: TextStyle(fontSize: 14, color: Colors.grey),
+                                                    style: TextStyle(
+                                                      fontSize: 14,
+                                                      color: Colors.grey,
+                                                    ),
                                                   ),
                                                 )
                                               : SingleChildScrollView(
-                                                  physics: const BouncingScrollPhysics(),
+                                                  physics:
+                                                      const BouncingScrollPhysics(),
                                                   child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    children: categoriaCounts.entries.take(5).map((entry) {
-                                                      return Padding(
-                                                        padding: const EdgeInsets.only(bottom: 10.0),
-                                                        child: _buildFallaRow(
-                                                          Icons.build_circle_outlined,
-                                                          entry.key,
-                                                          '${entry.value} (${docs.isNotEmpty ? ((entry.value / docs.length) * 100).round() : 0}%)',
-                                                          Colors.purple,
-                                                        ),
-                                                      );
-                                                    }).toList(),
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: categoriaCounts
+                                                        .entries
+                                                        .take(5)
+                                                        .map((entry) {
+                                                          return Padding(
+                                                            padding:
+                                                                const EdgeInsets.only(
+                                                                  bottom: 10.0,
+                                                                ),
+                                                            child: _buildFallaRow(
+                                                              Icons
+                                                                  .build_circle_outlined,
+                                                              entry.key,
+                                                              '${entry.value} (${docs.isNotEmpty ? ((entry.value / docs.length) * 100).round() : 0}%)',
+                                                              Colors.purple,
+                                                            ),
+                                                          );
+                                                        })
+                                                        .toList(),
                                                   ),
                                                 ),
                                         ),
@@ -674,16 +825,27 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                             StreamBuilder<QuerySnapshot>(
                               stream: FirebaseFirestore.instance
                                   .collection('resenas')
-                                  .where('taller_id', isEqualTo: currentTallerId)
+                                  .where(
+                                    'taller_id',
+                                    isEqualTo: currentTallerId,
+                                  )
                                   .snapshots(),
                               builder: (context, resenasSnapshot) {
-                                final resenasDocs = resenasSnapshot.data?.docs ?? [];
+                                final resenasDocs =
+                                    resenasSnapshot.data?.docs ?? [];
                                 double sumaCalificaciones = 0.0;
-                                final List<int> conteoEstrellas = List.filled(5, 0);
+                                final List<int> conteoEstrellas = List.filled(
+                                  5,
+                                  0,
+                                );
 
                                 for (var rDoc in resenasDocs) {
-                                  final rData = rDoc.data() as Map<String, dynamic>;
-                                  final double calif = (rData['calificacion'] as num?)?.toDouble() ?? 5.0;
+                                  final rData =
+                                      rDoc.data() as Map<String, dynamic>;
+                                  final double calif =
+                                      (rData['calificacion'] as num?)
+                                          ?.toDouble() ??
+                                      5.0;
                                   sumaCalificaciones += calif;
 
                                   final int starIdx = calif.round().clamp(1, 5);
@@ -691,7 +853,9 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                 }
 
                                 final int totalResenas = resenasDocs.length;
-                                final double promedio = totalResenas > 0 ? (sumaCalificaciones / totalResenas) : 0.0;
+                                final double promedio = totalResenas > 0
+                                    ? (sumaCalificaciones / totalResenas)
+                                    : 0.0;
 
                                 return Container(
                                   width: double.infinity,
@@ -699,13 +863,17 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: Colors.grey.shade100),
+                                    border: Border.all(
+                                      color: Colors.grey.shade100,
+                                    ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Expanded(
                                             child: Text(
@@ -721,15 +889,25 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           ),
                                           const SizedBox(width: 8),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
                                             decoration: BoxDecoration(
-                                              color: Colors.green.withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(8),
+                                              color: Colors.green.withValues(
+                                                alpha: 0.1,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
                                             ),
                                             child: Text(
                                               promedio >= 4.5
                                                   ? 'Excelente'
-                                                  : (promedio >= 3.5 ? 'Bueno' : (promedio > 0 ? 'Regular' : 'Sin reseñas')),
+                                                  : (promedio >= 3.5
+                                                        ? 'Bueno'
+                                                        : (promedio > 0
+                                                              ? 'Regular'
+                                                              : 'Sin reseñas')),
                                               style: const TextStyle(
                                                 color: Colors.green,
                                                 fontSize: 13,
@@ -741,10 +919,13 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                       ),
                                       const SizedBox(height: 12),
                                       Row(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
                                         children: [
                                           Text(
-                                            promedio > 0 ? promedio.toStringAsFixed(1) : 'N/A',
+                                            promedio > 0
+                                                ? promedio.toStringAsFixed(1)
+                                                : 'N/A',
                                             style: const TextStyle(
                                               fontSize: 28,
                                               fontWeight: FontWeight.bold,
@@ -754,14 +935,20 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Row(
                                                   children: List.generate(
                                                     5,
                                                     (i) => Icon(
                                                       Icons.star,
-                                                      color: i < promedio.round() ? Colors.amber : Colors.grey.shade300,
+                                                      color:
+                                                          i < promedio.round()
+                                                          ? Colors.amber
+                                                          : Colors
+                                                                .grey
+                                                                .shade300,
                                                       size: 18,
                                                     ),
                                                   ),
@@ -774,7 +961,8 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                                     color: Colors.grey,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ],
                                             ),
@@ -786,11 +974,16 @@ class _EstadisticasViewState extends State<EstadisticasView> {
                                       Column(
                                         children: List.generate(5, (index) {
                                           final int estrellasNum = 5 - index;
-                                          final int cantidad = conteoEstrellas[index];
-                                          final double pct = totalResenas > 0 ? (cantidad / totalResenas) : 0.0;
+                                          final int cantidad =
+                                              conteoEstrellas[index];
+                                          final double pct = totalResenas > 0
+                                              ? (cantidad / totalResenas)
+                                              : 0.0;
 
                                           return Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 4.0,
+                                            ),
                                             child: _buildRatingBar(
                                               '$estrellasNum ★',
                                               pct,
@@ -912,7 +1105,9 @@ class _EstadisticasViewState extends State<EstadisticasView> {
             decoration: BoxDecoration(
               color: esSeleccionado
                   ? const Color(0xFF002244)
-                  : (esMaximo ? Colors.green.shade700 : const Color(0xFF0066FF).withValues(alpha: 0.85)),
+                  : (esMaximo
+                        ? Colors.green.shade700
+                        : const Color(0xFF0066FF).withValues(alpha: 0.85)),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -933,22 +1128,21 @@ class _EstadisticasViewState extends State<EstadisticasView> {
           height: valueHeight,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                colorBarra,
-                colorBarra.withValues(alpha: 0.65),
-              ],
+              colors: [colorBarra, colorBarra.withValues(alpha: 0.65)],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
             borderRadius: BorderRadius.circular(10),
-            border: esSeleccionado ? Border.all(color: Colors.amber, width: 1.5) : null,
+            border: esSeleccionado
+                ? Border.all(color: Colors.amber, width: 1.5)
+                : null,
             boxShadow: (esMaximo || esSeleccionado)
                 ? [
                     BoxShadow(
                       color: colorBarra.withValues(alpha: 0.35),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
-                    )
+                    ),
                   ]
                 : [],
           ),
@@ -963,7 +1157,9 @@ class _EstadisticasViewState extends State<EstadisticasView> {
             color: esSeleccionado
                 ? const Color(0xFF0066FF)
                 : (esMaximo ? Colors.green.shade800 : Colors.black54),
-            fontWeight: (esMaximo || esSeleccionado) ? FontWeight.bold : FontWeight.w500,
+            fontWeight: (esMaximo || esSeleccionado)
+                ? FontWeight.bold
+                : FontWeight.w500,
           ),
         ),
       ],
@@ -1028,7 +1224,14 @@ class _EstadisticasViewState extends State<EstadisticasView> {
       children: [
         SizedBox(
           width: 40,
-          child: Text(label, style: const TextStyle(fontSize: 14, color: Colors.black54, fontWeight: FontWeight.w500)),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black54,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -1048,7 +1251,11 @@ class _EstadisticasViewState extends State<EstadisticasView> {
           child: Text(
             count,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 14, color: Colors.black54, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black54,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],

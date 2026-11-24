@@ -9,7 +9,8 @@ class CustomDrawer extends StatelessWidget {
   // --- LÓGICA PARA CERRAR SESIÓN DE FORMA SEGURA ---
   Future<void> _cerrarSesion(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear(); // Limpia taller_id, is_logged_in y cualquier dato local
+    await prefs
+        .clear(); // Limpia taller_id, is_logged_in y cualquier dato local
 
     if (context.mounted) {
       Navigator.pop(context); // Cierra el Drawer

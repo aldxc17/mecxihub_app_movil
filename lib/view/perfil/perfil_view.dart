@@ -13,10 +13,7 @@ import 'package:mecxihub_app_movil/services/notification_service.dart';
 class PerfilView extends StatelessWidget {
   final String tallerId;
 
-  const PerfilView({
-    super.key,
-    this.tallerId = 'taller_01',
-  });
+  const PerfilView({super.key, this.tallerId = 'taller_01'});
 
   // --- OBTENER TALLER ID GUARDADO O USAR EL DEL CONSTRUCTOR ---
   Future<String> _getTallerIdEfectivo() async {
@@ -37,13 +34,19 @@ class PerfilView extends StatelessWidget {
           diasResumen.add('${dia.toUpperCase()}: Abierto');
         }
       });
-      return diasResumen.isNotEmpty ? diasResumen.join(' | ') : 'Horario configurado en web.';
+      return diasResumen.isNotEmpty
+          ? diasResumen.join(' | ')
+          : 'Horario configurado en web.';
     }
     return 'No especificado.';
   }
 
   // --- SELECCIONAR Y SUBIR FOTO DEL TALLER A FIREBASE STORAGE (CARPETA LOGO) ---
-  Future<void> _subirFotoTaller(BuildContext context, ImageSource source, String idActual) async {
+  Future<void> _subirFotoTaller(
+    BuildContext context,
+    ImageSource source,
+    String idActual,
+  ) async {
     final ImagePicker picker = ImagePicker();
     final XFile? pickedFile = await picker.pickImage(
       source: source,
@@ -57,7 +60,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Subiendo foto del taller...', style: TextStyle(fontSize: 15)),
+            content: Text(
+              'Subiendo foto del taller...',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -66,9 +72,9 @@ class PerfilView extends StatelessWidget {
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
 
-      final Reference ref = FirebaseStorage.instance
-          .ref()
-          .child('talleres/$idActual/logo/perfil_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      final Reference ref = FirebaseStorage.instance.ref().child(
+        'talleres/$idActual/logo/perfil_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
 
       final UploadTask uploadTask = ref.putData(
         Uint8List.fromList(imageBytes),
@@ -94,7 +100,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('¡Foto del taller actualizada con éxito!', style: TextStyle(fontSize: 15)),
+            content: Text(
+              '¡Foto del taller actualizada con éxito!',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -103,7 +112,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al subir foto: $e', style: const TextStyle(fontSize: 15)),
+            content: Text(
+              'Error al subir foto: $e',
+              style: const TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -132,7 +144,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Subiendo foto del trabajador...', style: TextStyle(fontSize: 15)),
+            content: Text(
+              'Subiendo foto del trabajador...',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.blue,
             duration: Duration(seconds: 2),
           ),
@@ -141,9 +156,9 @@ class PerfilView extends StatelessWidget {
 
       final List<int> imageBytes = await pickedFile.readAsBytes();
 
-      final Reference ref = FirebaseStorage.instance
-          .ref()
-          .child('talleres/$tallerIdActual/personal/$personaDocId${DateTime.now().millisecondsSinceEpoch}.jpg');
+      final Reference ref = FirebaseStorage.instance.ref().child(
+        'talleres/$tallerIdActual/personal/$personaDocId${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
 
       final UploadTask uploadTask = ref.putData(
         Uint8List.fromList(imageBytes),
@@ -171,7 +186,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('¡Foto del trabajador actualizada con éxito!', style: TextStyle(fontSize: 15)),
+            content: Text(
+              '¡Foto del trabajador actualizada con éxito!',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -180,7 +198,10 @@ class PerfilView extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al subir foto del trabajador: $e', style: const TextStyle(fontSize: 15)),
+            content: Text(
+              'Error al subir foto del trabajador: $e',
+              style: const TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -191,16 +212,19 @@ class PerfilView extends StatelessWidget {
   // --- HELPER PARA RENDERIZAR IMÁGENES (SOLO NETWORK URL) ---
   DecorationImage? _getImageProvider(String fotoUrl) {
     if (fotoUrl.isEmpty) return null;
-    return DecorationImage(
-      image: NetworkImage(fotoUrl),
-      fit: BoxFit.cover,
-    );
+    return DecorationImage(image: NetworkImage(fotoUrl), fit: BoxFit.cover);
   }
 
   // --- MODAL CON LA INFORMACIÓN COMPLETA DEL TALLER Y RESEÑAS DINÁMICAS ---
-  void _mostrarDetalleTaller(BuildContext context, Map<String, dynamic> tallerData, String promedioRating, int totalResenas) {
+  void _mostrarDetalleTaller(
+    BuildContext context,
+    Map<String, dynamic> tallerData,
+    String promedioRating,
+    int totalResenas,
+  ) {
     // 🛑 SOPORTE DUAL: Lee foto_url o logo_url (como lo guarda la web)
-    final String fotoUrl = tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
+    final String fotoUrl =
+        tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
 
     showModalBottomSheet(
       context: context,
@@ -243,7 +267,11 @@ class PerfilView extends StatelessWidget {
                         image: _getImageProvider(fotoUrl),
                       ),
                       child: fotoUrl.isEmpty
-                          ? const Icon(Icons.storefront, size: 50, color: Colors.blueGrey)
+                          ? const Icon(
+                              Icons.storefront,
+                              size: 50,
+                              color: Colors.blueGrey,
+                            )
                           : null,
                     ),
                   ),
@@ -267,8 +295,12 @@ class PerfilView extends StatelessWidget {
                       ),
                       if (tallerData['verificado'] == true) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.verified, color: Colors.blue, size: 20),
-                      ]
+                        const Icon(
+                          Icons.verified,
+                          color: Colors.blue,
+                          size: 20,
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -279,11 +311,17 @@ class PerfilView extends StatelessWidget {
                       const Icon(Icons.star, color: Colors.amber, size: 16),
                       Text(
                         ' $promedioRating',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
                         ' ($totalResenas reseñas)',
-                        style: const TextStyle(fontSize: 15, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -339,12 +377,20 @@ class PerfilView extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 16, color: Color(0xFF002244), fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Color(0xFF002244),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -355,13 +401,17 @@ class PerfilView extends StatelessWidget {
   }
 
   // --- ➕ AGREGAR UN NUEVO TRABAJADOR A LA SUBCOLECCIÓN PERSONAL (CON VALIDACIONES) ---
-  void _mostrarModalAgregarTrabajador(BuildContext context, String tallerIdActual) {
+  void _mostrarModalAgregarTrabajador(
+    BuildContext context,
+    String tallerIdActual,
+  ) {
     final GlobalKey<FormState> formKeyAgregar = GlobalKey<FormState>();
     final TextEditingController nombreController = TextEditingController();
     final TextEditingController emailController = TextEditingController();
     final TextEditingController telefonoController = TextEditingController();
     final TextEditingController puestoController = TextEditingController();
-    final TextEditingController especialidadController = TextEditingController();
+    final TextEditingController especialidadController =
+        TextEditingController();
     final TextEditingController notasController = TextEditingController();
     bool isActivo = true;
 
@@ -416,12 +466,16 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Nombre *',
                           prefixIcon: const Icon(Icons.person_outline),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) return 'El nombre es obligatorio';
-                          if (value.trim().length < 3) return 'Mínimo 3 caracteres';
+                          if (value == null || value.trim().isEmpty)
+                            return 'El nombre es obligatorio';
+                          if (value.trim().length < 3)
+                            return 'Mínimo 3 caracteres';
                           return null;
                         },
                       ),
@@ -433,11 +487,15 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Puesto / Rol',
                           prefixIcon: const Icon(Icons.badge_outlined),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                         ),
                         validator: (value) {
-                          if (value != null && value.trim().isNotEmpty && value.trim().length < 2) {
+                          if (value != null &&
+                              value.trim().isNotEmpty &&
+                              value.trim().length < 2) {
                             return 'Puesto demasiado corto';
                           }
                           return null;
@@ -451,7 +509,9 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Especialidad (ej. Motor, Suspensión)',
                           prefixIcon: const Icon(Icons.build_outlined),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                         ),
                       ),
@@ -464,7 +524,9 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Correo electrónico',
                           prefixIcon: const Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                         ),
                         validator: (value) {
@@ -486,13 +548,16 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Teléfono (10 dígitos)',
                           prefixIcon: const Icon(Icons.phone_outlined),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                           counterText: '',
                         ),
                         validator: (value) {
                           if (value != null && value.trim().isNotEmpty) {
-                            if (value.trim().length != 10 || int.tryParse(value.trim()) == null) {
+                            if (value.trim().length != 10 ||
+                                int.tryParse(value.trim()) == null) {
                               return 'Debe ser un número de 10 dígitos válido';
                             }
                           }
@@ -508,33 +573,52 @@ class PerfilView extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Notas adicionales',
                           prefixIcon: const Icon(Icons.note_alt_outlined),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           isDense: true,
                         ),
                       ),
                       const SizedBox(height: 12),
 
-                      const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                      const Text(
+                        '¿Está activo?',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF002244),
+                        ),
+                      ),
                       Row(
                         children: [
                           Expanded(
                             child: RadioListTile<bool>(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                              title: const Text(
+                                'Sí',
+                                style: TextStyle(fontSize: 14),
+                              ),
                               value: true,
                               groupValue: isActivo,
                               activeColor: const Color(0xFF0066FF),
-                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                              onChanged: (val) => val != null
+                                  ? setModalState(() => isActivo = val)
+                                  : null,
                             ),
                           ),
                           Expanded(
                             child: RadioListTile<bool>(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('No', style: TextStyle(fontSize: 14)),
+                              title: const Text(
+                                'No',
+                                style: TextStyle(fontSize: 14),
+                              ),
                               value: false,
                               groupValue: isActivo,
                               activeColor: const Color(0xFF0066FF),
-                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                              onChanged: (val) => val != null
+                                  ? setModalState(() => isActivo = val)
+                                  : null,
                             ),
                           ),
                         ],
@@ -547,7 +631,9 @@ class PerfilView extends StatelessWidget {
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF0066FF),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           onPressed: () async {
                             if (!formKeyAgregar.currentState!.validate()) {
@@ -555,9 +641,15 @@ class PerfilView extends StatelessWidget {
                             }
 
                             try {
-                              final String personaDocId = 'persona_${DateTime.now().millisecondsSinceEpoch}';
-                              final String nowStr = DateTime.now().toString().split('.').first;
-                              final String usuarioActualUid = FirebaseAuth.instance.currentUser?.uid ?? 'sistema';
+                              final String personaDocId =
+                                  'persona_${DateTime.now().millisecondsSinceEpoch}';
+                              final String nowStr = DateTime.now()
+                                  .toString()
+                                  .split('.')
+                                  .first;
+                              final String usuarioActualUid =
+                                  FirebaseAuth.instance.currentUser?.uid ??
+                                  'sistema';
 
                               await FirebaseFirestore.instance
                                   .collection('talleres')
@@ -565,23 +657,25 @@ class PerfilView extends StatelessWidget {
                                   .collection('personal')
                                   .doc(personaDocId)
                                   .set({
-                                'id': personaDocId,
-                                'nombre': nombreController.text.trim(),
-                                'puesto': puestoController.text.trim(),
-                                'especialidad': especialidadController.text.trim(),
-                                'email': emailController.text.trim(),
-                                'telefono': telefonoController.text.trim(),
-                                'notas': notasController.text.trim(),
-                                'activo': isActivo,
-                                'fecha_registro': nowStr,
-                                'registrado_por': usuarioActualUid,
-                                'foto_url': '',
-                              });
+                                    'id': personaDocId,
+                                    'nombre': nombreController.text.trim(),
+                                    'puesto': puestoController.text.trim(),
+                                    'especialidad': especialidadController.text
+                                        .trim(),
+                                    'email': emailController.text.trim(),
+                                    'telefono': telefonoController.text.trim(),
+                                    'notas': notasController.text.trim(),
+                                    'activo': isActivo,
+                                    'fecha_registro': nowStr,
+                                    'registrado_por': usuarioActualUid,
+                                    'foto_url': '',
+                                  });
 
                               await NotificationService.registrarNotificacion(
                                 tallerId: tallerIdActual,
                                 titulo: 'Nuevo trabajador agregado',
-                                descripcion: 'Se integró a ${nombreController.text.trim()} al equipo de trabajo.',
+                                descripcion:
+                                    'Se integró a ${nombreController.text.trim()} al equipo de trabajo.',
                                 tipo: 'equipo_nuevo',
                                 tag: 'Equipo',
                               );
@@ -589,18 +683,37 @@ class PerfilView extends StatelessWidget {
                               if (context.mounted) {
                                 Navigator.pop(sheetContext);
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('¡Trabajador registrado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+                                  const SnackBar(
+                                    content: Text(
+                                      '¡Trabajador registrado con éxito!',
+                                      style: TextStyle(fontSize: 15),
+                                    ),
+                                    backgroundColor: Colors.green,
+                                  ),
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error al registrar trabajador: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+                                  SnackBar(
+                                    content: Text(
+                                      'Error al registrar trabajador: $e',
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
                                 );
                               }
                             }
                           },
-                          child: const Text('Guardar Trabajador', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                          child: const Text(
+                            'Guardar Trabajador',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -622,12 +735,24 @@ class PerfilView extends StatelessWidget {
     required String personaDocId,
   }) {
     final GlobalKey<FormState> formKeyEditar = GlobalKey<FormState>();
-    final TextEditingController nombreController = TextEditingController(text: miembro['nombre'] ?? '');
-    final TextEditingController emailController = TextEditingController(text: miembro['email'] ?? '');
-    final TextEditingController telefonoController = TextEditingController(text: miembro['telefono'] ?? '');
-    final TextEditingController puestoController = TextEditingController(text: miembro['puesto'] ?? miembro['rol'] ?? '');
-    final TextEditingController especialidadController = TextEditingController(text: miembro['especialidad'] ?? '');
-    final TextEditingController notasController = TextEditingController(text: miembro['notas'] ?? '');
+    final TextEditingController nombreController = TextEditingController(
+      text: miembro['nombre'] ?? '',
+    );
+    final TextEditingController emailController = TextEditingController(
+      text: miembro['email'] ?? '',
+    );
+    final TextEditingController telefonoController = TextEditingController(
+      text: miembro['telefono'] ?? '',
+    );
+    final TextEditingController puestoController = TextEditingController(
+      text: miembro['puesto'] ?? miembro['rol'] ?? '',
+    );
+    final TextEditingController especialidadController = TextEditingController(
+      text: miembro['especialidad'] ?? '',
+    );
+    final TextEditingController notasController = TextEditingController(
+      text: miembro['notas'] ?? '',
+    );
     bool isActivo = miembro['activo'] ?? true;
 
     showModalBottomSheet(
@@ -659,19 +784,38 @@ class PerfilView extends StatelessWidget {
                           width: 40,
                           height: 4,
                           margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      const Text('Editar Trabajador', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+                      const Text(
+                        'Editar Trabajador',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF002244),
+                        ),
+                      ),
                       const SizedBox(height: 16),
 
                       TextFormField(
                         controller: nombreController,
                         style: const TextStyle(fontSize: 15),
-                        decoration: InputDecoration(labelText: 'Nombre completo *', prefixIcon: const Icon(Icons.person_outline), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        decoration: InputDecoration(
+                          labelText: 'Nombre completo *',
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) return 'El nombre es obligatorio';
-                          if (value.trim().length < 3) return 'Mínimo 3 caracteres';
+                          if (value == null || value.trim().isEmpty)
+                            return 'El nombre es obligatorio';
+                          if (value.trim().length < 3)
+                            return 'Mínimo 3 caracteres';
                           return null;
                         },
                       ),
@@ -680,14 +824,28 @@ class PerfilView extends StatelessWidget {
                       TextFormField(
                         controller: puestoController,
                         style: const TextStyle(fontSize: 15),
-                        decoration: InputDecoration(labelText: 'Puesto / Rol', prefixIcon: const Icon(Icons.badge_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        decoration: InputDecoration(
+                          labelText: 'Puesto / Rol',
+                          prefixIcon: const Icon(Icons.badge_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
                       ),
                       const SizedBox(height: 12),
 
                       TextFormField(
                         controller: especialidadController,
                         style: const TextStyle(fontSize: 15),
-                        decoration: InputDecoration(labelText: 'Especialidad', prefixIcon: const Icon(Icons.build_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        decoration: InputDecoration(
+                          labelText: 'Especialidad',
+                          prefixIcon: const Icon(Icons.build_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
                       ),
                       const SizedBox(height: 12),
 
@@ -695,7 +853,14 @@ class PerfilView extends StatelessWidget {
                         controller: emailController,
                         style: const TextStyle(fontSize: 15),
                         keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(labelText: 'Correo electrónico', prefixIcon: const Icon(Icons.email_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        decoration: InputDecoration(
+                          labelText: 'Correo electrónico',
+                          prefixIcon: const Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
                         validator: (value) {
                           if (value != null && value.trim().isNotEmpty) {
                             if (!value.contains('@') || !value.contains('.')) {
@@ -712,10 +877,19 @@ class PerfilView extends StatelessWidget {
                         style: const TextStyle(fontSize: 15),
                         keyboardType: TextInputType.phone,
                         maxLength: 10,
-                        decoration: InputDecoration(labelText: 'Teléfono', prefixIcon: const Icon(Icons.phone_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true, counterText: ''),
+                        decoration: InputDecoration(
+                          labelText: 'Teléfono',
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                          counterText: '',
+                        ),
                         validator: (value) {
                           if (value != null && value.trim().isNotEmpty) {
-                            if (value.trim().length != 10 || int.tryParse(value.trim()) == null) {
+                            if (value.trim().length != 10 ||
+                                int.tryParse(value.trim()) == null) {
                               return 'Debe ser un número de 10 dígitos válido';
                             }
                           }
@@ -728,31 +902,55 @@ class PerfilView extends StatelessWidget {
                         controller: notasController,
                         style: const TextStyle(fontSize: 15),
                         maxLines: 2,
-                        decoration: InputDecoration(labelText: 'Notas adicionales', prefixIcon: const Icon(Icons.note_alt_outlined), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
+                        decoration: InputDecoration(
+                          labelText: 'Notas adicionales',
+                          prefixIcon: const Icon(Icons.note_alt_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
                       ),
                       const SizedBox(height: 12),
 
-                      const Text('¿Está activo?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF002244))),
+                      const Text(
+                        '¿Está activo?',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF002244),
+                        ),
+                      ),
                       Row(
                         children: [
                           Expanded(
                             child: RadioListTile<bool>(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Sí', style: TextStyle(fontSize: 14)),
+                              title: const Text(
+                                'Sí',
+                                style: TextStyle(fontSize: 14),
+                              ),
                               value: true,
                               groupValue: isActivo,
                               activeColor: const Color(0xFF0066FF),
-                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                              onChanged: (val) => val != null
+                                  ? setModalState(() => isActivo = val)
+                                  : null,
                             ),
                           ),
                           Expanded(
                             child: RadioListTile<bool>(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('No', style: TextStyle(fontSize: 14)),
+                              title: const Text(
+                                'No',
+                                style: TextStyle(fontSize: 14),
+                              ),
                               value: false,
                               groupValue: isActivo,
                               activeColor: const Color(0xFF0066FF),
-                              onChanged: (val) => val != null ? setModalState(() => isActivo = val) : null,
+                              onChanged: (val) => val != null
+                                  ? setModalState(() => isActivo = val)
+                                  : null,
                             ),
                           ),
                         ],
@@ -763,7 +961,12 @@ class PerfilView extends StatelessWidget {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0066FF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0066FF),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                           onPressed: () async {
                             if (!formKeyEditar.currentState!.validate()) {
                               return;
@@ -776,19 +979,21 @@ class PerfilView extends StatelessWidget {
                                   .collection('personal')
                                   .doc(personaDocId)
                                   .update({
-                                'nombre': nombreController.text.trim(),
-                                'puesto': puestoController.text.trim(),
-                                'especialidad': especialidadController.text.trim(),
-                                'email': emailController.text.trim(),
-                                'telefono': telefonoController.text.trim(),
-                                'notas': notasController.text.trim(),
-                                'activo': isActivo,
-                              });
+                                    'nombre': nombreController.text.trim(),
+                                    'puesto': puestoController.text.trim(),
+                                    'especialidad': especialidadController.text
+                                        .trim(),
+                                    'email': emailController.text.trim(),
+                                    'telefono': telefonoController.text.trim(),
+                                    'notas': notasController.text.trim(),
+                                    'activo': isActivo,
+                                  });
 
                               await NotificationService.registrarNotificacion(
                                 tallerId: tallerIdActual,
                                 titulo: 'Trabajador actualizado',
-                                descripcion: 'Se actualizaron los datos de ${nombreController.text.trim()}.',
+                                descripcion:
+                                    'Se actualizaron los datos de ${nombreController.text.trim()}.',
                                 tipo: 'equipo_actualizado',
                                 tag: 'Equipo',
                               );
@@ -796,18 +1001,37 @@ class PerfilView extends StatelessWidget {
                               if (context.mounted) {
                                 Navigator.pop(sheetContext);
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('¡Trabajador actualizado con éxito!', style: TextStyle(fontSize: 15)), backgroundColor: Colors.green),
+                                  const SnackBar(
+                                    content: Text(
+                                      '¡Trabajador actualizado con éxito!',
+                                      style: TextStyle(fontSize: 15),
+                                    ),
+                                    backgroundColor: Colors.green,
+                                  ),
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error al actualizar: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+                                  SnackBar(
+                                    content: Text(
+                                      'Error al actualizar: $e',
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
                                 );
                               }
                             }
                           },
-                          child: const Text('Guardar Cambios', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                          child: const Text(
+                            'Guardar Cambios',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -830,18 +1054,30 @@ class PerfilView extends StatelessWidget {
   }) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Foto del Trabajador', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text(
+                'Foto del Trabajador',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
+                title: const Text(
+                  'Tomar foto con la cámara',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoTrabajador(
@@ -854,8 +1090,14 @@ class PerfilView extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: Color(0xFF0066FF),
+                ),
+                title: const Text(
+                  'Elegir de la galería',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoTrabajador(
@@ -878,26 +1120,44 @@ class PerfilView extends StatelessWidget {
   void _mostrarOpcionesFoto(BuildContext context, String idActual) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Seleccionar Foto del Taller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text(
+                'Seleccionar Foto del Taller',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
+                title: const Text(
+                  'Tomar foto con la cámara',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoTaller(context, ImageSource.camera, idActual);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: Color(0xFF0066FF),
+                ),
+                title: const Text(
+                  'Elegir de la galería',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _subirFotoTaller(context, ImageSource.gallery, idActual);
@@ -911,12 +1171,17 @@ class PerfilView extends StatelessWidget {
   }
 
   // --- MODAL PARA DESPLEGAR LA LISTA DE SERVICIOS ---
-  void _mostrarModalServicios(BuildContext context, List<dynamic> serviciosList) {
+  void _mostrarModalServicios(
+    BuildContext context,
+    List<dynamic> serviciosList,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (modalContext) {
         return DraggableScrollableSheet(
           initialChildSize: 0.6,
@@ -934,7 +1199,10 @@ class PerfilView extends StatelessWidget {
                       width: 40,
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                   Row(
@@ -943,7 +1211,11 @@ class PerfilView extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Servicios del taller (${serviciosList.length})',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244)),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF002244),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -958,39 +1230,98 @@ class PerfilView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Expanded(
                     child: serviciosList.isEmpty
-                        ? const Center(child: Text('No hay servicios registrados en este taller.', style: TextStyle(color: Colors.grey, fontSize: 15)))
+                        ? const Center(
+                            child: Text(
+                              'No hay servicios registrados en este taller.',
+                              style: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 15,
+                              ),
+                            ),
+                          )
                         : ListView.separated(
                             controller: controller,
                             itemCount: serviciosList.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final item = serviciosList[index];
                               if (item is! Map) return const SizedBox.shrink();
 
-                              final String nombre = item['nombre'] ?? 'Servicio sin nombre';
-                              final String desc = item['descripcion'] ?? 'Sin descripción';
-                              final String precio =  item['precio'] ?? 0;
+                              final String nombre =
+                                  item['nombre'] ?? 'Servicio sin nombre';
+                              final String desc =
+                                  item['descripcion'] ?? 'Sin descripción';
+                              final String precio = item['precio'] ?? 0;
                               final bool activo = item['activo'] ?? true;
 
                               return ListTile(
-                                contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                  horizontal: 8,
+                                ),
                                 leading: const CircleAvatar(
                                   backgroundColor: Color(0xFFE8F0FE),
-                                  child: Icon(Icons.build_circle_outlined, color: Color(0xFF0066FF), size: 24),
+                                  child: Icon(
+                                    Icons.build_circle_outlined,
+                                    color: Color(0xFF0066FF),
+                                    size: 24,
+                                  ),
                                 ),
-                                title: Text(nombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF002244)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(desc, style: const TextStyle(fontSize: 14, color: Colors.black54), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                title: Text(
+                                  nombre,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: Color(0xFF002244),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  desc,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.black54,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 trailing: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    Text('\$$precio', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.green)),
+                                    Text(
+                                      '\$$precio',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: Colors.green,
+                                      ),
+                                    ),
                                     const SizedBox(height: 2),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: activo ? Colors.green.shade50 : Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
-                                      child: Text(activo ? 'Disponible' : 'Inactivo', style: TextStyle(fontSize: 12, color: activo ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
-                                    )
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: activo
+                                            ? Colors.green.shade50
+                                            : Colors.red.shade50,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        activo ? 'Disponible' : 'Inactivo',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: activo
+                                              ? Colors.green
+                                              : Colors.red,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               );
@@ -1025,7 +1356,9 @@ class PerfilView extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(24),
@@ -1036,7 +1369,10 @@ class PerfilView extends StatelessWidget {
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
 
               GestureDetector(
@@ -1059,7 +1395,13 @@ class PerfilView extends StatelessWidget {
                         color: const Color(0xFFE8F0FE),
                         image: _getImageProvider(fotoUrl),
                       ),
-                      child: fotoUrl.isEmpty ? const Icon(Icons.person, size: 48, color: Color(0xFF0066FF)) : null,
+                      child: fotoUrl.isEmpty
+                          ? const Icon(
+                              Icons.person,
+                              size: 48,
+                              color: Color(0xFF0066FF),
+                            )
+                          : null,
                     ),
                     Positioned(
                       bottom: 0,
@@ -1067,7 +1409,11 @@ class PerfilView extends StatelessWidget {
                       child: CircleAvatar(
                         radius: 14,
                         backgroundColor: const Color(0xFF0066FF),
-                        child: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                        child: const Icon(
+                          Icons.camera_alt,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -1075,24 +1421,64 @@ class PerfilView extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              Text(nombre, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF002244)), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                nombre,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               const SizedBox(height: 4),
-              Text(puesto, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black54), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(
+                puesto,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black54,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               if (especialidad.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text('Especialidad: $especialidad', style: const TextStyle(fontSize: 13, color: Colors.blueGrey), textAlign: TextAlign.center),
+                Text(
+                  'Especialidad: $especialidad',
+                  style: const TextStyle(fontSize: 13, color: Colors.blueGrey),
+                  textAlign: TextAlign.center,
+                ),
               ],
               if (email.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(email, style: const TextStyle(fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
+                Text(
+                  email,
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
               ],
               if (telefono.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(telefono, style: const TextStyle(fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
+                Text(
+                  telefono,
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
               ],
               if (notas.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text('Notas: $notas', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.black45), textAlign: TextAlign.center),
+                Text(
+                  'Notas: $notas',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.black45,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ],
               const SizedBox(height: 12),
 
@@ -1100,13 +1486,29 @@ class PerfilView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isActivo ? Colors.green.shade50 : Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: isActivo ? Colors.green.shade200 : Colors.red.shade200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                    child: Text(isActivo ? 'Activo' : 'Inactivo', style: TextStyle(fontSize: 12, color: isActivo ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
+                    decoration: BoxDecoration(
+                      color: isActivo
+                          ? Colors.green.shade50
+                          : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isActivo
+                            ? Colors.green.shade200
+                            : Colors.red.shade200,
+                      ),
+                    ),
+                    child: Text(
+                      isActivo ? 'Activo' : 'Inactivo',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isActivo ? Colors.green : Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1129,7 +1531,9 @@ class PerfilView extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF0066FF),
                     side: const BorderSide(color: Color(0xFF0066FF)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -1176,13 +1580,17 @@ class PerfilView extends StatelessWidget {
                             .doc(targetTallerId)
                             .snapshots(),
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState == ConnectionState.waiting) {
-                            return const Center(child: CircularProgressIndicator());
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
                           }
 
                           Map<String, dynamic> tallerData = {};
                           if (snapshot.hasData && snapshot.data!.exists) {
-                            tallerData = snapshot.data!.data() as Map<String, dynamic>;
+                            tallerData =
+                                snapshot.data!.data() as Map<String, dynamic>;
                           }
 
                           return StreamBuilder<QuerySnapshot>(
@@ -1194,23 +1602,33 @@ class PerfilView extends StatelessWidget {
                               int totalResenas = 0;
                               String promedioRating = '0.0';
 
-                              if (resenasSnapshot.hasData && resenasSnapshot.data!.docs.isNotEmpty) {
+                              if (resenasSnapshot.hasData &&
+                                  resenasSnapshot.data!.docs.isNotEmpty) {
                                 final docs = resenasSnapshot.data!.docs;
                                 totalResenas = docs.length;
 
                                 double sumaRating = 0.0;
                                 for (var doc in docs) {
-                                  final data = doc.data() as Map<String, dynamic>;
-                                  final num calificacion = data['calificacion'] ?? data['rating'] ?? 0;
+                                  final data =
+                                      doc.data() as Map<String, dynamic>;
+                                  final num calificacion =
+                                      data['calificacion'] ??
+                                      data['rating'] ??
+                                      0;
                                   sumaRating += calificacion.toDouble();
                                 }
 
                                 if (totalResenas > 0) {
-                                  promedioRating = (sumaRating / totalResenas).toStringAsFixed(1);
+                                  promedioRating = (sumaRating / totalResenas)
+                                      .toStringAsFixed(1);
                                 }
                               } else {
-                                promedioRating = (tallerData['rating'] ?? '0.0').toString();
-                                totalResenas = (tallerData['resenas_count'] as num?)?.toInt() ?? 0;
+                                promedioRating = (tallerData['rating'] ?? '0.0')
+                                    .toString();
+                                totalResenas =
+                                    (tallerData['resenas_count'] as num?)
+                                        ?.toInt() ??
+                                    0;
                               }
 
                               return SingleChildScrollView(
@@ -1218,11 +1636,15 @@ class PerfilView extends StatelessWidget {
                                 child: Column(
                                   children: [
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10.0,
+                                        vertical: 12.0,
+                                      ),
                                       child: Align(
                                         alignment: Alignment.centerLeft,
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: const [
                                             Text(
                                               'Perfil del taller',
@@ -1260,10 +1682,22 @@ class PerfilView extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 14),
 
-                                    _buildInfoTallerCard(context, tallerData, accentBlue, primaryDark, promedioRating, totalResenas),
+                                    _buildInfoTallerCard(
+                                      context,
+                                      tallerData,
+                                      accentBlue,
+                                      primaryDark,
+                                      promedioRating,
+                                      totalResenas,
+                                    ),
                                     const SizedBox(height: 14),
 
-                                    _buildEquipoSubcollectionCard(context, targetTallerId, accentBlue, primaryDark),
+                                    _buildEquipoSubcollectionCard(
+                                      context,
+                                      targetTallerId,
+                                      accentBlue,
+                                      primaryDark,
+                                    ),
                                     const SizedBox(height: 14),
 
                                     // _buildPlanCard(tallerData, accentBlue),
@@ -1298,7 +1732,8 @@ class PerfilView extends StatelessWidget {
     int totalResenas,
   ) {
     // 🛑 SOPORTE DUAL: Lee foto_url o logo_url (como lo guarda la web)
-    final String fotoUrl = tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
+    final String fotoUrl =
+        tallerData['foto_url'] ?? tallerData['logo_url'] ?? '';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1306,10 +1741,7 @@ class PerfilView extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 4,
-          )
+          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4),
         ],
       ),
       child: Row(
@@ -1352,7 +1784,12 @@ class PerfilView extends StatelessWidget {
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+              onTap: () => _mostrarDetalleTaller(
+                context,
+                tallerData,
+                promedioRating,
+                totalResenas,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1372,8 +1809,12 @@ class PerfilView extends StatelessWidget {
                       ),
                       if (tallerData['verificado'] == true) ...[
                         const SizedBox(width: 4),
-                        const Icon(Icons.verified, color: Colors.blue, size: 16),
-                      ]
+                        const Icon(
+                          Icons.verified,
+                          color: Colors.blue,
+                          size: 16,
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -1382,11 +1823,17 @@ class PerfilView extends StatelessWidget {
                       const Icon(Icons.star, color: Colors.amber, size: 15),
                       Text(
                         ' $promedioRating',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
                         ' ($totalResenas reseñas)',
-                        style: const TextStyle(fontSize: 14, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -1412,9 +1859,16 @@ class PerfilView extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               side: BorderSide(color: Colors.grey.shade300),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            onPressed: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+            onPressed: () => _mostrarDetalleTaller(
+              context,
+              tallerData,
+              promedioRating,
+              totalResenas,
+            ),
             child: Row(
               children: [
                 Icon(Icons.visibility_outlined, size: 14, color: accentBlue),
@@ -1456,7 +1910,14 @@ class PerfilView extends StatelessWidget {
   }
 
   // --- INFORMACIÓN GENERAL DEL TALLER (AHORA CLICKEABLE PARA VER COMPLETO) ---
-  Widget _buildInfoTallerCard(BuildContext context, Map<String, dynamic> tallerData, Color accentBlue, Color primaryDark, String promedioRating, int totalResenas) {
+  Widget _buildInfoTallerCard(
+    BuildContext context,
+    Map<String, dynamic> tallerData,
+    Color accentBlue,
+    Color primaryDark,
+    String promedioRating,
+    int totalResenas,
+  ) {
     final dynamic rawServicios = tallerData['servicios_count'];
     List<dynamic> serviciosList = [];
     int totalServicios = 0;
@@ -1470,7 +1931,10 @@ class PerfilView extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         children: [
           Row(
@@ -1480,7 +1944,11 @@ class PerfilView extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Información del taller',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Color(0xFF002244),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1489,30 +1957,45 @@ class PerfilView extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _buildInfoRowItem(
-            Icons.badge_outlined, 
-            'Nombre del taller', 
+            Icons.badge_outlined,
+            'Nombre del taller',
             tallerData['nombre'] ?? 'Taller MexciHub',
-            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+            onTap: () => _mostrarDetalleTaller(
+              context,
+              tallerData,
+              promedioRating,
+              totalResenas,
+            ),
           ),
           _buildInfoRowItem(
-            Icons.description_outlined, 
-            'Descripción', 
+            Icons.description_outlined,
+            'Descripción',
             tallerData['descripcion'] ?? 'Sin descripción disponible.',
             hasArrow: true,
-            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+            onTap: () => _mostrarDetalleTaller(
+              context,
+              tallerData,
+              promedioRating,
+              totalResenas,
+            ),
           ),
           _buildInfoRowItem(
-            Icons.access_time, 
-            'Horario de atención', 
-            _parseHorario(tallerData['horario']), 
+            Icons.access_time,
+            'Horario de atención',
+            _parseHorario(tallerData['horario']),
             hasArrow: true,
-            onTap: () => _mostrarDetalleTaller(context, tallerData, promedioRating, totalResenas),
+            onTap: () => _mostrarDetalleTaller(
+              context,
+              tallerData,
+              promedioRating,
+              totalResenas,
+            ),
           ),
           _buildInfoRowItem(
-            Icons.handyman_outlined, 
-            'Servicios', 
-            'Ver todos ($totalServicios)', 
-            hasArrow: true, 
+            Icons.handyman_outlined,
+            'Servicios',
+            'Ver todos ($totalServicios)',
+            hasArrow: true,
             colorValue: accentBlue,
             onTap: () => _mostrarModalServicios(context, serviciosList),
           ),
@@ -1522,10 +2005,10 @@ class PerfilView extends StatelessWidget {
   }
 
   Widget _buildInfoRowItem(
-    IconData icon, 
-    String label, 
+    IconData icon,
+    String label,
     String value, {
-    bool hasArrow = false, 
+    bool hasArrow = false,
     Color? colorValue,
     VoidCallback? onTap,
   }) {
@@ -1539,16 +2022,29 @@ class PerfilView extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: Colors.grey),
             const SizedBox(width: 8),
-            SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 14, color: Colors.black54), maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Expanded(
+            SizedBox(
+              width: 110,
               child: Text(
-                value,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colorValue ?? const Color(0xFF002244)),
+                label,
+                style: const TextStyle(fontSize: 14, color: Colors.black54),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (hasArrow) const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+            Expanded(
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: colorValue ?? const Color(0xFF002244),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (hasArrow)
+              const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
           ],
         ),
       ),
@@ -1557,14 +2053,17 @@ class PerfilView extends StatelessWidget {
 
   // --- 🛑 SECCIÓN EQUIPO DE TRABAJO USANDO STREAMBUILDER DE LA SUBCOLECCIÓN 'personal' ---
   Widget _buildEquipoSubcollectionCard(
-    BuildContext context, 
+    BuildContext context,
     String tallerIdActual,
-    Color accentBlue, 
+    Color accentBlue,
     Color primaryDark,
   ) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1575,7 +2074,11 @@ class PerfilView extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Equipo de trabajo',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Color(0xFF002244),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1591,14 +2094,19 @@ class PerfilView extends StatelessWidget {
                 .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator()));
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(8.0),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
               }
 
               final docs = snapshot.hasData ? snapshot.data!.docs : [];
 
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  double itemWidth = (constraints.maxWidth - 24) / 4; 
+                  double itemWidth = (constraints.maxWidth - 24) / 4;
                   if (itemWidth < 70) itemWidth = 70;
 
                   return Wrap(
@@ -1610,29 +2118,41 @@ class PerfilView extends StatelessWidget {
                         final doc = docs[index];
                         final dataMiembro = doc.data() as Map<String, dynamic>;
                         final String personaDocId = doc.id;
-                        final String nombre = dataMiembro['nombre'] ?? 'Sin Nombre';
-                        final String puesto = dataMiembro['puesto'] ?? dataMiembro['rol'] ?? 'Mecánico';
+                        final String nombre =
+                            dataMiembro['nombre'] ?? 'Sin Nombre';
+                        final String puesto =
+                            dataMiembro['puesto'] ??
+                            dataMiembro['rol'] ??
+                            'Mecánico';
                         final bool isActivo = dataMiembro['activo'] ?? true;
                         final String fotoUrl = dataMiembro['foto_url'] ?? '';
 
                         return InkWell(
                           borderRadius: BorderRadius.circular(12),
                           onTap: () => _mostrarDetalleMiembro(
-                            context: context, 
+                            context: context,
                             miembro: dataMiembro,
                             tallerIdActual: tallerIdActual,
                             personaDocId: personaDocId,
                           ),
                           child: SizedBox(
                             width: itemWidth,
-                            child: _buildMiembroAvatar(nombre, puesto, isActivo, fotoUrl),
+                            child: _buildMiembroAvatar(
+                              nombre,
+                              puesto,
+                              isActivo,
+                              fotoUrl,
+                            ),
                           ),
                         );
                       }),
 
                       InkWell(
                         borderRadius: BorderRadius.circular(12),
-                        onTap: () => _mostrarModalAgregarTrabajador(context, tallerIdActual),
+                        onTap: () => _mostrarModalAgregarTrabajador(
+                          context,
+                          tallerIdActual,
+                        ),
                         child: SizedBox(
                           width: itemWidth,
                           child: Column(
@@ -1640,11 +2160,31 @@ class PerfilView extends StatelessWidget {
                               CircleAvatar(
                                 radius: 24,
                                 backgroundColor: const Color(0xFFE8F0FE),
-                                child: Icon(Icons.add, color: accentBlue, size: 22),
+                                child: Icon(
+                                  Icons.add,
+                                  color: accentBlue,
+                                  size: 22,
+                                ),
                               ),
                               const SizedBox(height: 6),
-                              const Text('Agregar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              const Text('personal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              const Text(
+                                'Agregar',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const Text(
+                                'personal',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         ),
@@ -1660,7 +2200,12 @@ class PerfilView extends StatelessWidget {
     );
   }
 
-  Widget _buildMiembroAvatar(String nombre, String puesto, bool isActivo, String fotoUrl) {
+  Widget _buildMiembroAvatar(
+    String nombre,
+    String puesto,
+    bool isActivo,
+    String fotoUrl,
+  ) {
     return Column(
       children: [
         Stack(
@@ -1673,7 +2218,9 @@ class PerfilView extends StatelessWidget {
                 color: Colors.grey.shade200,
                 image: _getImageProvider(fotoUrl),
               ),
-              child: fotoUrl.isEmpty ? const Icon(Icons.person, color: Colors.grey, size: 26) : null,
+              child: fotoUrl.isEmpty
+                  ? const Icon(Icons.person, color: Colors.grey, size: 26)
+                  : null,
             ),
             Positioned(
               bottom: 0,
@@ -1691,7 +2238,13 @@ class PerfilView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Text(nombre, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+        Text(
+          nombre,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 2),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -1701,19 +2254,25 @@ class PerfilView extends StatelessWidget {
           ),
           child: Text(
             puesto,
-            style: TextStyle(fontSize: 10, color: Colors.grey.shade700, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.bold,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),
-        )
+        ),
       ],
     );
   }
 
   // --- SECCIÓN DINÁMICA: PLAN Y SUSCRIPCIÓN (SIN BOTÓN) ---
   Widget _buildPlanCard(Map<String, dynamic> tallerData, Color accentBlue) {
-    final Map<String, dynamic> planMap = Map<String, dynamic>.from(tallerData['plan'] as Map? ?? {});
+    final Map<String, dynamic> planMap = Map<String, dynamic>.from(
+      tallerData['plan'] as Map? ?? {},
+    );
 
     final String planNombre = planMap['nombre'] ?? 'Plan Estándar';
     final String planEstado = planMap['estado'] ?? 'Activo';
@@ -1724,8 +2283,18 @@ class PerfilView extends StatelessWidget {
     if (rawVencimiento is Timestamp) {
       final DateTime dt = rawVencimiento.toDate();
       final List<String> meses = [
-        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+        'enero',
+        'febrero',
+        'marzo',
+        'abril',
+        'mayo',
+        'junio',
+        'julio',
+        'agosto',
+        'septiembre',
+        'octubre',
+        'noviembre',
+        'diciembre',
       ];
       vencimientoTexto = '${dt.day} de ${meses[dt.month - 1]} de ${dt.year}';
     } else if (rawVencimiento is String) {
@@ -1735,18 +2304,29 @@ class PerfilView extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: const [
-              Icon(Icons.workspace_premium_outlined, color: Colors.amber, size: 18),
+              Icon(
+                Icons.workspace_premium_outlined,
+                color: Colors.amber,
+                size: 18,
+              ),
               SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Plan y suscripción',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002244)),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Color(0xFF002244),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1762,17 +2342,34 @@ class PerfilView extends StatelessWidget {
                   Expanded(
                     child: Text(
                       planNombre,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.purple),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Colors.purple,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(6)),
-                    child: Text(planEstado, style: const TextStyle(color: Colors.purple, fontSize: 12, fontWeight: FontWeight.bold)),
-                  )
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.purple.shade50,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      planEstado,
+                      style: const TextStyle(
+                        color: Colors.purple,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -1783,7 +2380,7 @@ class PerfilView extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ],
-          )
+          ),
         ],
       ),
     );

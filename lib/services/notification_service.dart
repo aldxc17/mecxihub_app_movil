@@ -13,20 +13,15 @@ class NotificationService {
 
   // --- INICIALIZAR FCM Y NOTIFICACIONES LOCALES ---
   static Future<void> initialize({String defaultTallerId = 'taller_01'}) async {
-    await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/launcher_icon');
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-    );
+    const InitializationSettings initializationSettings =
+        InitializationSettings(android: initializationSettingsAndroid);
 
     await _localNotifications.initialize(initializationSettings);
 
@@ -40,7 +35,8 @@ class NotificationService {
 
     await _localNotifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.createNotificationChannel(channel);
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -145,15 +141,16 @@ class NotificationService {
     required String titulo,
     required String descripcion,
   }) async {
-    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'mecxihub_channel',
-      'Notificaciones MecXiHub',
-      channelDescription: 'Canal de alertas y eventos del taller mecánico',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      icon: '@mipmap/launcher_icon',
-    );
+    const AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'mecxihub_channel',
+          'Notificaciones MecXiHub',
+          channelDescription: 'Canal de alertas y eventos del taller mecánico',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          icon: '@mipmap/launcher_icon',
+        );
 
     const NotificationDetails platformDetails = NotificationDetails(
       android: androidDetails,

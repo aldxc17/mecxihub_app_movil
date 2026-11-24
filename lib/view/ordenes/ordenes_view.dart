@@ -9,7 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class OrdenesView extends StatefulWidget {
   final String tallerId;
-  final String? filtroEstado; // 👈 Parámetro para recibir el filtro del Dashboard
+  final String?
+  filtroEstado; // 👈 Parámetro para recibir el filtro del Dashboard
 
   const OrdenesView({
     super.key,
@@ -56,7 +57,9 @@ class _OrdenesViewState extends State<OrdenesView> {
       return {'bg': Colors.orange.shade100, 'text': Colors.orange.shade900};
     } else if (cat.contains('transmision') || cat.contains('caja')) {
       return {'bg': Colors.purple.shade100, 'text': Colors.purple.shade900};
-    } else if (cat.contains('electrico') || cat.contains('bateria') || cat.contains('sistema eléctrico')) {
+    } else if (cat.contains('electrico') ||
+        cat.contains('bateria') ||
+        cat.contains('sistema eléctrico')) {
       return {'bg': Colors.amber.shade100, 'text': Colors.amber.shade900};
     } else if (cat.contains('suspension') || cat.contains('amortiguadores')) {
       return {'bg': Colors.teal.shade100, 'text': Colors.teal.shade900};
@@ -82,7 +85,8 @@ class _OrdenesViewState extends State<OrdenesView> {
         _selectedStatusFilter = 'En rep.';
       } else if (widget.filtroEstado == 'Pendiente') {
         _selectedStatusFilter = 'Pendientes';
-      } else if (widget.filtroEstado == 'Listo' || widget.filtroEstado == 'Listas') {
+      } else if (widget.filtroEstado == 'Listo' ||
+          widget.filtroEstado == 'Listas') {
         _selectedStatusFilter = 'Listas';
       } else {
         _selectedStatusFilter = widget.filtroEstado!;
@@ -115,7 +119,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final String targetTallerId = idSnapshot.data ?? widget.tallerId;
+                  final String targetTallerId =
+                      idSnapshot.data ?? widget.tallerId;
 
                   return StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
@@ -141,34 +146,50 @@ class _OrdenesViewState extends State<OrdenesView> {
                       // 3. Mapeo de documentos Firestore -> Estructura de la vista
                       final docs = snapshot.data?.docs ?? [];
 
-                      final List<Map<String, dynamic>> allOrders = docs.map((doc) {
+                      final List<Map<String, dynamic>> allOrders = docs.map((
+                        doc,
+                      ) {
                         final data = doc.data() as Map<String, dynamic>;
 
                         final vehiculo =
                             data['vehiculo'] as Map<String, dynamic>? ?? {};
-                        final falla = data['falla'] as Map<String, dynamic>? ?? {};
+                        final falla =
+                            data['falla'] as Map<String, dynamic>? ?? {};
                         final presupuesto =
                             data['presupuesto'] as Map<String, dynamic>? ?? {};
 
-                        final String status = data['estado'] ?? data['status'] ?? 'Pendiente';
-                        
+                        final String status =
+                            data['estado'] ?? data['status'] ?? 'Pendiente';
+
                         // 🛑 USO DE CONVERSIÓN SEGURA PARA FECHAS
-                        final DateTime dateTimeParsed = _parseFechaOrden(data['fecha_orden']);
+                        final DateTime dateTimeParsed = _parseFechaOrden(
+                          data['fecha_orden'],
+                        );
                         String dateStr = 'Reciente';
 
                         final dt = dateTimeParsed;
                         final List<String> meses = [
-                          'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-                          'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+                          'ene',
+                          'feb',
+                          'mar',
+                          'abr',
+                          'may',
+                          'jun',
+                          'jul',
+                          'ago',
+                          'sep',
+                          'oct',
+                          'nov',
+                          'dic',
                         ];
                         final int hora = dt.hour > 12
                             ? dt.hour - 12
                             : (dt.hour == 0 ? 12 : dt.hour);
                         final String amPm = dt.hour >= 12 ? 'PM' : 'AM';
                         final String minutos = dt.minute.toString().padLeft(
-                              2,
-                              '0',
-                            );
+                          2,
+                          '0',
+                        );
 
                         dateStr =
                             '${dt.day} ${meses[dt.month - 1]} ${dt.year} • $hora:$minutos $amPm';
@@ -191,24 +212,32 @@ class _OrdenesViewState extends State<OrdenesView> {
                         }
 
                         // 🛑 EXTRACCIÓN SEGURA DE DATOS DEL AUTO (CON .toString() PARA EVITAR ERROR DE TIPO CON INT)
-                        final String marca = vehiculo['marca']?.toString() ?? '';
-                        final String modelo = vehiculo['modelo']?.toString() ?? '';
+                        final String marca =
+                            vehiculo['marca']?.toString() ?? '';
+                        final String modelo =
+                            vehiculo['modelo']?.toString() ?? '';
                         final String anio = vehiculo['anio']?.toString() ?? '';
-                        final String placas = vehiculo['placas']?.toString() ?? '';
+                        final String placas =
+                            vehiculo['placas']?.toString() ?? '';
                         final String carStr = '$marca $modelo $anio • $placas'
                             .trim();
 
                         // Costos
                         final double priceRaw =
-                            (presupuesto['costo_estimado'] as num?)?.toDouble() ??
+                            (presupuesto['costo_estimado'] as num?)
+                                ?.toDouble() ??
                             0.0;
                         final String priceStr =
                             '\$${priceRaw.toStringAsFixed(0)} MXN';
-                        final String categoriaFalla = falla['categoria'] ?? 'General';
-                        final String prioridadFalla = falla['prioridad'] ?? 'media';
+                        final String categoriaFalla =
+                            falla['categoria'] ?? 'General';
+                        final String prioridadFalla =
+                            falla['prioridad'] ?? 'media';
 
                         // Obtenemos los colores para la categoría de la falla
-                        final categoriaColors = _getColorsByCategoria(categoriaFalla);
+                        final categoriaColors = _getColorsByCategoria(
+                          categoriaFalla,
+                        );
 
                         // Definimos los colores para la prioridad
                         Color prioridadBg = Colors.orange.shade100;
@@ -233,14 +262,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                           'transmision': vehiculo['transmision'] ?? 'Estándar',
                           'falla_descripcion':
                               falla['descripcion'] ?? 'Sin falla reportada',
-                          'tags': [
-                            categoriaFalla,
-                            'Prioridad $prioridadFalla',
-                          ],
-                          'tagColors': [
-                            categoriaColors['bg']!,
-                            prioridadBg,
-                          ],
+                          'tags': [categoriaFalla, 'Prioridad $prioridadFalla'],
+                          'tagColors': [categoriaColors['bg']!, prioridadBg],
                           'textTagColors': [
                             categoriaColors['text']!,
                             prioridadText,
@@ -266,7 +289,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                       final int countListas = allOrders
                           .where(
                             (o) =>
-                                o['status'] == 'Listo' || o['status'] == 'Listas',
+                                o['status'] == 'Listo' ||
+                                o['status'] == 'Listas',
                           )
                           .length;
                       final int countCanceladas = allOrders
@@ -279,44 +303,48 @@ class _OrdenesViewState extends State<OrdenesView> {
                           .length;
 
                       // 5. Filtrado combinado (Búsqueda + Pestaña activa)
-                      List<Map<String, dynamic>> filteredOrders = allOrders.where((
-                        order,
-                      ) {
-                        bool matchesTab = true;
-                        if (_selectedStatusFilter == 'Pendientes') {
-                          matchesTab = order['status'] == 'Pendiente';
-                        } else if (_selectedStatusFilter == 'En rep.') {
-                          matchesTab = order['status'] == 'En reparación';
-                        } else if (_selectedStatusFilter == 'Listas') {
-                          matchesTab =
-                              order['status'] == 'Listo' ||
-                              order['status'] == 'Listas';
-                        } else if (_selectedStatusFilter == 'Canceladas') {
-                          matchesTab =
-                              order['status'] == 'Cancelado' ||
-                              order['status'] == 'Cancelada' ||
-                              order['status'] == 'Canceladas';
-                        }
+                      List<Map<String, dynamic>> filteredOrders = allOrders
+                          .where((order) {
+                            bool matchesTab = true;
+                            if (_selectedStatusFilter == 'Pendientes') {
+                              matchesTab = order['status'] == 'Pendiente';
+                            } else if (_selectedStatusFilter == 'En rep.') {
+                              matchesTab = order['status'] == 'En reparación';
+                            } else if (_selectedStatusFilter == 'Listas') {
+                              matchesTab =
+                                  order['status'] == 'Listo' ||
+                                  order['status'] == 'Listas';
+                            } else if (_selectedStatusFilter == 'Canceladas') {
+                              matchesTab =
+                                  order['status'] == 'Cancelado' ||
+                                  order['status'] == 'Cancelada' ||
+                                  order['status'] == 'Canceladas';
+                            }
 
-                        bool matchesSearch = true;
-                        if (_searchQuery.isNotEmpty) {
-                          final query = _searchQuery.toLowerCase();
-                          final folio = order['folio'].toString().toLowerCase();
-                          final client = order['client'].toString().toLowerCase();
-                          final car = order['car'].toString().toLowerCase();
-                          final tags = (order['tags'] as List<String>)
-                              .join(' ')
-                              .toLowerCase();
+                            bool matchesSearch = true;
+                            if (_searchQuery.isNotEmpty) {
+                              final query = _searchQuery.toLowerCase();
+                              final folio = order['folio']
+                                  .toString()
+                                  .toLowerCase();
+                              final client = order['client']
+                                  .toString()
+                                  .toLowerCase();
+                              final car = order['car'].toString().toLowerCase();
+                              final tags = (order['tags'] as List<String>)
+                                  .join(' ')
+                                  .toLowerCase();
 
-                          matchesSearch =
-                              folio.contains(query) ||
-                              client.contains(query) ||
-                              car.contains(query) ||
-                              tags.contains(query);
-                        }
+                              matchesSearch =
+                                  folio.contains(query) ||
+                                  client.contains(query) ||
+                                  car.contains(query) ||
+                                  tags.contains(query);
+                            }
 
-                        return matchesTab && matchesSearch;
-                      }).toList();
+                            return matchesTab && matchesSearch;
+                          })
+                          .toList();
 
                       // 6. Ordenamiento dinámico
                       if (_selectedSort == 'Más recientes') {
@@ -356,7 +384,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: const [
                                       Text(
                                         'Órdenes de trabajo',
@@ -393,7 +422,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) => const CrearOrden(),
+                                        builder: (context) =>
+                                            const CrearOrden(),
                                       ),
                                     );
                                   },
@@ -418,7 +448,9 @@ class _OrdenesViewState extends State<OrdenesView> {
                             // --- BARRA DE BÚSQUEDA INTERACTIVA ---
                             Container(
                               height: 50,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
@@ -495,9 +527,11 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     count: countPendientes.toString(),
                                     mainColor: Colors.orange,
                                     icon: Icons.access_time,
-                                    isActive: _selectedStatusFilter == 'Pendientes',
+                                    isActive:
+                                        _selectedStatusFilter == 'Pendientes',
                                     onTap: () => setState(
-                                      () => _selectedStatusFilter = 'Pendientes',
+                                      () =>
+                                          _selectedStatusFilter = 'Pendientes',
                                     ),
                                   ),
                                   _buildStatusTab(
@@ -505,7 +539,8 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     count: countEnReparacion.toString(),
                                     mainColor: Colors.blue,
                                     icon: Icons.build_outlined,
-                                    isActive: _selectedStatusFilter == 'En rep.',
+                                    isActive:
+                                        _selectedStatusFilter == 'En rep.',
                                     onTap: () => setState(
                                       () => _selectedStatusFilter = 'En rep.',
                                     ),
@@ -525,9 +560,11 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     count: countCanceladas.toString(),
                                     mainColor: Colors.red,
                                     icon: Icons.cancel_outlined,
-                                    isActive: _selectedStatusFilter == 'Canceladas',
+                                    isActive:
+                                        _selectedStatusFilter == 'Canceladas',
                                     onTap: () => setState(
-                                      () => _selectedStatusFilter = 'Canceladas',
+                                      () =>
+                                          _selectedStatusFilter = 'Canceladas',
                                     ),
                                   ),
                                 ],
@@ -547,7 +584,9 @@ class _OrdenesViewState extends State<OrdenesView> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: Colors.grey.shade200),
+                                    border: Border.all(
+                                      color: Colors.grey.shade200,
+                                    ),
                                   ),
                                   child: DropdownButtonHideUnderline(
                                     child: DropdownButton<String>(
@@ -563,28 +602,31 @@ class _OrdenesViewState extends State<OrdenesView> {
                                       ),
                                       onChanged: (String? newValue) {
                                         if (newValue != null) {
-                                          setState(() => _selectedSort = newValue);
+                                          setState(
+                                            () => _selectedSort = newValue,
+                                          );
                                         }
                                       },
-                                      items: [
-                                        'Más recientes',
-                                        'Más antiguas',
-                                        'Mayor precio',
-                                        'Menor precio',
-                                      ].map<DropdownMenuItem<String>>((
-                                        String value,
-                                      ) {
-                                        return DropdownMenuItem<String>(
-                                          value: value,
-                                          child: Text(
-                                            value,
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
+                                      items:
+                                          [
+                                            'Más recientes',
+                                            'Más antiguas',
+                                            'Mayor precio',
+                                            'Menor precio',
+                                          ].map<DropdownMenuItem<String>>((
+                                            String value,
+                                          ) {
+                                            return DropdownMenuItem<String>(
+                                              value: value,
+                                              child: Text(
+                                                value,
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            );
+                                          }).toList(),
                                     ),
                                   ),
                                 ),
@@ -647,7 +689,9 @@ class _OrdenesViewState extends State<OrdenesView> {
                                     client: item['client'],
                                     car: item['car'],
                                     tags: List<String>.from(item['tags']),
-                                    tagColors: List<Color>.from(item['tagColors']),
+                                    tagColors: List<Color>.from(
+                                      item['tagColors'],
+                                    ),
                                     textTagColors: List<Color>.from(
                                       item['textTagColors'],
                                     ),
@@ -837,10 +881,7 @@ class _OrdenesViewState extends State<OrdenesView> {
                   const SizedBox(height: 4),
                   Text(
                     car,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.black54,
-                    ),
+                    style: const TextStyle(fontSize: 14, color: Colors.black54),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
