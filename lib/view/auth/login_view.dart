@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -31,11 +32,30 @@ class _LoginViewState extends State<LoginView> {
   Timer? _timerBloqueo;
   int _segundosBloqueoActual = 30;
 
+  // --- RECONOCEDORES DE GESTOS PARA ENLACES LEGALES ---
+  late final TapGestureRecognizer _privacidadRecognizer;
+  late final TapGestureRecognizer _terminosRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _privacidadRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        if (!_isBloqueado) _mostrarModalAvisoPrivacidad();
+      };
+    _terminosRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        if (!_isBloqueado) _mostrarModalTerminosYCondiciones();
+      };
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     _timerBloqueo?.cancel();
+    _privacidadRecognizer.dispose();
+    _terminosRecognizer.dispose();
     super.dispose();
   }
 
@@ -86,6 +106,221 @@ class _LoginViewState extends State<LoginView> {
         );
       }
     }
+  }
+
+// --- MODAL: AVISO DE PRIVACIDAD Y PERMISOS ---
+  void _mostrarModalAvisoPrivacidad() {
+    _mostrarModalLegal(
+      titulo: 'Aviso de Privacidad',
+      subtitulo: 'Confidencialidad de la información y permisos de la aplicación',
+      secciones: [
+        const _SeccionLegal(
+          encabezado: '1. Alcance y responsable de la información',
+          cuerpo:
+              'MecXiHub (aplicación móvil) está dirigida exclusivamente a administradores de talleres mecánicos debidamente registrados. Recabamos datos de autenticación (correo electrónico), perfil del administrador y registros operativos del taller (órdenes de trabajo, vehículos y evidencias) con la única finalidad de gestionar las operaciones internas del taller y mantener la seguridad de la cuenta.',
+        ),
+        const _SeccionLegal(
+          encabezado: '2. Confidencialidad y resguardo de datos',
+          cuerpo:
+              'La información operativa y de acceso se almacena en infraestructura en la nube con controles de autenticación y aislamiento por taller. MecXiHub no comercializa ni cede datos personales a terceros ajenos a la operación del servicio. El administrador puede solicitar la actualización o baja de su cuenta a través de los canales oficiales de soporte.',
+        ),
+        const _SeccionLegal(
+          encabezado: '3. Uso del asistente de Inteligencia Artificial (IA)',
+          cuerpo:
+              'La aplicación integra un asistente tipo chatbot configurado mediante reglas del sistema para responder únicamente consultas relacionadas con mecánica automotriz y gestión de taller (bloqueando temas ajenos como recetas, entretenimiento u otros). Las consultas ingresadas son procesadas por los servidores del proveedor de inteligencia artificial externo para generar la respuesta, sujeto a sus propias políticas de tratamiento y retención de datos.',
+        ),
+        const _SeccionLegal(
+          encabezado: '4. Lista de permisos especiales en el dispositivo',
+          cuerpo:
+              '• Cámara: Se utiliza únicamente cuando el administrador captura fotografías de vehículos, fallas o evidencias para órdenes de trabajo. La aplicación siempre solicita autorización explícita del usuario antes de acceder a la cámara.\n'
+              '• Notificaciones Push: Se utilizan para enviar alertas, avisos operativos y actualizaciones relevantes sobre la actividad del taller.\n'
+              '• Micrófono: Se utiliza exclusivamente para la función de dictado por voz dentro de la aplicación, previa autorización del usuario.\n'
+              '• GPS / Ubicación, Contactos, SMS, Llamadas y Almacenamiento externo masivo: La aplicación no solicita ni utiliza ninguno de estos permisos.',
+        ),
+      ],
+    );
+  }
+
+  // --- MODAL: TÉRMINOS Y CONDICIONES ---
+  void _mostrarModalTerminosYCondiciones() {
+    _mostrarModalLegal(
+      titulo: 'Términos y Condiciones',
+      subtitulo: 'Contrato de uso del software y tipo de licencia',
+      secciones: [
+        const _SeccionLegal(
+          encabezado: '1. Tipo de licencia de uso del software',
+          cuerpo:
+              'MecXiHub otorga una licencia de uso propietaria, limitada, no exclusiva, intransferible y revocable para utilizar la aplicación móvil conforme a estos términos. Queda prohibida la reproducción, ingeniería inversa, redistribución o comercialización no autorizada del software, su código fuente, interfaces y elementos visuales.',
+        ),
+        const _SeccionLegal(
+          encabezado: '2. Perfil de usuario autorizado (Solo Administradores)',
+          cuerpo:
+              'El acceso y uso de la aplicación móvil MecXiHub está restringido exclusivamente a cuentas con rol de Administrador de Taller asignado. Los usuarios conductores o clientes finales no tienen acceso a esta aplicación móvil.',
+        ),
+        const _SeccionLegal(
+          encabezado: '3. Uso correcto del asistente de IA y del sistema',
+          cuerpo:
+              'El administrador se compromete a resguardar sus credenciales de acceso, registrar información verídica en sus órdenes de trabajo y utilizar el asistente de inteligencia artificial únicamente como apoyo técnico en temas de mecánica y operación del taller. Las respuestas generadas por la IA son orientativas y no sustituyen el criterio técnico profesional del mecánico.',
+        ),
+        const _SeccionLegal(
+          encabezado: '4. Disponibilidad del servicio y responsabilidades',
+          cuerpo:
+              'El funcionamiento de la aplicación depende de la conexión a internet y de servicios en la nube de terceros (autenticación, base de datos, notificaciones push y motor de IA). MecXiHub podrá realizar actualizaciones o mantenimientos para mejorar el rendimiento y la seguridad de la plataforma.',
+        ),
+      ],
+    );
+  }
+
+  // --- PLANTILLA REUTILIZABLE PARA MODALES LEGALES ---
+  void _mostrarModalLegal({
+    required String titulo,
+    required String subtitulo,
+    required List<_SeccionLegal> secciones,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: primaryDark,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                ),
+              ),
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                titulo,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitulo,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.15),
+                  ),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: scrollController,
+                      padding: const EdgeInsets.all(20),
+                      itemCount: secciones.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 16),
+                      itemBuilder: (context, index) {
+                        final seccion = secciones[index];
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                seccion.encabezado,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                seccion.cuerpo,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 13,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentBlue,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text(
+                          'Entendido',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   // --- LÓGICA DE INICIO DE SESIÓN CON FIREBASE AUTHENTICATION ---
@@ -263,6 +498,13 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
+    const TextStyle linkStyle = TextStyle(
+      color: Colors.white,
+      fontWeight: FontWeight.bold,
+      fontSize: 14,
+      decoration: TextDecoration.underline,
+    );
+
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -505,7 +747,42 @@ class _LoginViewState extends State<LoginView> {
                                   ),
                           ),
                         ),
-                        const Spacer(flex: 4),
+
+                        const Spacer(flex: 3),
+                        const SizedBox(height: 16),
+
+                        // --- OPCIONES LEGALES CON MODALES INDEPENDIENTES ---
+                        Center(
+                          child: Opacity(
+                            opacity: _isBloqueado ? 0.5 : 1.0,
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'Aviso de Privacidad',
+                                    style: linkStyle,
+                                    recognizer: _privacidadRecognizer,
+                                  ),
+                                  const TextSpan(
+                                    text: '  ·  ',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: 'Términos y Condiciones',
+                                    style: linkStyle,
+                                    recognizer: _terminosRecognizer,
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -612,4 +889,14 @@ class _LoginViewState extends State<LoginView> {
       ),
     );
   }
+}
+
+class _SeccionLegal {
+  final String encabezado;
+  final String cuerpo;
+
+  const _SeccionLegal({
+    required this.encabezado,
+    required this.cuerpo,
+  });
 }
