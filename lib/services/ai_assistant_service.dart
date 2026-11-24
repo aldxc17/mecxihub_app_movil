@@ -23,13 +23,13 @@ class AiChatAttachment {
 }
 
 class AiPendingOrderAction {
-  const AiPendingOrderAction({required this.functionCall});
+  AiPendingOrderAction({required this.functionCall})
+    : arguments = Map<String, Object?>.from(functionCall.args);
 
   final FunctionCall functionCall;
+  final Map<String, Object?> arguments;
 
   String get type => functionCall.name;
-
-  Map<String, Object?> get arguments => functionCall.args;
 
   String get folio => arguments['folio']?.toString() ?? '';
 }
@@ -249,6 +249,20 @@ class AiAssistantService {
     List<AiChatAttachment> attachments,
     List<Content> history,
   ) {
+    final orderCreationPatterns = [
+      RegExp(
+        r'\b(crea|crear|genera|generar|haz|hacer|agrega|agregar|nuevo|nueva|registra|registrar)\b.{0,50}\b(registro|orden|alta)\b',
+      ),
+      RegExp(
+        r'\b(registro|orden|alta)\b.{0,50}\b(crea|crear|nuevo|nueva|agrega|agregar|registra|registrar)\b',
+      ),
+    ];
+    if (orderCreationPatterns.any(
+      (pattern) => pattern.hasMatch(_normalizeForScope(message)),
+    )) {
+      return false;
+    }
+
     final markupOrScriptPattern = RegExp(
       r'<\s*/?\s*(script|iframe|img|svg|object|embed|style|link|body|form|input|meta)\b|javascript\s*:|\bon(error|load|click|mouseover|focus)\s*=|\b(alert|eval|prompt|confirm)\s*\(|document\.(cookie|write|location)|\bwindow\.location|(union\s+select|drop\s+table|or\s+1\s*=\s*1)',
       caseSensitive: false,
