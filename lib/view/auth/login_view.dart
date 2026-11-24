@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -127,14 +126,16 @@ class _LoginViewState extends State<LoginView> {
         setState(() => _intentosFallidos++);
         if (_intentosFallidos >= 3) {
           _iniciarBloqueo();
-          if (mounted)
+          if (mounted) {
             _mostrarSnackBar(
               'Demasiados intentos fallidos. Cuenta bloqueada temporalmente.',
               Colors.red,
             );
+          }
         } else {
-          if (mounted)
+          if (mounted) {
             _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+          }
         }
         return;
       }
@@ -164,33 +165,37 @@ class _LoginViewState extends State<LoginView> {
         setState(() => _intentosFallidos++);
         if (_intentosFallidos >= 3) {
           _iniciarBloqueo();
-          if (mounted)
+          if (mounted) {
             _mostrarSnackBar(
               'Demasiados intentos fallidos. Cuenta bloqueada temporalmente.',
               Colors.red,
             );
+          }
         } else {
-          if (mounted)
+          if (mounted) {
             _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+          }
         }
         return;
       }
 
       if (userData['activo'] == false) {
         await FirebaseAuth.instance.signOut();
-        if (mounted)
+        if (mounted) {
           _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
+        }
         return;
       }
 
       final String? tallerId = userData['taller_id'];
 
       if (tallerId == null || tallerId.isEmpty) {
-        if (mounted)
+        if (mounted) {
           _mostrarSnackBar(
             'El usuario no tiene un taller asignado.',
             Colors.orange,
           );
+        }
         return;
       }
 
@@ -221,11 +226,12 @@ class _LoginViewState extends State<LoginView> {
 
       if (_intentosFallidos >= 3) {
         _iniciarBloqueo();
-        if (mounted)
+        if (mounted) {
           _mostrarSnackBar(
             'Demasiados intentos fallidos. Bloqueado por $_segundosBloqueoActual segundos.',
             Colors.red,
           );
+        }
       } else {
         if (mounted) _mostrarSnackBar(mensaje, Colors.red);
       }
@@ -234,8 +240,9 @@ class _LoginViewState extends State<LoginView> {
       if (_intentosFallidos >= 3) {
         _iniciarBloqueo();
       }
-      if (mounted)
+      if (mounted) {
         _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -256,12 +263,6 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle linkStyle = TextStyle(
-      color: Colors.white,
-      fontWeight: FontWeight.bold,
-      fontSize: 15,
-    );
-
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -440,7 +441,9 @@ class _LoginViewState extends State<LoginView> {
                             GestureDetector(
                               onTap: _isBloqueado
                                   ? null
-                                  : () => _abrirEnlaceExterno('https://mecxihub.com/login?modal=recuperar'),
+                                  : () => _abrirEnlaceExterno(
+                                      'https://mecxihub.com/login?modal=recuperar',
+                                    ),
                               child: const Text(
                                 '¿Olvidaste tu contraseña? ',
                                 style: TextStyle(
@@ -502,44 +505,7 @@ class _LoginViewState extends State<LoginView> {
                                   ),
                           ),
                         ),
-
                         const Spacer(flex: 4),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: 'Aviso de Privacidad',
-                                      style: linkStyle,
-                                      recognizer: TapGestureRecognizer()
-                                        ..onTap = () => _abrirEnlaceExterno('https://mecxihub.com/privacidad'),
-                                    ),
-                                    const TextSpan(
-                                      text: ' · ',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: 'Términos y Condiciones',
-                                      style: linkStyle,
-                                      recognizer: TapGestureRecognizer()
-                                        ..onTap = () => _abrirEnlaceExterno('https://mecxihub.com/terminos'),
-                                    ),
-                                  ],
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 36),
                       ],
                     ),
                   ),
