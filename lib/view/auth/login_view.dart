@@ -101,7 +101,10 @@ class _LoginViewState extends State<LoginView> {
       if (emailVal.isEmpty && passVal.isEmpty) {
         _mostrarSnackBar('Usuario y contraseña requeridos.', Colors.orange);
       } else {
-        _mostrarSnackBar('Por favor, corrige los errores en el formulario.', Colors.orange);
+        _mostrarSnackBar(
+          'Por favor, corrige los errores en el formulario.',
+          Colors.orange,
+        );
       }
       return;
     }
@@ -114,9 +117,9 @@ class _LoginViewState extends State<LoginView> {
     try {
       final UserCredential userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(
-        email: inputEmail,
-        password: inputPassword,
-      );
+            email: inputEmail,
+            password: inputPassword,
+          );
 
       final User? user = userCredential.user;
 
@@ -124,9 +127,14 @@ class _LoginViewState extends State<LoginView> {
         setState(() => _intentosFallidos++);
         if (_intentosFallidos >= 3) {
           _iniciarBloqueo();
-          if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Cuenta bloqueada temporalmente.', Colors.red);
+          if (mounted)
+            _mostrarSnackBar(
+              'Demasiados intentos fallidos. Cuenta bloqueada temporalmente.',
+              Colors.red,
+            );
         } else {
-          if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+          if (mounted)
+            _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
         }
         return;
       }
@@ -156,23 +164,33 @@ class _LoginViewState extends State<LoginView> {
         setState(() => _intentosFallidos++);
         if (_intentosFallidos >= 3) {
           _iniciarBloqueo();
-          if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Cuenta bloqueada temporalmente.', Colors.red);
+          if (mounted)
+            _mostrarSnackBar(
+              'Demasiados intentos fallidos. Cuenta bloqueada temporalmente.',
+              Colors.red,
+            );
         } else {
-          if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+          if (mounted)
+            _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
         }
         return;
       }
 
       if (userData['activo'] == false) {
         await FirebaseAuth.instance.signOut();
-        if (mounted) _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
+        if (mounted)
+          _mostrarSnackBar('Esta cuenta está desactivada.', Colors.orange);
         return;
       }
 
       final String? tallerId = userData['taller_id'];
 
       if (tallerId == null || tallerId.isEmpty) {
-        if (mounted) _mostrarSnackBar('El usuario no tiene un taller asignado.', Colors.orange);
+        if (mounted)
+          _mostrarSnackBar(
+            'El usuario no tiene un taller asignado.',
+            Colors.orange,
+          );
         return;
       }
 
@@ -184,7 +202,10 @@ class _LoginViewState extends State<LoginView> {
       await prefs.setBool('is_logged_in', true);
 
       if (mounted) {
-        _mostrarSnackBar('¡Bienvenido ${userData['nombre_completo'] ?? ''}!', Colors.green);
+        _mostrarSnackBar(
+          '¡Bienvenido ${userData['nombre_completo'] ?? ''}!',
+          Colors.green,
+        );
 
         Navigator.pushReplacement(
           context,
@@ -200,7 +221,11 @@ class _LoginViewState extends State<LoginView> {
 
       if (_intentosFallidos >= 3) {
         _iniciarBloqueo();
-        if (mounted) _mostrarSnackBar('Demasiados intentos fallidos. Bloqueado por $_segundosBloqueoActual segundos.', Colors.red);
+        if (mounted)
+          _mostrarSnackBar(
+            'Demasiados intentos fallidos. Bloqueado por $_segundosBloqueoActual segundos.',
+            Colors.red,
+          );
       } else {
         if (mounted) _mostrarSnackBar(mensaje, Colors.red);
       }
@@ -209,7 +234,8 @@ class _LoginViewState extends State<LoginView> {
       if (_intentosFallidos >= 3) {
         _iniciarBloqueo();
       }
-      if (mounted) _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
+      if (mounted)
+        _mostrarSnackBar('Usuario o contraseña incorrectos.', Colors.red);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -218,7 +244,10 @@ class _LoginViewState extends State<LoginView> {
   void _mostrarSnackBar(String mensaje, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(mensaje, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+        content: Text(
+          mensaje,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: color,
         duration: const Duration(seconds: 3),
       ),
@@ -242,9 +271,7 @@ class _LoginViewState extends State<LoginView> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight,
-                ),
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
                   child: Form(
                     key: _formKey,
@@ -270,8 +297,12 @@ class _LoginViewState extends State<LoginView> {
                                     "assets/images/logo.png",
                                     height: 35,
                                     fit: BoxFit.contain,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        const Icon(Icons.build_circle, size: 28),
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            const Icon(
+                                              Icons.build_circle,
+                                              size: 28,
+                                            ),
                                   ),
                                 ),
                               ),
@@ -318,7 +349,11 @@ class _LoginViewState extends State<LoginView> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.lock_clock, color: Colors.white, size: 20),
+                                const Icon(
+                                  Icons.lock_clock,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 10),
                                 Text(
                                   'Bloqueado. Espera $_tiempoRestanteBloqueo s',
@@ -349,7 +384,9 @@ class _LoginViewState extends State<LoginView> {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Usuario y contraseña requeridos.';
                               }
-                              final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                              final emailRegex = RegExp(
+                                r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                              );
                               if (!emailRegex.hasMatch(value.trim())) {
                                 return 'Ingresa un correo válido.';
                               }
@@ -385,9 +422,14 @@ class _LoginViewState extends State<LoginView> {
                                 size: 18,
                                 color: Colors.white,
                               ),
-                              onPressed: _isBloqueado ? null : () {
-                                setState(() => _isPasswordVisible = !_isPasswordVisible);
-                              },
+                              onPressed: _isBloqueado
+                                  ? null
+                                  : () {
+                                      setState(
+                                        () => _isPasswordVisible =
+                                            !_isPasswordVisible,
+                                      );
+                                    },
                             ),
                           ),
                         ),
@@ -422,19 +464,23 @@ class _LoginViewState extends State<LoginView> {
                                 color: accentBlue.withValues(alpha: 0.3),
                                 blurRadius: 8,
                                 offset: const Offset(0, 3),
-                              )
+                              ),
                             ],
                           ),
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _isBloqueado ? Colors.grey : accentBlue,
+                              backgroundColor: _isBloqueado
+                                  ? Colors.grey
+                                  : accentBlue,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               elevation: 0,
                             ),
-                            onPressed: (_isLoading || _isBloqueado) ? null : _iniciarSesion,
+                            onPressed: (_isLoading || _isBloqueado)
+                                ? null
+                                : _iniciarSesion,
                             child: _isLoading
                                 ? const SizedBox(
                                     height: 20,
@@ -445,7 +491,9 @@ class _LoginViewState extends State<LoginView> {
                                     ),
                                   )
                                 : Text(
-                                    _isBloqueado ? 'Bloqueado (${_tiempoRestanteBloqueo}s)' : 'Iniciar Sesión',
+                                    _isBloqueado
+                                        ? 'Bloqueado (${_tiempoRestanteBloqueo}s)'
+                                        : 'Iniciar Sesión',
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -534,7 +582,8 @@ class _LoginViewState extends State<LoginView> {
       obscureText: isObscure,
       keyboardType: keyboardType,
       validator: validator,
-      enabled: enabled, // 🛑 Bloquea la escritura en el input pero permite abrir y cerrar el teclado
+      enabled:
+          enabled, // 🛑 Bloquea la escritura en el input pero permite abrir y cerrar el teclado
       style: const TextStyle(
         color: Colors.white,
         fontSize: 13,
@@ -552,7 +601,10 @@ class _LoginViewState extends State<LoginView> {
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.12),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(
@@ -576,24 +628,15 @@ class _LoginViewState extends State<LoginView> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: Color(0xFF0066FF),
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: Colors.redAccent,
-            width: 1.2,
-          ),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: Colors.redAccent,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
         ),
         errorStyle: const TextStyle(
           color: Colors.redAccent,

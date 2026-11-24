@@ -10,12 +10,19 @@ import 'package:mecxihub_app_movil/services/voice_dictation_service.dart';
 // --- CLASE AUXILIAR PARA GESTIONAR MÚLTIPLES FALLAS (INCLUYE PRECIO INDIVIDUAL Y TRABAJADOR) ---
 class FallaItemEdit {
   final TextEditingController descripcionController = TextEditingController();
-  final TextEditingController precioController = TextEditingController(text: '');
+  final TextEditingController precioController = TextEditingController(
+    text: '',
+  );
   String? categoria;
   double precioServicio;
   String? trabajadorAsignado;
 
-  FallaItemEdit({String? descripcion, this.categoria, this.precioServicio = 0.0, this.trabajadorAsignado}) {
+  FallaItemEdit({
+    String? descripcion,
+    this.categoria,
+    this.precioServicio = 0.0,
+    this.trabajadorAsignado,
+  }) {
     if (descripcion != null) {
       descripcionController.text = descripcion;
     }
@@ -34,11 +41,7 @@ class EditarOrden extends StatefulWidget {
   final String docId;
   final Map<String, dynamic> datosOrden;
 
-  const EditarOrden({
-    super.key,
-    required this.docId,
-    required this.datosOrden,
-  });
+  const EditarOrden({super.key, required this.docId, required this.datosOrden});
 
   @override
   State<EditarOrden> createState() => _EditarOrdenState();
@@ -53,43 +56,67 @@ class _EditarOrdenState extends State<EditarOrden> {
   final _formKey = GlobalKey<FormState>();
 
   // --- CONTROLADORES PARA CAMPOS DE TEXTO ---
-  late final TextEditingController _clienteNombreController = TextEditingController(
-    text: widget.datosOrden['cliente_nombre'] ?? '',
-  );
-  late final TextEditingController _clienteTelefonoController = TextEditingController(
-    text: widget.datosOrden['cliente_telefono'] ?? '',
-  );
-  late final TextEditingController _clienteEmailController = TextEditingController(
-    text: widget.datosOrden['cliente_email'] ?? '',
-  );
+  late final TextEditingController _clienteNombreController =
+      TextEditingController(text: widget.datosOrden['cliente_nombre'] ?? '');
+  late final TextEditingController _clienteTelefonoController =
+      TextEditingController(text: widget.datosOrden['cliente_telefono'] ?? '');
+  late final TextEditingController _clienteEmailController =
+      TextEditingController(text: widget.datosOrden['cliente_email'] ?? '');
 
   late final TextEditingController _placasController = TextEditingController(
-    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['placas']?.toString() ?? '',
+    text:
+        (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['placas']
+            ?.toString() ??
+        '',
   );
   late final TextEditingController _kmController = TextEditingController(
-    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['kilometraje']?.toString() ?? '',
+    text:
+        (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ??
+                {})['kilometraje']
+            ?.toString() ??
+        '',
   );
 
   // CONTROLLERS PARA MARCA, MODELO Y COLOR LIBRES
   late final TextEditingController _marcaController = TextEditingController(
-    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['marca']?.toString() ?? '',
+    text:
+        (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['marca']
+            ?.toString() ??
+        '',
   );
   late final TextEditingController _modeloController = TextEditingController(
-    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['modelo']?.toString() ?? '',
+    text:
+        (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['modelo']
+            ?.toString() ??
+        '',
   );
   late final TextEditingController _colorController = TextEditingController(
-    text: (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['color']?.toString() ?? '',
+    text:
+        (widget.datosOrden['vehiculo'] as Map<String, dynamic>? ?? {})['color']
+            ?.toString() ??
+        '',
   );
 
-  late final TextEditingController _costoEstimadoController = TextEditingController(
-    text: ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {})['costo_estimado'] ?? 0.0).toString(),
-  );
+  late final TextEditingController _costoEstimadoController =
+      TextEditingController(
+        text:
+            ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ??
+                        {})['costo_estimado'] ??
+                    0.0)
+                .toString(),
+      );
   late final TextEditingController _anticipoController = TextEditingController(
-    text: ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ?? {})['anticipo'] ?? 0.0).toString(),
+    text:
+        ((widget.datosOrden['presupuesto'] as Map<String, dynamic>? ??
+                    {})['anticipo'] ??
+                0.0)
+            .toString(),
   );
 
-  late final TextEditingController _fechaIngresoController = TextEditingController();
-  late final TextEditingController _fechaEntregaController = TextEditingController();
+  late final TextEditingController _fechaIngresoController =
+      TextEditingController();
+  late final TextEditingController _fechaEntregaController =
+      TextEditingController();
 
   // --- LISTA DINÁMICA DE FALLAS, SERVICIOS Y EQUIPO DESDE FIRESTORE ---
   final List<FallaItemEdit> _fallasLista = [];
@@ -119,9 +146,9 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   // --- VARIABLES DE ESTADO ---
   String? _selectedAnio;
-  String? _selectedPrioridad; 
+  String? _selectedPrioridad;
   String? _selectedMetodoPago;
-  
+
   String _estadoActual = 'Pendiente';
   String? _fotoVehiculoUrl;
   List<String> _evidenciasUrls = [];
@@ -129,9 +156,16 @@ class _EditarOrdenState extends State<EditarOrden> {
   bool _isSaving = false;
 
   // --- LISTAS FIJAS DE OPCIONES ---
-  final List<String> _anios = List.generate(27, (index) => (2030 - index).toString());
+  final List<String> _anios = List.generate(
+    27,
+    (index) => (2030 - index).toString(),
+  );
   final List<String> _prioridades = ['Baja', 'Media', 'Alta', 'Urgente'];
-  final List<String> _metodosPago = ['Efectivo', 'Tarjeta de Débito/Crédito', 'Transferencia'];
+  final List<String> _metodosPago = [
+    'Efectivo',
+    'Tarjeta de Débito/Crédito',
+    'Transferencia',
+  ];
 
   @override
   void initState() {
@@ -144,11 +178,11 @@ class _EditarOrdenState extends State<EditarOrden> {
   double _parsePrecioString(dynamic precioRaw) {
     if (precioRaw == null) return 0.0;
     String precioStr = precioRaw.toString().trim();
-    
+
     if (precioStr.contains('-')) {
       precioStr = precioStr.split('-').first.trim();
     }
-    
+
     precioStr = precioStr.replaceAll(RegExp(r'[^\d.]'), '');
     return double.tryParse(precioStr) ?? 0.0;
   }
@@ -171,28 +205,48 @@ class _EditarOrdenState extends State<EditarOrden> {
     final presupuesto = data['presupuesto'] as Map<String, dynamic>? ?? {};
 
     // Configurar fechas de manera segura
-    _fechaIngresoDT = _parseFechaFlexible(data['fecha_orden']) ?? DateTime.now();
-    _fechaIngresoController.text = "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
+    _fechaIngresoDT =
+        _parseFechaFlexible(data['fecha_orden']) ?? DateTime.now();
+    _fechaIngresoController.text =
+        "${_fechaIngresoDT!.day}/${_fechaIngresoDT!.month}/${_fechaIngresoDT!.year}";
 
     _fechaEntregaDT = _parseFechaFlexible(data['fecha_entrega_estimada']);
     if (_fechaEntregaDT != null) {
-      _fechaEntregaController.text = "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}";
+      _fechaEntregaController.text =
+          "${_fechaEntregaDT!.day}/${_fechaEntregaDT!.month}/${_fechaEntregaDT!.year}";
     }
 
-    _selectedAnio = VoiceDictationService.buscarCoincidencia(vehiculo['anio']?.toString() ?? '', _anios);
+    _selectedAnio = VoiceDictationService.buscarCoincidencia(
+      vehiculo['anio']?.toString() ?? '',
+      _anios,
+    );
 
-    String prioridadPorDefecto = data['prioridad_general']?.toString() ?? 'Media';
-    if (data['falla'] != null && data['falla'] is Map && data['falla']['prioridad'] != null) {
+    String prioridadPorDefecto =
+        data['prioridad_general']?.toString() ?? 'Media';
+    if (data['falla'] != null &&
+        data['falla'] is Map &&
+        data['falla']['prioridad'] != null) {
       prioridadPorDefecto = data['falla']['prioridad'].toString();
     }
-    _selectedPrioridad = VoiceDictationService.buscarCoincidencia(prioridadPorDefecto, _prioridades) ?? 'Media';
+    _selectedPrioridad =
+        VoiceDictationService.buscarCoincidencia(
+          prioridadPorDefecto,
+          _prioridades,
+        ) ??
+        'Media';
 
-    _estadoActual = data['estado']?.toString() ?? data['status']?.toString() ?? 'Pendiente';
-    _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(presupuesto['metodo_pago']?.toString() ?? 'Efectivo', _metodosPago);
+    _estadoActual =
+        data['estado']?.toString() ?? data['status']?.toString() ?? 'Pendiente';
+    _selectedMetodoPago = VoiceDictationService.buscarCoincidencia(
+      presupuesto['metodo_pago']?.toString() ?? 'Efectivo',
+      _metodosPago,
+    );
 
     _fotoVehiculoUrl = vehiculo['foto_url']?.toString();
     if (data['evidencias'] != null && data['evidencias'] is List) {
-      _evidenciasUrls = List<String>.from(data['evidencias'].map((e) => e.toString()));
+      _evidenciasUrls = List<String>.from(
+        data['evidencias'].map((e) => e.toString()),
+      );
     }
   }
 
@@ -201,16 +255,19 @@ class _EditarOrdenState extends State<EditarOrden> {
     final data = widget.datosOrden;
     await _cargarDatosTaller();
 
-    List<dynamic> fallasCargadas = data['fallas_multiples'] as List<dynamic>? ?? [];
+    List<dynamic> fallasCargadas =
+        data['fallas_multiples'] as List<dynamic>? ?? [];
     if (fallasCargadas.isEmpty && data['falla'] != null) {
       fallasCargadas = [data['falla']];
     } else if (fallasCargadas.isEmpty && data['falla_descripcion'] != null) {
-      fallasCargadas = [{
-        'descripcion': data['falla_descripcion'],
-        'categoria': 'General',
-        'precio': data['presupuesto']?['costo_estimado'] ?? 0.0,
-        'trabajador_asignado': data['trabajador_asignado'],
-      }];
+      fallasCargadas = [
+        {
+          'descripcion': data['falla_descripcion'],
+          'categoria': 'General',
+          'precio': data['presupuesto']?['costo_estimado'] ?? 0.0,
+          'trabajador_asignado': data['trabajador_asignado'],
+        },
+      ];
     }
 
     if (mounted) {
@@ -220,14 +277,23 @@ class _EditarOrdenState extends State<EditarOrden> {
             final map = f as Map<String, dynamic>? ?? {};
             final catGuardada = map['categoria']?.toString() ?? 'General';
             final precioGuardado = _parsePrecioString(map['precio']);
-            final trabajadorGuardado = map['trabajador_asignado']?.toString() ?? data['trabajador_asignado']?.toString();
-            
-            _fallasLista.add(FallaItemEdit(
-              descripcion: map['descripcion']?.toString() ?? '',
-              categoria: _serviciosTaller.any((s) => s['nombre'] == catGuardada) ? catGuardada : null,
-              precioServicio: precioGuardado,
-              trabajadorAsignado: _equipoTaller.contains(trabajadorGuardado) ? trabajadorGuardado : null,
-            ));
+            final trabajadorGuardado =
+                map['trabajador_asignado']?.toString() ??
+                data['trabajador_asignado']?.toString();
+
+            _fallasLista.add(
+              FallaItemEdit(
+                descripcion: map['descripcion']?.toString() ?? '',
+                categoria:
+                    _serviciosTaller.any((s) => s['nombre'] == catGuardada)
+                    ? catGuardada
+                    : null,
+                precioServicio: precioGuardado,
+                trabajadorAsignado: _equipoTaller.contains(trabajadorGuardado)
+                    ? trabajadorGuardado
+                    : null,
+              ),
+            );
           }
         } else {
           _agregarFalla();
@@ -238,8 +304,10 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   Future<void> _cargarDatosTaller() async {
     try {
-      final String tallerIdEfectivo = widget.datosOrden['taller_id']?.toString() ?? await _getTallerIdEfectivo();
-      
+      final String tallerIdEfectivo =
+          widget.datosOrden['taller_id']?.toString() ??
+          await _getTallerIdEfectivo();
+
       final docSnapshot = await FirebaseFirestore.instance
           .collection('talleres')
           .doc(tallerIdEfectivo)
@@ -248,14 +316,18 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (docSnapshot.exists && docSnapshot.data() != null) {
         final data = docSnapshot.data() as Map<String, dynamic>;
 
-        if (data['servicios_count'] != null && data['servicios_count'] is List) {
+        if (data['servicios_count'] != null &&
+            data['servicios_count'] is List) {
           final List<dynamic> rawList = data['servicios_count'];
 
           final List<Map<String, dynamic>> serviciosActivos = rawList
               .map((e) => Map<String, dynamic>.from(e))
               .where((servicio) {
-                final dynamic activoVal = servicio['activo'] ?? servicio['status'];
-                if (activoVal == false || activoVal == 'Inactivo' || activoVal == 'inactivo') {
+                final dynamic activoVal =
+                    servicio['activo'] ?? servicio['status'];
+                if (activoVal == false ||
+                    activoVal == 'Inactivo' ||
+                    activoVal == 'inactivo') {
                   return false;
                 }
                 return true;
@@ -301,17 +373,21 @@ class _EditarOrdenState extends State<EditarOrden> {
   Future<String> _getTallerIdEfectivo() async {
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getString('taller_id');
-    return (savedId != null && savedId.isNotEmpty) ? savedId : (widget.datosOrden['taller_id']?.toString() ?? 'taller_01');
+    return (savedId != null && savedId.isNotEmpty)
+        ? savedId
+        : (widget.datosOrden['taller_id']?.toString() ?? 'taller_01');
   }
 
   void _agregarFalla() {
     setState(() {
-      _fallasLista.add(FallaItemEdit(
-        descripcion: '',
-        categoria: null,
-        precioServicio: 0.0,
-        trabajadorAsignado: null,
-      ));
+      _fallasLista.add(
+        FallaItemEdit(
+          descripcion: '',
+          categoria: null,
+          precioServicio: 0.0,
+          trabajadorAsignado: null,
+        ),
+      );
       _fallaActivaIndex = _fallasLista.length - 1;
       _calcularCostoTotal();
     });
@@ -329,7 +405,13 @@ class _EditarOrdenState extends State<EditarOrden> {
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Debe registrar al menos una falla o síntoma', style: TextStyle(fontSize: 15)), backgroundColor: Colors.orange),
+        const SnackBar(
+          content: Text(
+            'Debe registrar al menos una falla o síntoma',
+            style: TextStyle(fontSize: 15),
+          ),
+          backgroundColor: Colors.orange,
+        ),
       );
     }
   }
@@ -380,7 +462,13 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (!ok) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Permiso de micrófono denegado', style: TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+            const SnackBar(
+              content: Text(
+                'Permiso de micrófono denegado',
+                style: TextStyle(fontSize: 15),
+              ),
+              backgroundColor: Colors.red,
+            ),
           );
         }
         return;
@@ -414,7 +502,8 @@ class _EditarOrdenState extends State<EditarOrden> {
     final t = textoCompleto.toLowerCase();
 
     if (t.contains('nueva falla')) {
-      if (_fallasLista.isEmpty || _fallasLista.last.descripcionController.text.trim().isNotEmpty) {
+      if (_fallasLista.isEmpty ||
+          _fallasLista.last.descripcionController.text.trim().isNotEmpty) {
         _agregarFalla();
       }
     }
@@ -463,7 +552,10 @@ class _EditarOrdenState extends State<EditarOrden> {
           _modeloController.text = cmd.valor;
           break;
         case CampoComando.anio:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _anios);
+          final match = VoiceDictationService.buscarCoincidencia(
+            cmd.valor,
+            _anios,
+          );
           if (match != null) _selectedAnio = match;
           break;
         case CampoComando.color:
@@ -471,27 +563,44 @@ class _EditarOrdenState extends State<EditarOrden> {
           break;
         case CampoComando.falla:
           if (_fallasLista.isNotEmpty) {
-            if (_fallaActivaIndex >= _fallasLista.length) _fallaActivaIndex = _fallasLista.length - 1;
-            _fallasLista[_fallaActivaIndex].descripcionController.text = cmd.valor;
+            if (_fallaActivaIndex >= _fallasLista.length)
+              _fallaActivaIndex = _fallasLista.length - 1;
+            _fallasLista[_fallaActivaIndex].descripcionController.text =
+                cmd.valor;
           }
           break;
         case CampoComando.categoria:
-          final nombresServicios = _serviciosTaller.map((s) => s['nombre'].toString()).toList();
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, nombresServicios);
+          final nombresServicios = _serviciosTaller
+              .map((s) => s['nombre'].toString())
+              .toList();
+          final match = VoiceDictationService.buscarCoincidencia(
+            cmd.valor,
+            nombresServicios,
+          );
           if (match != null && _fallasLista.isNotEmpty) {
-            if (_fallaActivaIndex >= _fallasLista.length) _fallaActivaIndex = _fallasLista.length - 1;
+            if (_fallaActivaIndex >= _fallasLista.length)
+              _fallaActivaIndex = _fallasLista.length - 1;
             _fallasLista[_fallaActivaIndex].categoria = match;
-            final servicioEncontrado = _serviciosTaller.firstWhere((s) => s['nombre'] == match, orElse: () => {});
+            final servicioEncontrado = _serviciosTaller.firstWhere(
+              (s) => s['nombre'] == match,
+              orElse: () => {},
+            );
             if (servicioEncontrado.isNotEmpty) {
-              final double precioSrv = _parsePrecioString(servicioEncontrado['precio']);
+              final double precioSrv = _parsePrecioString(
+                servicioEncontrado['precio'],
+              );
               _fallasLista[_fallaActivaIndex].precioServicio = precioSrv;
-              _fallasLista[_fallaActivaIndex].precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
+              _fallasLista[_fallaActivaIndex].precioController.text =
+                  precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
               _calcularCostoTotal();
             }
           }
           break;
         case CampoComando.prioridad:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _prioridades);
+          final match = VoiceDictationService.buscarCoincidencia(
+            cmd.valor,
+            _prioridades,
+          );
           if (match != null) _selectedPrioridad = match;
           break;
         case CampoComando.costo:
@@ -503,7 +612,10 @@ class _EditarOrdenState extends State<EditarOrden> {
           FocusScope.of(context).requestFocus(_anticipoFocus);
           break;
         case CampoComando.metodoPago:
-          final match = VoiceDictationService.buscarCoincidencia(cmd.valor, _metodosPago);
+          final match = VoiceDictationService.buscarCoincidencia(
+            cmd.valor,
+            _metodosPago,
+          );
           if (match != null) _selectedMetodoPago = match;
           break;
         case CampoComando.entrega:
@@ -526,23 +638,27 @@ class _EditarOrdenState extends State<EditarOrden> {
 
     final nuevaFecha = DateTime.now().add(Duration(days: diasAAgregar));
     _fechaEntregaDT = nuevaFecha;
-    _fechaEntregaController.text = "${nuevaFecha.day}/${nuevaFecha.month}/${nuevaFecha.year}";
+    _fechaEntregaController.text =
+        "${nuevaFecha.day}/${nuevaFecha.month}/${nuevaFecha.year}";
   }
 
-  Future<void> _seleccionarFecha(BuildContext context, TextEditingController controller, bool isIngreso, {bool esFechaEntrega = false}) async {
+  Future<void> _seleccionarFecha(
+    BuildContext context,
+    TextEditingController controller,
+    bool isIngreso, {
+    bool esFechaEntrega = false,
+  }) async {
     final DateTime hoy = DateTime.now();
     final DateTime fechaActualLimpia = DateTime(hoy.year, hoy.month, hoy.day);
 
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: esFechaEntrega 
+      initialDate: esFechaEntrega
           ? (_fechaEntregaDT ?? fechaActualLimpia)
           : (_fechaIngresoDT ?? fechaActualLimpia),
       initialEntryMode: DatePickerEntryMode.calendarOnly,
       firstDate: fechaActualLimpia,
-      lastDate: esFechaEntrega 
-          ? DateTime(2030) 
-          : fechaActualLimpia,
+      lastDate: esFechaEntrega ? DateTime(2030) : fechaActualLimpia,
     );
     if (picked != null) {
       setState(() {
@@ -558,16 +674,20 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   Future<void> _capturarFotoVehiculo(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
+    final XFile? image = await picker.pickImage(
+      source: source,
+      imageQuality: 70,
+      maxWidth: 800,
+    );
     if (image == null) return;
 
     try {
       final List<int> imageBytes = await image.readAsBytes();
       final String tallerId = await _getTallerIdEfectivo();
 
-      final Reference ref = FirebaseStorage.instance
-          .ref()
-          .child('talleres/$tallerId/ordenes/${widget.docId}/vehiculo_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      final Reference ref = FirebaseStorage.instance.ref().child(
+        'talleres/$tallerId/ordenes/${widget.docId}/vehiculo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
 
       final UploadTask uploadTask = ref.putData(
         Uint8List.fromList(imageBytes),
@@ -583,7 +703,13 @@ class _EditarOrdenState extends State<EditarOrden> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al subir foto del vehículo: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+              'Error al subir foto del vehículo: $e',
+              style: const TextStyle(fontSize: 15),
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -592,26 +718,44 @@ class _EditarOrdenState extends State<EditarOrden> {
   void _mostrarOpcionesFotoVehiculo(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Foto del Vehículo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text(
+                'Foto del Vehículo',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
+                title: const Text(
+                  'Tomar foto con la cámara',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarFotoVehiculo(ImageSource.camera);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: Color(0xFF0066FF),
+                ),
+                title: const Text(
+                  'Elegir de la galería',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarFotoVehiculo(ImageSource.gallery);
@@ -626,16 +770,20 @@ class _EditarOrdenState extends State<EditarOrden> {
 
   Future<void> _capturarEvidencia(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 800);
+    final XFile? image = await picker.pickImage(
+      source: source,
+      imageQuality: 70,
+      maxWidth: 800,
+    );
     if (image == null) return;
 
     try {
       final List<int> imageBytes = await image.readAsBytes();
       final String tallerId = await _getTallerIdEfectivo();
 
-      final Reference ref = FirebaseStorage.instance
-          .ref()
-          .child('talleres/$tallerId/ordenes/${widget.docId}/evidencias/evidencia_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      final Reference ref = FirebaseStorage.instance.ref().child(
+        'talleres/$tallerId/ordenes/${widget.docId}/evidencias/evidencia_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
 
       final UploadTask uploadTask = ref.putData(
         Uint8List.fromList(imageBytes),
@@ -651,7 +799,13 @@ class _EditarOrdenState extends State<EditarOrden> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al subir evidencia: $e', style: const TextStyle(fontSize: 15)), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+              'Error al subir evidencia: $e',
+              style: const TextStyle(fontSize: 15),
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -660,26 +814,44 @@ class _EditarOrdenState extends State<EditarOrden> {
   void _mostrarOpcionesEvidencia(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Agregar Evidencia', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF002244))),
+              const Text(
+                'Agregar Evidencia',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF002244),
+                ),
+              ),
               const SizedBox(height: 15),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF0066FF)),
-                title: const Text('Tomar foto con la cámara', style: TextStyle(fontSize: 15)),
+                title: const Text(
+                  'Tomar foto con la cámara',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarEvidencia(ImageSource.camera);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFF0066FF)),
-                title: const Text('Elegir de la galería', style: TextStyle(fontSize: 15)),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: Color(0xFF0066FF),
+                ),
+                title: const Text(
+                  'Elegir de la galería',
+                  style: TextStyle(fontSize: 15),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _capturarEvidencia(ImageSource.gallery);
@@ -696,20 +868,28 @@ class _EditarOrdenState extends State<EditarOrden> {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor corrige los errores en el formulario', style: TextStyle(fontSize: 15)),
+          content: Text(
+            'Por favor corrige los errores en el formulario',
+            style: TextStyle(fontSize: 15),
+          ),
           backgroundColor: Colors.orange,
         ),
       );
       return;
     }
 
-    final double costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
-    final double anticipo = double.tryParse(_anticipoController.text.trim()) ?? 0.0;
+    final double costoEstimado =
+        double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
+    final double anticipo =
+        double.tryParse(_anticipoController.text.trim()) ?? 0.0;
 
     if (anticipo <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El anticipo no puede ser menor o igual a 0', style: TextStyle(fontSize: 15)),
+          content: Text(
+            'El anticipo no puede ser menor o igual a 0',
+            style: TextStyle(fontSize: 15),
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -719,17 +899,25 @@ class _EditarOrdenState extends State<EditarOrden> {
     if (anticipo > costoEstimado) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El anticipo no puede ser mayor al costo estimado', style: TextStyle(fontSize: 15)),
+          content: Text(
+            'El anticipo no puede ser mayor al costo estimado',
+            style: TextStyle(fontSize: 15),
+          ),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    if (_marcaController.text.trim().isEmpty || _modeloController.text.trim().isEmpty || _selectedAnio == null) {
+    if (_marcaController.text.trim().isEmpty ||
+        _modeloController.text.trim().isEmpty ||
+        _selectedAnio == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Completa Marca, Modelo y Año del vehículo', style: TextStyle(fontSize: 15)),
+          content: Text(
+            'Completa Marca, Modelo y Año del vehículo',
+            style: TextStyle(fontSize: 15),
+          ),
           backgroundColor: Colors.orange,
         ),
       );
@@ -740,7 +928,10 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (_fallasLista[i].categoria == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Selecciona un servicio para la Falla #${i + 1}', style: const TextStyle(fontSize: 15)),
+            content: Text(
+              'Selecciona un servicio para la Falla #${i + 1}',
+              style: const TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.orange,
           ),
         );
@@ -751,13 +942,17 @@ class _EditarOrdenState extends State<EditarOrden> {
     setState(() => _isSaving = true);
 
     try {
-      final List<Map<String, dynamic>> fallasMapeadas = _fallasLista.map((f) => {
-        'descripcion': f.descripcionController.text.trim(),
-        'categoria': f.categoria ?? 'General',
-        'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
-        'precio': f.precioServicio,
-        'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar',
-      }).toList();
+      final List<Map<String, dynamic>> fallasMapeadas = _fallasLista
+          .map(
+            (f) => {
+              'descripcion': f.descripcionController.text.trim(),
+              'categoria': f.categoria ?? 'General',
+              'prioridad': (_selectedPrioridad ?? 'Media').toLowerCase(),
+              'precio': f.precioServicio,
+              'trabajador_asignado': f.trabajadorAsignado ?? 'Sin asignar',
+            },
+          )
+          .toList();
 
       final Map<String, dynamic> datosActualizados = {
         'estado': _estadoActual,
@@ -765,15 +960,21 @@ class _EditarOrdenState extends State<EditarOrden> {
         'cliente_nombre': _clienteNombreController.text.trim(),
         'cliente_telefono': _clienteTelefonoController.text.trim(),
         'cliente_email': _clienteEmailController.text.trim(),
-        'fecha_orden': _fechaIngresoDT != null ? Timestamp.fromDate(_fechaIngresoDT!) : FieldValue.serverTimestamp(),
-        'fecha_entrega_estimada': _fechaEntregaDT != null ? Timestamp.fromDate(_fechaEntregaDT!) : null,
+        'fecha_orden': _fechaIngresoDT != null
+            ? Timestamp.fromDate(_fechaIngresoDT!)
+            : FieldValue.serverTimestamp(),
+        'fecha_entrega_estimada': _fechaEntregaDT != null
+            ? Timestamp.fromDate(_fechaEntregaDT!)
+            : null,
         'vehiculo': {
           'marca': _marcaController.text.trim(),
           'modelo': _modeloController.text.trim(),
           'anio': _selectedAnio,
           'placas': _placasController.text.trim().toUpperCase(),
           'kilometraje': _kmController.text.trim(),
-          'color': _colorController.text.trim().isEmpty ? 'No especificado' : _colorController.text.trim(),
+          'color': _colorController.text.trim().isEmpty
+              ? 'No especificado'
+              : _colorController.text.trim(),
           'foto_url': _fotoVehiculoUrl ?? '',
         },
         'falla': fallasMapeadas.isNotEmpty ? fallasMapeadas.first : {},
@@ -794,7 +995,10 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('¡Orden actualizada con éxito!', style: TextStyle(fontSize: 15)),
+            content: Text(
+              '¡Orden actualizada con éxito!',
+              style: TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -804,7 +1008,10 @@ class _EditarOrdenState extends State<EditarOrden> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al actualizar la orden: $e', style: const TextStyle(fontSize: 15)),
+            content: Text(
+              'Error al actualizar la orden: $e',
+              style: const TextStyle(fontSize: 15),
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -835,31 +1042,47 @@ class _EditarOrdenState extends State<EditarOrden> {
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         color: Colors.red.shade600,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
-                            const Icon(Icons.mic, color: Colors.white, size: 18),
+                            const Icon(
+                              Icons.mic,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 "$_textoEscuchadoTemp (Editando Falla #${_fallaActivaIndex + 1})",
-                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close, color: Colors.white, size: 16),
+                              icon: const Icon(
+                                Icons.close,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                               onPressed: _toggleDictado,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                            )
+                            ),
                           ],
                         ),
                       ),
 
                     Expanded(
                       child: SingleChildScrollView(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.all(16.0),
                         child: Form(
                           key: _formKey,
@@ -867,24 +1090,36 @@ class _EditarOrdenState extends State<EditarOrden> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 12.0, left: 4.0),
+                                padding: const EdgeInsets.only(
+                                  bottom: 12.0,
+                                  left: 4.0,
+                                ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Editar Orden (${widget.datosOrden['folio'] ?? '---'})',
-                                            style: const TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold),
+                                            style: const TextStyle(
+                                              color: Colors.black,
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 2),
                                           const Text(
                                             'Modifica o actualiza los datos del servicio.',
-                                            style: TextStyle(color: Colors.black54, fontSize: 15),
+                                            style: TextStyle(
+                                              color: Colors.black54,
+                                              fontSize: 15,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -895,8 +1130,12 @@ class _EditarOrdenState extends State<EditarOrden> {
                                     IconButton(
                                       onPressed: _toggleDictado,
                                       icon: Icon(
-                                        _isListening ? Icons.mic : Icons.mic_none,
-                                        color: _isListening ? Colors.red : accentBlue,
+                                        _isListening
+                                            ? Icons.mic
+                                            : Icons.mic_none,
+                                        color: _isListening
+                                            ? Colors.red
+                                            : accentBlue,
                                         size: 28,
                                       ),
                                       tooltip: 'Dictado por voz',
@@ -918,8 +1157,11 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       controller: _clienteNombreController,
                                       focusNode: _nombreFocus,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        if (value.trim().length < 3) return 'Mín 3 caracteres';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        if (value.trim().length < 3)
+                                          return 'Mín 3 caracteres';
                                         return null;
                                       },
                                     ),
@@ -935,9 +1177,13 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       keyboardType: TextInputType.phone,
                                       maxLength: 10,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        if (value.trim().length != 10) return 'Deben ser 10 dígitos';
-                                        if (int.tryParse(value.trim()) == null) return 'Solo números';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        if (value.trim().length != 10)
+                                          return 'Deben ser 10 dígitos';
+                                        if (int.tryParse(value.trim()) == null)
+                                          return 'Solo números';
                                         return null;
                                       },
                                     ),
@@ -952,8 +1198,10 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       focusNode: _emailFocus,
                                       keyboardType: TextInputType.emailAddress,
                                       validator: (value) {
-                                        if (value != null && value.trim().isNotEmpty) {
-                                          if (!value.contains('@') || !value.contains('.')) {
+                                        if (value != null &&
+                                            value.trim().isNotEmpty) {
+                                          if (!value.contains('@') ||
+                                              !value.contains('.')) {
                                             return 'Correo inválido';
                                           }
                                         }
@@ -975,7 +1223,10 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Ej. Toyota',
                                       Icons.time_to_leave_outlined,
                                       controller: _marcaController,
-                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                      validator: (val) =>
+                                          val == null || val.trim().isEmpty
+                                          ? 'Requerido'
+                                          : null,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -985,11 +1236,23 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       'Ej. Corolla',
                                       Icons.directions_car_outlined,
                                       controller: _modeloController,
-                                      validator: (val) => val == null || val.trim().isEmpty ? 'Requerido' : null,
+                                      validator: (val) =>
+                                          val == null || val.trim().isEmpty
+                                          ? 'Requerido'
+                                          : null,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDropdownField('Año *', _selectedAnio, _anios, Icons.calendar_today_outlined, (val) => setState(() => _selectedAnio = val))),
+                                  Expanded(
+                                    child: _buildDropdownField(
+                                      'Año *',
+                                      _selectedAnio,
+                                      _anios,
+                                      Icons.calendar_today_outlined,
+                                      (val) =>
+                                          setState(() => _selectedAnio = val),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 10),
@@ -1003,9 +1266,18 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       controller: _placasController,
                                       focusNode: _placasFocus,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        final cleanValue = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-                                        if (cleanValue.length < 5 || cleanValue.length > 8) return 'De 5 a 8 caracteres';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        final cleanValue = value
+                                            .trim()
+                                            .replaceAll(
+                                              RegExp(r'[^a-zA-Z0-9]'),
+                                              '',
+                                            );
+                                        if (cleanValue.length < 5 ||
+                                            cleanValue.length > 8)
+                                          return 'De 5 a 8 caracteres';
                                         return null;
                                       },
                                     ),
@@ -1021,8 +1293,11 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       suffixText: 'km',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        if (int.tryParse(value.trim()) == null) return 'Solo números';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        if (int.tryParse(value.trim()) == null)
+                                          return 'Solo números';
                                         return null;
                                       },
                                     ),
@@ -1042,27 +1317,47 @@ class _EditarOrdenState extends State<EditarOrden> {
                               Row(
                                 children: [
                                   GestureDetector(
-                                    onTap: () => _mostrarOpcionesFotoVehiculo(context),
+                                    onTap: () =>
+                                        _mostrarOpcionesFotoVehiculo(context),
                                     child: Container(
                                       width: 75,
                                       height: 75,
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: Colors.grey.shade300),
-                                        image: _fotoVehiculoUrl != null && _fotoVehiculoUrl!.isNotEmpty
+                                        border: Border.all(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                        image:
+                                            _fotoVehiculoUrl != null &&
+                                                _fotoVehiculoUrl!.isNotEmpty
                                             ? DecorationImage(
-                                                image: NetworkImage(_fotoVehiculoUrl!),
+                                                image: NetworkImage(
+                                                  _fotoVehiculoUrl!,
+                                                ),
                                                 fit: BoxFit.cover,
                                               )
                                             : null,
                                       ),
-                                      child: _fotoVehiculoUrl == null || _fotoVehiculoUrl!.isEmpty
+                                      child:
+                                          _fotoVehiculoUrl == null ||
+                                              _fotoVehiculoUrl!.isEmpty
                                           ? Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
                                               children: [
-                                                Icon(Icons.camera_alt, color: accentBlue, size: 22),
-                                                const Text('Foto auto', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                                Icon(
+                                                  Icons.camera_alt,
+                                                  color: accentBlue,
+                                                  size: 22,
+                                                ),
+                                                const Text(
+                                                  'Foto auto',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
                                               ],
                                             )
                                           : null,
@@ -1072,7 +1367,10 @@ class _EditarOrdenState extends State<EditarOrden> {
                                   const Expanded(
                                     child: Text(
                                       'Toca el recuadro para cambiar la foto principal del vehículo.',
-                                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.grey,
+                                      ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1085,84 +1383,219 @@ class _EditarOrdenState extends State<EditarOrden> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _buildStepTitle('3', 'Información de la falla o síntomas'),
+                                  _buildStepTitle(
+                                    '3',
+                                    'Información de la falla o síntomas',
+                                  ),
                                   const SizedBox(height: 4),
 
                                   _isLoadingServicios
-                                      ? const Center(child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator()))
+                                      ? const Center(
+                                          child: Padding(
+                                            padding: EdgeInsets.all(8.0),
+                                            child: CircularProgressIndicator(),
+                                          ),
+                                        )
                                       : ListView.builder(
                                           shrinkWrap: true,
-                                          physics: const NeverScrollableScrollPhysics(),
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
                                           itemCount: _fallasLista.length,
                                           itemBuilder: (context, index) {
-                                            final fallaItem = _fallasLista[index];
-                                            final bool esActivaPorVoz = _fallaActivaIndex == index;
+                                            final fallaItem =
+                                                _fallasLista[index];
+                                            final bool esActivaPorVoz =
+                                                _fallaActivaIndex == index;
 
                                             return GestureDetector(
-                                              onTap: () => setState(() => _fallaActivaIndex = index),
+                                              onTap: () => setState(
+                                                () => _fallaActivaIndex = index,
+                                              ),
                                               child: Container(
-                                                margin: const EdgeInsets.only(bottom: 12),
-                                                padding: const EdgeInsets.all(12),
+                                                margin: const EdgeInsets.only(
+                                                  bottom: 12,
+                                                ),
+                                                padding: const EdgeInsets.all(
+                                                  12,
+                                                ),
                                                 decoration: BoxDecoration(
                                                   color: Colors.white,
-                                                  borderRadius: BorderRadius.circular(10),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
                                                   border: Border.all(
-                                                    color: esActivaPorVoz ? accentBlue : Colors.grey.shade300,
-                                                    width: esActivaPorVoz ? 2 : 1,
+                                                    color: esActivaPorVoz
+                                                        ? accentBlue
+                                                        : Colors.grey.shade300,
+                                                    width: esActivaPorVoz
+                                                        ? 2
+                                                        : 1,
                                                   ),
                                                 ),
                                                 child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
                                                     Row(
-                                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .spaceBetween,
                                                       children: [
                                                         Row(
                                                           children: [
                                                             Text(
                                                               'Falla #${index + 1}',
-                                                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: primaryDark),
+                                                              style: TextStyle(
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color:
+                                                                    primaryDark,
+                                                              ),
                                                             ),
-                                                            if (esActivaPorVoz && _isListening) ...[
-                                                              const SizedBox(width: 6),
+                                                            if (esActivaPorVoz &&
+                                                                _isListening) ...[
+                                                              const SizedBox(
+                                                                width: 6,
+                                                              ),
                                                               Container(
-                                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
-                                                                child: const Text('Activa (Voz)', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          6,
+                                                                      vertical:
+                                                                          2,
+                                                                    ),
+                                                                decoration: BoxDecoration(
+                                                                  color: Colors
+                                                                      .red
+                                                                      .shade50,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        4,
+                                                                      ),
+                                                                ),
+                                                                child: const Text(
+                                                                  'Activa (Voz)',
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    color: Colors
+                                                                        .red,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                  ),
+                                                                ),
                                                               ),
                                                             ],
                                                           ],
                                                         ),
-                                                        if (_fallasLista.length > 1)
+                                                        if (_fallasLista
+                                                                .length >
+                                                            1)
                                                           InkWell(
-                                                            onTap: () => _eliminarFalla(index),
-                                                            child: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                                                            onTap: () =>
+                                                                _eliminarFalla(
+                                                                  index,
+                                                                ),
+                                                            child: const Icon(
+                                                              Icons
+                                                                  .delete_outline,
+                                                              color: Colors.red,
+                                                              size: 20,
+                                                            ),
                                                           ),
                                                       ],
                                                     ),
                                                     const SizedBox(height: 8),
                                                     Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
-                                                        const Text('Descripción *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
-                                                        const SizedBox(height: 4),
+                                                        const Text(
+                                                          'Descripción *',
+                                                          style: TextStyle(
+                                                            fontSize: 14,
+                                                            color:
+                                                                Colors.black87,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
                                                         TextFormField(
-                                                          controller: fallaItem.descripcionController,
-                                                          style: const TextStyle(fontSize: 15),
+                                                          controller: fallaItem
+                                                              .descripcionController,
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 15,
+                                                              ),
                                                           decoration: InputDecoration(
-                                                            hintText: 'Describe el síntoma',
-                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-                                                            prefixIcon: const Icon(Icons.build_circle_outlined, size: 18, color: Colors.grey),
+                                                            hintText:
+                                                                'Describe el síntoma',
+                                                            hintStyle:
+                                                                TextStyle(
+                                                                  color: Colors
+                                                                      .grey
+                                                                      .shade400,
+                                                                  fontSize: 15,
+                                                                ),
+                                                            prefixIcon: const Icon(
+                                                              Icons
+                                                                  .build_circle_outlined,
+                                                              size: 18,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
                                                             filled: true,
                                                             fillColor: bgLight,
                                                             isDense: true,
-                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
-                                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                            contentPadding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      12,
+                                                                  vertical: 12,
+                                                                ),
+                                                            border: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    8,
+                                                                  ),
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Colors
+                                                                        .grey
+                                                                        .shade200,
+                                                                  ),
+                                                            ),
+                                                            enabledBorder: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    8,
+                                                                  ),
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Colors
+                                                                        .grey
+                                                                        .shade200,
+                                                                  ),
+                                                            ),
                                                           ),
                                                           validator: (value) {
-                                                            if (value == null || value.trim().isEmpty) return 'Requerido';
-                                                            if (value.trim().length < 5) return 'Mín 5 caracteres';
+                                                            if (value == null ||
+                                                                value
+                                                                    .trim()
+                                                                    .isEmpty)
+                                                              return 'Requerido';
+                                                            if (value
+                                                                    .trim()
+                                                                    .length <
+                                                                5)
+                                                              return 'Mín 5 caracteres';
                                                             return null;
                                                           },
                                                         ),
@@ -1171,48 +1604,162 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                     const SizedBox(height: 10),
                                                     // CATEGORÍA (Servicio del taller) CON PARSEGURO DE PRECIOS
                                                     Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
-                                                        const Text('Categoría (Servicio activo) *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
-                                                        const SizedBox(height: 4),
+                                                        const Text(
+                                                          'Categoría (Servicio activo) *',
+                                                          style: TextStyle(
+                                                            fontSize: 14,
+                                                            color:
+                                                                Colors.black87,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
                                                         Container(
                                                           height: 48,
-                                                          decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-                                                          padding: const EdgeInsets.only(left: 8, right: 4),
+                                                          decoration: BoxDecoration(
+                                                            color: bgLight,
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                            border: Border.all(
+                                                              color: Colors
+                                                                  .grey
+                                                                  .shade200,
+                                                            ),
+                                                          ),
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                left: 8,
+                                                                right: 4,
+                                                              ),
                                                           child: Row(
                                                             children: [
-                                                              const Icon(Icons.category_outlined, size: 16, color: Colors.grey),
-                                                              const SizedBox(width: 6),
+                                                              const Icon(
+                                                                Icons
+                                                                    .category_outlined,
+                                                                size: 16,
+                                                                color:
+                                                                    Colors.grey,
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 6,
+                                                              ),
                                                               Expanded(
                                                                 child: DropdownButtonFormField<String>(
-                                                                  value: (_serviciosTaller.any((s) => s['nombre'] == fallaItem.categoria)) 
-                                                                      ? fallaItem.categoria 
+                                                                  value:
+                                                                      (_serviciosTaller.any(
+                                                                        (s) =>
+                                                                            s['nombre'] ==
+                                                                            fallaItem.categoria,
+                                                                      ))
+                                                                      ? fallaItem
+                                                                            .categoria
                                                                       : null,
-                                                                  hint: const Text('Selecciona un servicio activo', style: TextStyle(color: Colors.grey, fontSize: 15)),
-                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
-                                                                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
-                                                                  style: const TextStyle(color: Colors.black, fontSize: 15),
-                                                                  isExpanded: true,
-                                                                  items: _serviciosTaller.map((servicio) {
-                                                                    final nombreServicio = servicio['nombre']?.toString() ?? '';
-                                                                    final String precioServicioStr = servicio['precio']?.toString() ?? '0';
-                                                                    return DropdownMenuItem<String>(
-                                                                      value: nombreServicio,
-                                                                      child: Text('$nombreServicio (\$$precioServicioStr)', style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                  hint: const Text(
+                                                                    'Selecciona un servicio activo',
+                                                                    style: TextStyle(
+                                                                      color: Colors
+                                                                          .grey,
+                                                                      fontSize:
+                                                                          15,
+                                                                    ),
+                                                                  ),
+                                                                  icon: const Icon(
+                                                                    Icons
+                                                                        .keyboard_arrow_down,
+                                                                    size: 18,
+                                                                    color: Colors
+                                                                        .grey,
+                                                                  ),
+                                                                  decoration: const InputDecoration(
+                                                                    border:
+                                                                        InputBorder
+                                                                            .none,
+                                                                    isDense:
+                                                                        true,
+                                                                    contentPadding:
+                                                                        EdgeInsets
+                                                                            .zero,
+                                                                  ),
+                                                                  style: const TextStyle(
+                                                                    color: Colors
+                                                                        .black,
+                                                                    fontSize:
+                                                                        15,
+                                                                  ),
+                                                                  isExpanded:
+                                                                      true,
+                                                                  items: _serviciosTaller.map((
+                                                                    servicio,
+                                                                  ) {
+                                                                    final nombreServicio =
+                                                                        servicio['nombre']
+                                                                            ?.toString() ??
+                                                                        '';
+                                                                    final String
+                                                                    precioServicioStr =
+                                                                        servicio['precio']
+                                                                            ?.toString() ??
+                                                                        '0';
+                                                                    return DropdownMenuItem<
+                                                                      String
+                                                                    >(
+                                                                      value:
+                                                                          nombreServicio,
+                                                                      child: Text(
+                                                                        '$nombreServicio (\$$precioServicioStr)',
+                                                                        style: const TextStyle(
+                                                                          fontSize:
+                                                                              15,
+                                                                        ),
+                                                                        overflow:
+                                                                            TextOverflow.ellipsis,
+                                                                      ),
                                                                     );
                                                                   }).toList(),
                                                                   validator: (value) {
-                                                                    if (value == null || value.isEmpty) return 'Selecciona un servicio';
+                                                                    if (value ==
+                                                                            null ||
+                                                                        value
+                                                                            .isEmpty)
+                                                                      return 'Selecciona un servicio';
                                                                     return null;
                                                                   },
                                                                   onChanged: (val) {
                                                                     setState(() {
-                                                                      fallaItem.categoria = val;
-                                                                      final servicioSel = _serviciosTaller.firstWhere((s) => s['nombre'] == val, orElse: () => {});
-                                                                      if (servicioSel.isNotEmpty) {
-                                                                        final double precioSrv = _parsePrecioString(servicioSel['precio']);
-                                                                        fallaItem.precioServicio = precioSrv;
-                                                                        fallaItem.precioController.text = precioSrv > 0 ? precioSrv.toStringAsFixed(2) : '';
+                                                                      fallaItem
+                                                                              .categoria =
+                                                                          val;
+                                                                      final servicioSel = _serviciosTaller.firstWhere(
+                                                                        (s) =>
+                                                                            s['nombre'] ==
+                                                                            val,
+                                                                        orElse:
+                                                                            () =>
+                                                                                {},
+                                                                      );
+                                                                      if (servicioSel
+                                                                          .isNotEmpty) {
+                                                                        final double
+                                                                        precioSrv =
+                                                                            _parsePrecioString(
+                                                                              servicioSel['precio'],
+                                                                            );
+                                                                        fallaItem.precioServicio =
+                                                                            precioSrv;
+                                                                        fallaItem.precioController.text =
+                                                                            precioSrv >
+                                                                                0
+                                                                            ? precioSrv.toStringAsFixed(2)
+                                                                            : '';
                                                                       }
                                                                       _calcularCostoTotal();
                                                                     });
@@ -1227,34 +1774,106 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                     const SizedBox(height: 10),
                                                     // CAMPO DE PRECIO INDIVIDUAL
                                                     Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
-                                                        const Text('Precio de esta falla/servicio (MXN) *', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
-                                                        const SizedBox(height: 4),
+                                                        const Text(
+                                                          'Precio de esta falla/servicio (MXN) *',
+                                                          style: TextStyle(
+                                                            fontSize: 14,
+                                                            color:
+                                                                Colors.black87,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
                                                         TextFormField(
-                                                          controller: fallaItem.precioController,
-                                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                                          style: const TextStyle(fontSize: 15),
+                                                          controller: fallaItem
+                                                              .precioController,
+                                                          keyboardType:
+                                                              const TextInputType.numberWithOptions(
+                                                                decimal: true,
+                                                              ),
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 15,
+                                                              ),
                                                           decoration: InputDecoration(
                                                             hintText: '0.00',
-                                                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-                                                            prefixIcon: const Icon(Icons.attach_money, size: 18, color: Colors.grey),
+                                                            hintStyle:
+                                                                TextStyle(
+                                                                  color: Colors
+                                                                      .grey
+                                                                      .shade400,
+                                                                  fontSize: 15,
+                                                                ),
+                                                            prefixIcon: const Icon(
+                                                              Icons
+                                                                  .attach_money,
+                                                              size: 18,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
                                                             filled: true,
                                                             fillColor: bgLight,
                                                             isDense: true,
-                                                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
-                                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+                                                            contentPadding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      12,
+                                                                  vertical: 12,
+                                                                ),
+                                                            border: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    8,
+                                                                  ),
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Colors
+                                                                        .grey
+                                                                        .shade200,
+                                                                  ),
+                                                            ),
+                                                            enabledBorder: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    8,
+                                                                  ),
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Colors
+                                                                        .grey
+                                                                        .shade200,
+                                                                  ),
+                                                            ),
                                                           ),
                                                           onChanged: (val) {
                                                             setState(() {
-                                                              fallaItem.precioServicio = double.tryParse(val.trim()) ?? 0.0;
+                                                              fallaItem
+                                                                      .precioServicio =
+                                                                  double.tryParse(
+                                                                    val.trim(),
+                                                                  ) ??
+                                                                  0.0;
                                                               _calcularCostoTotal();
                                                             });
                                                           },
                                                           validator: (val) {
-                                                            if (val == null || val.trim().isEmpty) return 'Requerido';
-                                                            if (double.tryParse(val.trim()) == null) return 'Monto inválido';
+                                                            if (val == null ||
+                                                                val
+                                                                    .trim()
+                                                                    .isEmpty)
+                                                              return 'Requerido';
+                                                            if (double.tryParse(
+                                                                  val.trim(),
+                                                                ) ==
+                                                                null)
+                                                              return 'Monto inválido';
                                                             return null;
                                                           },
                                                         ),
@@ -1263,37 +1882,122 @@ class _EditarOrdenState extends State<EditarOrden> {
                                                     const SizedBox(height: 10),
                                                     // ASIGNACIÓN DE TRABAJADOR
                                                     Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
-                                                        const Text('Asignar trabajador', style: TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500)),
-                                                        const SizedBox(height: 4),
+                                                        const Text(
+                                                          'Asignar trabajador',
+                                                          style: TextStyle(
+                                                            fontSize: 14,
+                                                            color:
+                                                                Colors.black87,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
                                                         Container(
                                                           height: 48,
-                                                          decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-                                                          padding: const EdgeInsets.only(left: 8, right: 4),
+                                                          decoration: BoxDecoration(
+                                                            color: bgLight,
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                            border: Border.all(
+                                                              color: Colors
+                                                                  .grey
+                                                                  .shade200,
+                                                            ),
+                                                          ),
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                left: 8,
+                                                                right: 4,
+                                                              ),
                                                           child: Row(
                                                             children: [
-                                                              const Icon(Icons.person_outline, size: 16, color: Colors.grey),
-                                                              const SizedBox(width: 6),
+                                                              const Icon(
+                                                                Icons
+                                                                    .person_outline,
+                                                                size: 16,
+                                                                color:
+                                                                    Colors.grey,
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 6,
+                                                              ),
                                                               Expanded(
                                                                 child: DropdownButtonFormField<String>(
-                                                                  value: (_equipoTaller.contains(fallaItem.trabajadorAsignado)) 
-                                                                      ? fallaItem.trabajadorAsignado 
+                                                                  value:
+                                                                      (_equipoTaller.contains(
+                                                                        fallaItem
+                                                                            .trabajadorAsignado,
+                                                                      ))
+                                                                      ? fallaItem
+                                                                            .trabajadorAsignado
                                                                       : null,
-                                                                  hint: const Text('Selecciona un mecánico', style: TextStyle(color: Colors.grey, fontSize: 15)),
-                                                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
-                                                                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
-                                                                  style: const TextStyle(color: Colors.black, fontSize: 15),
-                                                                  isExpanded: true,
-                                                                  items: _equipoTaller.map((nombreTrabajador) {
-                                                                    return DropdownMenuItem<String>(
-                                                                      value: nombreTrabajador,
-                                                                      child: Text(nombreTrabajador, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                                                                  hint: const Text(
+                                                                    'Selecciona un mecánico',
+                                                                    style: TextStyle(
+                                                                      color: Colors
+                                                                          .grey,
+                                                                      fontSize:
+                                                                          15,
+                                                                    ),
+                                                                  ),
+                                                                  icon: const Icon(
+                                                                    Icons
+                                                                        .keyboard_arrow_down,
+                                                                    size: 18,
+                                                                    color: Colors
+                                                                        .grey,
+                                                                  ),
+                                                                  decoration: const InputDecoration(
+                                                                    border:
+                                                                        InputBorder
+                                                                            .none,
+                                                                    isDense:
+                                                                        true,
+                                                                    contentPadding:
+                                                                        EdgeInsets
+                                                                            .zero,
+                                                                  ),
+                                                                  style: const TextStyle(
+                                                                    color: Colors
+                                                                        .black,
+                                                                    fontSize:
+                                                                        15,
+                                                                  ),
+                                                                  isExpanded:
+                                                                      true,
+                                                                  items: _equipoTaller.map((
+                                                                    nombreTrabajador,
+                                                                  ) {
+                                                                    return DropdownMenuItem<
+                                                                      String
+                                                                    >(
+                                                                      value:
+                                                                          nombreTrabajador,
+                                                                      child: Text(
+                                                                        nombreTrabajador,
+                                                                        style: const TextStyle(
+                                                                          fontSize:
+                                                                              15,
+                                                                        ),
+                                                                        overflow:
+                                                                            TextOverflow.ellipsis,
+                                                                      ),
                                                                     );
                                                                   }).toList(),
                                                                   onChanged: (val) {
                                                                     setState(() {
-                                                                      fallaItem.trabajadorAsignado = val;
+                                                                      fallaItem
+                                                                              .trabajadorAsignado =
+                                                                          val;
                                                                     });
                                                                   },
                                                                 ),
@@ -1315,34 +2019,80 @@ class _EditarOrdenState extends State<EditarOrden> {
                                     alignment: Alignment.centerRight,
                                     child: TextButton.icon(
                                       onPressed: _agregarFalla,
-                                      icon: const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF0066FF)),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 18,
+                                        color: Color(0xFF0066FF),
+                                      ),
                                       label: const Text(
                                         'Nueva falla',
-                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0066FF)),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0066FF),
+                                        ),
                                       ),
                                       style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
                                         minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
                                     ),
                                   ),
-                                    _buildDropdownField('Prioridad general *', _selectedPrioridad, _prioridades, Icons.error_outline, (val) => setState(() => _selectedPrioridad = val)),
+                                  _buildDropdownField(
+                                    'Prioridad general *',
+                                    _selectedPrioridad,
+                                    _prioridades,
+                                    Icons.error_outline,
+                                    (val) => setState(
+                                      () => _selectedPrioridad = val,
+                                    ),
+                                  ),
                                 ],
                               ),
-                              
+
                               const SizedBox(height: 16),
                               // SECCIÓN 4: FECHAS Y ESTADO
                               _buildStepTitle('4', 'Fechas y estado'),
                               Row(
                                 children: [
-                                  Expanded(child: _buildDateField('Ingreso *', _fechaIngresoController, () => _seleccionarFecha(context, _fechaIngresoController, true, esFechaEntrega: false))),
+                                  Expanded(
+                                    child: _buildDateField(
+                                      'Ingreso *',
+                                      _fechaIngresoController,
+                                      () => _seleccionarFecha(
+                                        context,
+                                        _fechaIngresoController,
+                                        true,
+                                        esFechaEntrega: false,
+                                      ),
+                                    ),
+                                  ),
                                   const SizedBox(width: 6),
-                                  Expanded(child: _buildDateField('Entrega estimada *', _fechaEntregaController, () => _seleccionarFecha(context, _fechaEntregaController, false, esFechaEntrega: true))),
+                                  Expanded(
+                                    child: _buildDateField(
+                                      'Entrega estimada *',
+                                      _fechaEntregaController,
+                                      () => _seleccionarFecha(
+                                        context,
+                                        _fechaEntregaController,
+                                        false,
+                                        esFechaEntrega: true,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              _buildDisabledField('Estado actual', _estadoActual, Icons.circle_notifications_outlined),
+                              _buildDisabledField(
+                                'Estado actual',
+                                _estadoActual,
+                                Icons.circle_notifications_outlined,
+                              ),
                               const SizedBox(height: 24),
 
                               // SECCIÓN 5: PRESUPUESTO
@@ -1359,9 +2109,14 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        final parsed = double.tryParse(value.trim());
-                                        if (parsed == null || parsed < 0) return 'Monto inválido';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        final parsed = double.tryParse(
+                                          value.trim(),
+                                        );
+                                        if (parsed == null || parsed < 0)
+                                          return 'Monto inválido';
                                         return null;
                                       },
                                     ),
@@ -1377,12 +2132,23 @@ class _EditarOrdenState extends State<EditarOrden> {
                                       suffixText: 'MXN',
                                       keyboardType: TextInputType.number,
                                       validator: (value) {
-                                        if (value == null || value.trim().isEmpty) return 'Requerido';
-                                        final anticipo = double.tryParse(value.trim());
-                                        final costoEstimado = double.tryParse(_costoEstimadoController.text.trim()) ?? 0.0;
-                                        
-                                        if (anticipo == null || anticipo <= 0) return 'Mayor a 0';
-                                        if (anticipo > costoEstimado) return 'No mayor al costo';
+                                        if (value == null ||
+                                            value.trim().isEmpty)
+                                          return 'Requerido';
+                                        final anticipo = double.tryParse(
+                                          value.trim(),
+                                        );
+                                        final costoEstimado =
+                                            double.tryParse(
+                                              _costoEstimadoController.text
+                                                  .trim(),
+                                            ) ??
+                                            0.0;
+
+                                        if (anticipo == null || anticipo <= 0)
+                                          return 'Mayor a 0';
+                                        if (anticipo > costoEstimado)
+                                          return 'No mayor al costo';
                                         return null;
                                       },
                                     ),
@@ -1390,7 +2156,14 @@ class _EditarOrdenState extends State<EditarOrden> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              _buildDropdownField('Método de pago', _selectedMetodoPago, _metodosPago, Icons.credit_card_outlined, (val) => setState(() => _selectedMetodoPago = val)),
+                              _buildDropdownField(
+                                'Método de pago',
+                                _selectedMetodoPago,
+                                _metodosPago,
+                                Icons.credit_card_outlined,
+                                (val) =>
+                                    setState(() => _selectedMetodoPago = val),
+                              ),
                               const SizedBox(height: 24),
 
                               // SECCIÓN 6: EVIDENCIAS FOTOGRÁFICAS
@@ -1423,13 +2196,24 @@ class _EditarOrdenState extends State<EditarOrden> {
           CircleAvatar(
             radius: 11,
             backgroundColor: isIa ? Colors.purple : accentBlue,
-            child: Text(stepNumber, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+            child: Text(
+              stepNumber,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1437,7 +2221,7 @@ class _EditarOrdenState extends State<EditarOrden> {
           if (isIa) ...[
             const SizedBox(width: 4),
             const Icon(Icons.auto_awesome, color: Colors.purple, size: 15),
-          ]
+          ],
         ],
       ),
     );
@@ -1458,7 +2242,16 @@ class _EditarOrdenState extends State<EditarOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
         TextFormField(
           controller: controller,
@@ -1477,9 +2270,18 @@ class _EditarOrdenState extends State<EditarOrden> {
             filled: true,
             fillColor: Colors.white,
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade200)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade200),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey.shade200),
+            ),
             errorStyle: const TextStyle(fontSize: 12, height: 0.9),
           ),
         ),
@@ -1497,11 +2299,24 @@ class _EditarOrdenState extends State<EditarOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
         Container(
           height: 48,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
           padding: const EdgeInsets.only(left: 8, right: 4),
           child: Row(
             children: [
@@ -1510,15 +2325,30 @@ class _EditarOrdenState extends State<EditarOrden> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   value: (items.contains(currentValue)) ? currentValue : null,
-                  hint: const Text('Elegir', style: TextStyle(color: Colors.grey, fontSize: 15)),
-                  icon: const Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey),
-                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
+                  hint: const Text(
+                    'Elegir',
+                    style: TextStyle(color: Colors.grey, fontSize: 15),
+                  ),
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 16,
+                    color: Colors.grey,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                   style: const TextStyle(color: Colors.black, fontSize: 15),
                   isExpanded: true,
                   items: items.map((String value) {
                     return DropdownMenuItem<String>(
                       value: value,
-                      child: Text(value, style: const TextStyle(fontSize: 15), overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        value,
+                        style: const TextStyle(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     );
                   }).toList(),
                   onChanged: onChanged,
@@ -1535,7 +2365,16 @@ class _EditarOrdenState extends State<EditarOrden> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
         Container(
           height: 48,
@@ -1552,7 +2391,11 @@ class _EditarOrdenState extends State<EditarOrden> {
               Expanded(
                 child: Text(
                   value,
-                  style: TextStyle(fontSize: 15, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Colors.grey.shade700,
+                    fontWeight: FontWeight.w500,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1564,22 +2407,43 @@ class _EditarOrdenState extends State<EditarOrden> {
     );
   }
 
-  Widget _buildDateField(String label, TextEditingController controller, VoidCallback onTap) {
+  Widget _buildDateField(
+    String label,
+    TextEditingController controller,
+    VoidCallback onTap,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
         GestureDetector(
           onTap: onTap,
           child: AbsorbPointer(
             child: Container(
               height: 48,
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_month_outlined, size: 16, color: Colors.grey),
+                  const Icon(
+                    Icons.calendar_month_outlined,
+                    size: 16,
+                    color: Colors.grey,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: TextField(
@@ -1587,7 +2451,10 @@ class _EditarOrdenState extends State<EditarOrden> {
                       style: const TextStyle(fontSize: 15),
                       decoration: InputDecoration(
                         hintText: 'Fecha',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                        hintStyle: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 15,
+                        ),
                         border: InputBorder.none,
                         isDense: true,
                       ),
@@ -1638,7 +2505,14 @@ class _EditarOrdenState extends State<EditarOrden> {
                 children: [
                   Icon(Icons.add_a_photo_outlined, color: accentBlue, size: 20),
                   const SizedBox(height: 4),
-                  Text('Agregar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentBlue)),
+                  Text(
+                    'Agregar',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: accentBlue,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1653,7 +2527,13 @@ class _EditarOrdenState extends State<EditarOrden> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, -2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -1661,11 +2541,16 @@ class _EditarOrdenState extends State<EditarOrden> {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: accentBlue.withValues(alpha: 0.5)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               onPressed: _isSaving ? null : () => Navigator.pop(context),
-              child: const Text('Cancelar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -1674,7 +2559,9 @@ class _EditarOrdenState extends State<EditarOrden> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: accentBlue,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
               ),
@@ -1683,9 +2570,18 @@ class _EditarOrdenState extends State<EditarOrden> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
                     )
-                  : const Text('Guardar cambios', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  : const Text(
+                      'Guardar cambios',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
             ),
           ),
         ],

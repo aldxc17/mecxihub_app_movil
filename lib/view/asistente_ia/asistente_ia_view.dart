@@ -5,6 +5,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -1060,7 +1061,7 @@ class _TypingIndicator extends StatelessWidget {
   }
 }
 
-class _OrderActionPreview extends StatelessWidget {
+class _OrderActionPreview extends StatefulWidget {
   const _OrderActionPreview({
     required this.action,
     required this.result,
@@ -1076,8 +1077,117 @@ class _OrderActionPreview extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
+  State<_OrderActionPreview> createState() => _OrderActionPreviewState();
+}
+
+class _OrderActionPreviewState extends State<_OrderActionPreview> {
+  late final Map<String, TextEditingController> _controllers;
+  late final List<TextEditingController> _faultControllers;
+  late final List<TextEditingController> _faultCategoryControllers;
+  late String _selectedYear;
+  late String _selectedPriority;
+  late String _selectedPaymentMethod;
+
+  final List<String> _years = List.generate(
+    27,
+    (index) => (2030 - index).toString(),
+  );
+  final List<String> _priorities = ['Baja', 'Media', 'Alta', 'Urgente'];
+  final List<String> _paymentMethods = [
+    'Efectivo',
+    'Tarjeta de Débito/Crédito',
+    'Transferencia',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final values = widget.action.arguments;
+    final proposedYear = values['year']?.toString() ?? '';
+    _selectedYear = _years.contains(proposedYear) ? proposedYear : '2026';
+    final proposedPriority = values['priority']?.toString() ?? 'Media';
+    _selectedPriority = _priorities.contains(proposedPriority)
+        ? proposedPriority
+        : 'Media';
+    final proposedPayment = values['payment_method']?.toString() ?? 'Efectivo';
+    _selectedPaymentMethod = _paymentMethods.contains(proposedPayment)
+        ? proposedPayment
+        : 'Efectivo';
+    _controllers = {
+      'client_name': TextEditingController(
+        text: values['client_name']?.toString() ?? '',
+      ),
+      'client_phone': TextEditingController(
+        text: values['client_phone']?.toString() ?? '',
+      ),
+      'client_email': TextEditingController(
+        text: values['client_email']?.toString() ?? '',
+      ),
+      'make': TextEditingController(text: values['make']?.toString() ?? ''),
+      'model': TextEditingController(text: values['model']?.toString() ?? ''),
+      'year': TextEditingController(text: values['year']?.toString() ?? ''),
+      'plates': TextEditingController(text: values['plates']?.toString() ?? ''),
+      'mileage': TextEditingController(
+        text: values['mileage']?.toString() ?? '',
+      ),
+      'color': TextEditingController(text: values['color']?.toString() ?? ''),
+      'estimated_cost': TextEditingController(
+        text: values['estimated_cost']?.toString() ?? '',
+      ),
+      'advance': TextEditingController(
+        text: values['advance']?.toString() ?? '',
+      ),
+      'entry_date': TextEditingController(
+        text: values['entry_date'] == null
+            ? _formatDateForField(DateTime.now())
+            : _formatDateForField(values['entry_date']),
+      ),
+      'delivery_date': TextEditingController(
+        text: _formatDateForField(values['delivery_date']),
+      ),
+      'priority': TextEditingController(
+        text: values['priority']?.toString() ?? 'Media',
+      ),
+      'payment_method': TextEditingController(
+        text: values['payment_method']?.toString() ?? 'Efectivo',
+      ),
+    };
+    final faults = values['faults'];
+    final faultMaps = faults is List
+        ? faults.whereType<Map>().map(Map<String, Object?>.from).toList()
+        : <Map<String, Object?>>[];
+    _faultControllers = faultMaps
+        .map(
+          (fault) => TextEditingController(
+            text: fault['description']?.toString() ?? '',
+          ),
+        )
+        .toList();
+    _faultCategoryControllers = faultMaps
+        .map(
+          (fault) =>
+              TextEditingController(text: fault['category']?.toString() ?? ''),
+        )
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    for (final controller in _faultControllers) {
+      controller.dispose();
+    }
+    for (final controller in _faultCategoryControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isCreate = action.type == 'create_order_draft';
+    final isCreate = widget.action.type == 'create_order_draft';
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 12),
@@ -1095,13 +1205,16 @@ class _OrderActionPreview extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
           const SizedBox(height: 8),
-          ..._summaryLines().map(
-            (line) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(line, style: const TextStyle(fontSize: 13)),
+          if (isCreate && widget.result == null)
+            _buildCreateFields()
+          else
+            ..._summaryLines().map(
+              (line) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(line, style: const TextStyle(fontSize: 13)),
+              ),
             ),
-          ),
-          if (result case final actionResult?) ...[
+          if (widget.result case final actionResult?) ...[
             const SizedBox(height: 8),
             Text(
               actionResult,
@@ -1112,7 +1225,7 @@ class _OrderActionPreview extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-          ] else if (isBusy) ...[
+          ] else if (widget.isBusy) ...[
             const SizedBox(height: 8),
             const Text(
               'Procesando propuesta...',
@@ -1125,12 +1238,19 @@ class _OrderActionPreview extends StatelessWidget {
               runSpacing: 8,
               children: [
                 OutlinedButton(
-                  onPressed: isBusy ? null : onCancel,
+                  onPressed: widget.isBusy ? null : widget.onCancel,
                   child: const Text('Cancelar'),
                 ),
                 FilledButton(
-                  onPressed: isBusy ? null : onConfirm,
-                  child: isBusy
+                  onPressed: widget.isBusy
+                      ? null
+                      : () {
+                          if (isCreate && !_validateAndSaveCreateEdits()) {
+                            return;
+                          }
+                          widget.onConfirm();
+                        },
+                  child: widget.isBusy
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -1146,9 +1266,414 @@ class _OrderActionPreview extends StatelessWidget {
     );
   }
 
+  Widget _buildCreateFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Puedes editar la propuesta antes de guardarla:',
+          style: TextStyle(fontSize: 12, color: Colors.black54),
+        ),
+        const SizedBox(height: 8),
+        _buildField(
+          'Nombre del cliente',
+          'client_name',
+          hintText: 'Ej. Juan Pérez',
+        ),
+        _buildField(
+          'Teléfono',
+          'client_phone',
+          keyboardType: TextInputType.phone,
+          hintText: '10 dígitos',
+          digitsOnly: true,
+          maxLength: 10,
+        ),
+        _buildField(
+          'Correo',
+          'client_email',
+          keyboardType: TextInputType.emailAddress,
+          hintText: 'Opcional',
+        ),
+        _buildField('Marca', 'make', hintText: 'Ej. Toyota'),
+        _buildField('Modelo', 'model', hintText: 'Ej. Corolla'),
+        _buildYearDropdown(),
+        _buildField(
+          'Placas',
+          'plates',
+          hintText: 'Ej. ABC-12-34',
+          textCapitalization: TextCapitalization.characters,
+        ),
+        _buildField(
+          'Kilometraje',
+          'mileage',
+          keyboardType: TextInputType.number,
+          hintText: 'Ej. 4,000',
+          digitsOnly: true,
+          suffixText: 'km',
+        ),
+        _buildField('Color', 'color', hintText: 'Ej. Rojo'),
+        for (var index = 0; index < _faultControllers.length; index++) ...[
+          _buildControllerField(
+            'Falla ${index + 1}',
+            _faultControllers[index],
+            maxLines: 2,
+          ),
+          _buildControllerField(
+            'Categoría ${index + 1}',
+            _faultCategoryControllers[index],
+          ),
+        ],
+        _buildField(
+          'Costo estimado',
+          'estimated_cost',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          hintText: 'Ej. 5000',
+          suffixText: 'MXN',
+          decimalOnly: true,
+        ),
+        _buildField(
+          'Anticipo',
+          'advance',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          hintText: 'Ej. 2000',
+          suffixText: 'MXN',
+          decimalOnly: true,
+        ),
+        _buildDateField('Ingreso', 'entry_date', defaultToToday: true),
+        _buildDateField(
+          'Entrega estimada',
+          'delivery_date',
+          defaultToToday: false,
+        ),
+        _buildPriorityDropdown(),
+        _buildPaymentMethodDropdown(),
+      ],
+    );
+  }
+
+  Widget _buildField(
+    String label,
+    String key, {
+    TextInputType? keyboardType,
+    String? hintText,
+    String? suffixText,
+    bool digitsOnly = false,
+    bool decimalOnly = false,
+    int? maxLength,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+  }) {
+    return _buildControllerField(
+      label,
+      _controllers[key]!,
+      keyboardType: keyboardType,
+      hintText: hintText,
+      suffixText: suffixText,
+      digitsOnly: digitsOnly,
+      decimalOnly: decimalOnly,
+      maxLength: maxLength,
+      textCapitalization: textCapitalization,
+    );
+  }
+
+  Widget _buildControllerField(
+    String label,
+    TextEditingController controller, {
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    String? hintText,
+    String? suffixText,
+    bool digitsOnly = false,
+    bool decimalOnly = false,
+    int? maxLength,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        maxLength: maxLength,
+        textCapitalization: textCapitalization,
+        inputFormatters: [
+          if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
+          if (decimalOnly) FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+        ],
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hintText,
+          suffixText: suffixText,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildYearDropdown() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DropdownButtonFormField<String>(
+        initialValue: _years.contains(_selectedYear) ? _selectedYear : null,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Año',
+          hintText: 'Elegir',
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+        items: _years
+            .map((year) => DropdownMenuItem(value: year, child: Text(year)))
+            .toList(),
+        onChanged: (value) {
+          if (value != null) setState(() => _selectedYear = value);
+        },
+      ),
+    );
+  }
+
+  Widget _buildPriorityDropdown() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DropdownButtonFormField<String>(
+        initialValue: _selectedPriority,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Prioridad general',
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+        items: _priorities
+            .map(
+              (priority) =>
+                  DropdownMenuItem(value: priority, child: Text(priority)),
+            )
+            .toList(),
+        onChanged: (value) {
+          if (value != null) setState(() => _selectedPriority = value);
+        },
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethodDropdown() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DropdownButtonFormField<String>(
+        initialValue: _selectedPaymentMethod,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Método de pago',
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+        items: _paymentMethods
+            .map(
+              (method) => DropdownMenuItem(value: method, child: Text(method)),
+            )
+            .toList(),
+        onChanged: (value) {
+          if (value != null) setState(() => _selectedPaymentMethod = value);
+        },
+      ),
+    );
+  }
+
+  Widget _buildDateField(
+    String label,
+    String key, {
+    required bool defaultToToday,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: _controllers[key],
+        readOnly: true,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: 'Ej. 20/12/2026',
+          isDense: true,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.calendar_today_outlined),
+        ),
+        onTap: () async {
+          final initialDate =
+              _parseDateField(_controllers[key]!.text) ??
+              (defaultToToday ? DateTime.now() : DateTime.now());
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: initialDate,
+            firstDate: DateTime(2004),
+            lastDate: DateTime(2100),
+            initialEntryMode: DatePickerEntryMode.calendarOnly,
+          );
+          if (picked != null) {
+            setState(() {
+              _controllers[key]!.text =
+                  '${picked.day.toString().padLeft(2, '0')}/'
+                  '${picked.month.toString().padLeft(2, '0')}/'
+                  '${picked.year}';
+            });
+          }
+        },
+      ),
+    );
+  }
+
+  String _formatDateForField(Object? value) {
+    if (value == null) return '';
+    final text = value.toString().trim();
+    final slash = RegExp(
+      r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
+    ).firstMatch(text);
+    if (slash != null) {
+      final day = int.parse(slash.group(1)!);
+      final month = int.parse(slash.group(2)!);
+      final year = int.parse(slash.group(3)!);
+      return '${day.toString().padLeft(2, '0')}/'
+          '${month.toString().padLeft(2, '0')}/$year';
+    }
+    final parsed = DateTime.tryParse(text);
+    if (parsed != null) {
+      return '${parsed.day.toString().padLeft(2, '0')}/'
+          '${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
+    }
+    return '';
+  }
+
+  DateTime? _parseDateField(String text) {
+    final match = RegExp(
+      r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
+    ).firstMatch(text.trim());
+    if (match == null) return null;
+    final day = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final year = int.parse(match.group(3)!);
+    final date = DateTime(year, month, day);
+    if (date.year == year && date.month == month && date.day == day) {
+      return date;
+    }
+    return null;
+  }
+
+  bool _validateAndSaveCreateEdits() {
+    final name = _controllers['client_name']!.text.trim();
+    final phone = _controllers['client_phone']!.text.trim();
+    final email = _controllers['client_email']!.text.trim();
+    final make = _controllers['make']!.text.trim();
+    final model = _controllers['model']!.text.trim();
+    final plates = _controllers['plates']!.text.trim();
+    final mileageText = _controllers['mileage']!.text.trim();
+    final costText = _controllers['estimated_cost']!.text.trim();
+    final advanceText = _controllers['advance']!.text.trim();
+    final entryText = _controllers['entry_date']!.text.trim();
+    final deliveryText = _controllers['delivery_date']!.text.trim();
+
+    String? error;
+    if (name.length < 3) {
+      error = 'El nombre del cliente debe tener al menos 3 caracteres.';
+    } else if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
+      error = 'El teléfono debe tener exactamente 10 dígitos.';
+    } else if (email.isNotEmpty &&
+        (!email.contains('@') || !email.contains('.'))) {
+      error = 'El correo electrónico no tiene un formato válido.';
+    } else if (make.isEmpty || model.isEmpty) {
+      error = 'Completa la marca y el modelo del vehículo.';
+    } else {
+      final cleanPlates = plates.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+      if (cleanPlates.length < 5 || cleanPlates.length > 8) {
+        error = 'Las placas deben tener entre 5 y 8 caracteres.';
+      }
+    }
+
+    if (error == null) {
+      final mileage = int.tryParse(mileageText);
+      final cost = num.tryParse(costText);
+      final advance = num.tryParse(advanceText);
+      if (mileage == null || mileage < 0) {
+        error = 'El kilometraje debe ser un número válido mayor o igual a 0.';
+      } else if (cost == null || cost < 0) {
+        error = 'El costo estimado debe ser un monto válido.';
+      } else if (advance == null || advance <= 0) {
+        error = 'El anticipo debe ser mayor que 0.';
+      } else if (advance > cost) {
+        error = 'El anticipo no puede ser mayor al costo estimado.';
+      } else if (entryText.isEmpty) {
+        error = 'La fecha de ingreso es obligatoria.';
+      } else if (_parseDateField(entryText) == null) {
+        error = 'La fecha de ingreso debe usar el formato día/mes/año.';
+      } else if (deliveryText.isEmpty) {
+        error = 'La fecha de entrega estimada es obligatoria.';
+      } else if (_parseDateField(deliveryText) == null) {
+        error = 'La fecha de entrega debe usar el formato día/mes/año.';
+      }
+    }
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: Colors.red),
+      );
+      return false;
+    }
+
+    _saveCreateEdits();
+    return true;
+  }
+
+  void _saveCreateEdits() {
+    final values = widget.action.arguments;
+    for (final key in [
+      'client_name',
+      'client_phone',
+      'client_email',
+      'make',
+      'model',
+      'year',
+      'plates',
+      'color',
+      'entry_date',
+      'delivery_date',
+    ]) {
+      final text = _controllers[key]!.text.trim();
+      if (text.isEmpty) {
+        values.remove(key);
+      } else {
+        values[key] = text;
+      }
+    }
+    values['year'] = _selectedYear;
+    values['priority'] = _selectedPriority;
+    values['payment_method'] = _selectedPaymentMethod;
+    final mileageText = _controllers['mileage']!.text.replaceAll(
+      RegExp(r'[^0-9]'),
+      '',
+    );
+    values['mileage'] =
+        int.tryParse(mileageText) ?? widget.action.arguments['mileage'];
+    values['estimated_cost'] =
+        num.tryParse(_controllers['estimated_cost']!.text.trim()) ??
+        widget.action.arguments['estimated_cost'];
+    values['advance'] =
+        num.tryParse(_controllers['advance']!.text.trim()) ??
+        widget.action.arguments['advance'];
+
+    final faults = values['faults'];
+    if (faults is List) {
+      final originals = faults.whereType<Map>().toList();
+      values['faults'] = List.generate(_faultControllers.length, (index) {
+        final original = index < originals.length
+            ? Map<String, Object?>.from(originals[index])
+            : <String, Object?>{};
+        original['description'] = _faultControllers[index].text.trim();
+        original['category'] = _faultCategoryControllers[index].text.trim();
+        return original;
+      });
+    }
+  }
+
   List<String> _summaryLines() {
-    final values = action.arguments;
-    if (action.type == 'create_order_draft') {
+    final values = widget.action.arguments;
+    if (widget.action.type == 'create_order_draft') {
       final faults = values['faults'];
       return [
         'Cliente: ${values['client_name']} · ${values['client_phone']}',

@@ -16,16 +16,27 @@ void main() async {
   // 1. Inicializar Firebase
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  await FirebaseAppCheck.instance.activate(
-    androidProvider: kDebugMode
-        ? AndroidProvider.debug
-        : AndroidProvider.playIntegrity,
-    appleProvider: kDebugMode
-        ? AppleProvider.debug
-        : AppleProvider.appAttestWithDeviceCheckFallback,
-  );
-  if (kDebugMode) {
-    await _requestDebugAppCheckToken(FirebaseAppCheck.instance);
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+    );
+    if (kDebugMode) {
+      await _requestDebugAppCheckToken(FirebaseAppCheck.instance);
+    }
+    await _verifyAppCheckToken(
+      FirebaseAppCheck.instance,
+      forceRefresh: kReleaseMode,
+    );
+  } on Exception catch (error) {
+    debugPrint(
+      '[AppCheck] No se pudo activar App Check para '
+      '${FirebaseAppCheck.instance.app.name}: $error',
+    );
   }
 
   if (defaultTargetPlatform == TargetPlatform.android) {
@@ -38,13 +49,21 @@ void main() async {
           );
 
     final aiAppCheck = FirebaseAppCheck.instanceFor(app: aiApp);
-    await aiAppCheck.activate(
-      androidProvider: kDebugMode
-          ? AndroidProvider.debug
-          : AndroidProvider.playIntegrity,
-    );
-    if (kDebugMode) {
-      await _requestDebugAppCheckToken(aiAppCheck);
+    try {
+      await aiAppCheck.activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+      );
+      if (kDebugMode) {
+        await _requestDebugAppCheckToken(aiAppCheck);
+      }
+      await _verifyAppCheckToken(aiAppCheck, forceRefresh: kReleaseMode);
+    } on Exception catch (error) {
+      debugPrint(
+        '[AppCheck] No se pudo activar App Check para '
+        '${aiApp.name}: $error',
+      );
     }
   }
 
@@ -84,6 +103,26 @@ Future<void> _requestDebugAppCheckToken(FirebaseAppCheck appCheck) async {
     debugPrint(
       '[AppCheck] No se pudo solicitar token debug para ${app.name} '
       '(${app.options.projectId}): $error',
+    );
+  }
+}
+
+Future<void> _verifyAppCheckToken(
+  FirebaseAppCheck appCheck, {
+  required bool forceRefresh,
+}) async {
+  try {
+    final token = await appCheck.getToken(forceRefresh);
+    debugPrint(
+      '[AppCheck] Token disponible app=${appCheck.app.name} '
+      'proyecto=${appCheck.app.options.projectId} '
+      'appId=${appCheck.app.options.appId} '
+      'obtenido=${token != null}.',
+    );
+  } on Exception catch (error) {
+    debugPrint(
+      '[AppCheck] No se pudo obtener token app=${appCheck.app.name} '
+      'proyecto=${appCheck.app.options.projectId}: $error',
     );
   }
 }

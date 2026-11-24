@@ -8,10 +8,7 @@ import 'package:mecxihub_app_movil/widgets/custom_header.dart';
 class NotificacionesView extends StatefulWidget {
   final String tallerId;
 
-  const NotificacionesView({
-    super.key,
-    this.tallerId = 'taller_01',
-  });
+  const NotificacionesView({super.key, this.tallerId = 'taller_01'});
 
   @override
   State<NotificacionesView> createState() => _NotificacionesViewState();
@@ -50,31 +47,31 @@ class _NotificacionesViewState extends State<NotificacionesView> {
         return {
           'icon': Icons.assignment_add,
           'color': const Color(0xFF0066FF),
-          'tagColor': const Color(0xFF0066FF)
+          'tagColor': const Color(0xFF0066FF),
         };
       case 'estado_actualizado':
         return {
           'icon': Icons.sync,
           'color': Colors.orange,
-          'tagColor': Colors.orange
+          'tagColor': Colors.orange,
         };
       case 'trabajador_nuevo':
         return {
           'icon': Icons.person_add_alt_1_outlined,
           'color': Colors.green,
-          'tagColor': Colors.green
+          'tagColor': Colors.green,
         };
       case 'foto_actualizada':
         return {
           'icon': Icons.camera_alt_outlined,
           'color': Colors.purple,
-          'tagColor': Colors.purple
+          'tagColor': Colors.purple,
         };
       default:
         return {
           'icon': Icons.notifications_none,
           'color': Colors.blueGrey,
-          'tagColor': Colors.blueGrey
+          'tagColor': Colors.blueGrey,
         };
     }
   }
@@ -125,7 +122,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                     children: [
                       // ENCABEZADO DE PANTALLA
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24.0,
+                          vertical: 12.0,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -146,7 +146,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                   SizedBox(height: 2),
                                   Text(
                                     'Mantente al día con lo que sucede en tu taller.',
-                                    style: TextStyle(color: Colors.black54, fontSize: 15),
+                                    style: TextStyle(
+                                      color: Colors.black54,
+                                      fontSize: 15,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -165,23 +168,34 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                         child: FutureBuilder<String>(
                           future: _getTallerIdEfectivo(),
                           builder: (context, idSnapshot) {
-                            final currentTallerId = idSnapshot.data ?? 'taller_01';
+                            final currentTallerId =
+                                idSnapshot.data ?? 'taller_01';
 
                             return StreamBuilder<QuerySnapshot>(
                               stream: FirebaseFirestore.instance
                                   .collection('notificaciones')
-                                  .where('taller_id', isEqualTo: currentTallerId)
+                                  .where(
+                                    'taller_id',
+                                    isEqualTo: currentTallerId,
+                                  )
                                   .snapshots(),
                               builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const Center(child: CircularProgressIndicator());
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(),
+                                  );
                                 }
 
-                                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                                if (!snapshot.hasData ||
+                                    snapshot.data!.docs.isEmpty) {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones registradas.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 15),
+                                      style: TextStyle(
+                                        color: Colors.grey,
+                                        fontSize: 15,
+                                      ),
                                     ),
                                   );
                                 }
@@ -192,22 +206,29 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                 docs.sort((a, b) {
                                   final aFecha = _obtenerTimestamp(a);
                                   final bFecha = _obtenerTimestamp(b);
-                                  if (aFecha == null || bFecha == null) return 0;
+                                  if (aFecha == null || bFecha == null)
+                                    return 0;
                                   return bFecha.compareTo(aFecha);
                                 });
 
                                 // Filtrado local por la etiqueta (tag) seleccionada
                                 final docsFiltrados = docs.where((doc) {
-                                  final data = doc.data() as Map<String, dynamic>;
-                                  if (_filtroSeleccionado == 'Todas') return true;
-                                  return (data['tag']?.toString() ?? '') == _filtroSeleccionado;
+                                  final data =
+                                      doc.data() as Map<String, dynamic>;
+                                  if (_filtroSeleccionado == 'Todas')
+                                    return true;
+                                  return (data['tag']?.toString() ?? '') ==
+                                      _filtroSeleccionado;
                                 }).toList();
 
                                 if (docsFiltrados.isEmpty) {
                                   return const Center(
                                     child: Text(
                                       'No hay notificaciones en este filtro.',
-                                      style: TextStyle(color: Colors.grey, fontSize: 15),
+                                      style: TextStyle(
+                                        color: Colors.grey,
+                                        fontSize: 15,
+                                      ),
                                     ),
                                   );
                                 }
@@ -215,19 +236,25 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                                 // Agrupación temporal: Hoy, Ayer, Anteriores
                                 final DateTime hoy = DateTime.now();
                                 final List<QueryDocumentSnapshot> notifHoy = [];
-                                final List<QueryDocumentSnapshot> notifAyer = [];
-                                final List<QueryDocumentSnapshot> notifAnteriores = [];
+                                final List<QueryDocumentSnapshot> notifAyer =
+                                    [];
+                                final List<QueryDocumentSnapshot>
+                                notifAnteriores = [];
 
                                 for (var doc in docsFiltrados) {
                                   final dtTimestamp = _obtenerTimestamp(doc);
-                                  
+
                                   if (dtTimestamp != null) {
                                     final dt = dtTimestamp.toDate();
                                     final diffDias = hoy.difference(dt).inDays;
 
-                                    if (dt.day == hoy.day && dt.month == hoy.month && dt.year == hoy.year) {
+                                    if (dt.day == hoy.day &&
+                                        dt.month == hoy.month &&
+                                        dt.year == hoy.year) {
                                       notifHoy.add(doc);
-                                    } else if (diffDias == 1 || (dt.day == hoy.day - 1 && dt.month == hoy.month)) {
+                                    } else if (diffDias == 1 ||
+                                        (dt.day == hoy.day - 1 &&
+                                            dt.month == hoy.month)) {
                                       notifAyer.add(doc);
                                     } else {
                                       notifAnteriores.add(doc);
@@ -239,21 +266,30 @@ class _NotificacionesViewState extends State<NotificacionesView> {
 
                                 return SingleChildScrollView(
                                   physics: const BouncingScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0,
+                                  ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       if (notifHoy.isNotEmpty) ...[
                                         _buildSectionTitle('Hoy'),
-                                        ...notifHoy.map((doc) => _renderNotificationCard(doc)),
+                                        ...notifHoy.map(
+                                          (doc) => _renderNotificationCard(doc),
+                                        ),
                                       ],
                                       if (notifAyer.isNotEmpty) ...[
                                         _buildSectionTitle('Ayer'),
-                                        ...notifAyer.map((doc) => _renderNotificationCard(doc)),
+                                        ...notifAyer.map(
+                                          (doc) => _renderNotificationCard(doc),
+                                        ),
                                       ],
                                       if (notifAnteriores.isNotEmpty) ...[
                                         _buildSectionTitle('Anteriores'),
-                                        ...notifAnteriores.map((doc) => _renderNotificationCard(doc)),
+                                        ...notifAnteriores.map(
+                                          (doc) => _renderNotificationCard(doc),
+                                        ),
                                       ],
                                       const SizedBox(height: 20),
                                     ],
@@ -285,7 +321,10 @@ class _NotificacionesViewState extends State<NotificacionesView> {
     return GestureDetector(
       onTap: () {
         if (data['leido'] == false) {
-          FirebaseFirestore.instance.collection('notificaciones').doc(doc.id).update({'leido': true});
+          FirebaseFirestore.instance
+              .collection('notificaciones')
+              .doc(doc.id)
+              .update({'leido': true});
         }
       },
       child: _buildNotificationItem(
@@ -339,7 +378,7 @@ class _NotificacionesViewState extends State<NotificacionesView> {
               color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 2,
               offset: const Offset(0, 1),
-            )
+            ),
           ],
         ),
         alignment: Alignment.center,
@@ -385,13 +424,15 @@ class _NotificacionesViewState extends State<NotificacionesView> {
       decoration: BoxDecoration(
         color: isUnread ? const Color(0xFFF0F5FF) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: isUnread ? Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.3)) : null,
+        border: isUnread
+            ? Border.all(color: const Color(0xFF0066FF).withValues(alpha: 0.3))
+            : null,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.015),
             blurRadius: 4,
             offset: const Offset(0, 2),
-          )
+          ),
         ],
       ),
       child: Row(
@@ -432,13 +473,20 @@ class _NotificacionesViewState extends State<NotificacionesView> {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(fontSize: 14, color: Colors.black54, height: 1.3),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.black54,
+                    height: 1.3,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: tagColor.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),

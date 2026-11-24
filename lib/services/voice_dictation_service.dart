@@ -34,7 +34,8 @@ class VoiceDictationService {
   bool _isAvailable = false;
   bool _debeEstarEscuchando = false;
 
-  Function(List<ComandoDetectado> comandos, String textoCompleto)? _onResultCallback;
+  Function(List<ComandoDetectado> comandos, String textoCompleto)?
+  _onResultCallback;
   VoidCallback? _onListeningEndCallback;
 
   Future<bool> inicializar() async {
@@ -60,7 +61,8 @@ class VoiceDictationService {
 
   /// 🎙️ ESCUCHA CONTINUA INFINITA CON AUTO-REINICIO
   void escucharMulticampo({
-    required Function(List<ComandoDetectado> comandos, String textoCompleto) onResult,
+    required Function(List<ComandoDetectado> comandos, String textoCompleto)
+    onResult,
     required VoidCallback onListeningEnd,
   }) async {
     if (!_isAvailable) {
@@ -89,7 +91,7 @@ class VoiceDictationService {
       onResult: (result) {
         final texto = result.recognizedWords.toLowerCase().trim();
         final listaComandos = _extraerTodosLosComandos(texto);
-        
+
         if (_onResultCallback != null) {
           _onResultCallback!(listaComandos, result.recognizedWords);
         }
@@ -130,8 +132,10 @@ class VoiceDictationService {
       final etiqueta = matchActual.group(0)!.toLowerCase();
 
       final inicioSub = matchActual.end;
-      final finSub = (i + 1 < matches.length) ? matches[i + 1].start : texto.length;
-      
+      final finSub = (i + 1 < matches.length)
+          ? matches[i + 1].start
+          : texto.length;
+
       String valor = texto.substring(inicioSub, finSub).trim();
       valor = valor.replaceAll(RegExp(r'[,.]+$'), '').trim();
 
@@ -139,7 +143,9 @@ class VoiceDictationService {
         final campo = _mapearEtiquetaACampo(etiqueta);
         if (campo != null) {
           final valorFormateado = _formatearValor(campo, valor);
-          resultados.add(ComandoDetectado(campo: campo, valor: valorFormateado));
+          resultados.add(
+            ComandoDetectado(campo: campo, valor: valorFormateado),
+          );
         }
       }
     }
@@ -149,22 +155,30 @@ class VoiceDictationService {
 
   CampoComando? _mapearEtiquetaACampo(String etiqueta) {
     if (['nombre', 'cliente'].contains(etiqueta)) return CampoComando.nombre;
-    if (['teléfono', 'telefono', 'celular'].contains(etiqueta)) return CampoComando.telefono;
+    if (['teléfono', 'telefono', 'celular'].contains(etiqueta))
+      return CampoComando.telefono;
     if (['correo', 'email'].contains(etiqueta)) return CampoComando.email;
     if (['placas', 'placa'].contains(etiqueta)) return CampoComando.placas;
-    if (['kilometraje', 'kilómetros', 'kilometros', 'km'].contains(etiqueta)) return CampoComando.kilometraje;
+    if (['kilometraje', 'kilómetros', 'kilometros', 'km'].contains(etiqueta))
+      return CampoComando.kilometraje;
     if (['marca'].contains(etiqueta)) return CampoComando.marca;
     if (['modelo'].contains(etiqueta)) return CampoComando.modelo;
     if (['año', 'anio'].contains(etiqueta)) return CampoComando.anio;
     if (['color'].contains(etiqueta)) return CampoComando.color;
-    if (['falla', 'síntoma', 'sintoma', 'descripción'].contains(etiqueta)) return CampoComando.falla;
-    if (['categoría', 'categoria'].contains(etiqueta)) return CampoComando.categoria;
+    if (['falla', 'síntoma', 'sintoma', 'descripción'].contains(etiqueta))
+      return CampoComando.falla;
+    if (['categoría', 'categoria'].contains(etiqueta))
+      return CampoComando.categoria;
     if (['prioridad'].contains(etiqueta)) return CampoComando.prioridad;
-    if (['entrega', 'fecha de entrega'].contains(etiqueta)) return CampoComando.entrega;
+    if (['entrega', 'fecha de entrega'].contains(etiqueta))
+      return CampoComando.entrega;
     if (['estado'].contains(etiqueta)) return CampoComando.estado;
-    if (['costo', 'precio', 'presupuesto'].contains(etiqueta)) return CampoComando.costo;
-    if (['anticipo', 'adelanto'].contains(etiqueta)) return CampoComando.anticipo;
-    if (['método de pago', 'metodo de pago', 'pago'].contains(etiqueta)) return CampoComando.metodoPago;
+    if (['costo', 'precio', 'presupuesto'].contains(etiqueta))
+      return CampoComando.costo;
+    if (['anticipo', 'adelanto'].contains(etiqueta))
+      return CampoComando.anticipo;
+    if (['método de pago', 'metodo de pago', 'pago'].contains(etiqueta))
+      return CampoComando.metodoPago;
     return null;
   }
 
@@ -195,7 +209,11 @@ class VoiceDictationService {
             .trim();
 
       case CampoComando.email:
-        return valor.replaceAll(' arroba ', '@').replaceAll(' arroba', '@').replaceAll(' ', '').toLowerCase();
+        return valor
+            .replaceAll(' arroba ', '@')
+            .replaceAll(' arroba', '@')
+            .replaceAll(' ', '')
+            .toLowerCase();
       case CampoComando.placas:
         return valor.replaceAll(' ', '').toUpperCase();
     }
@@ -203,17 +221,25 @@ class VoiceDictationService {
 
   String _capitalizar(String texto) {
     if (texto.isEmpty) return texto;
-    return texto.split(' ').map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + word.substring(1);
-    }).join(' ');
+    return texto
+        .split(' ')
+        .map((word) {
+          if (word.isEmpty) return word;
+          return word[0].toUpperCase() + word.substring(1);
+        })
+        .join(' ');
   }
 
   /// 🎯 BUSCADOR DE COINCIDENCIAS PARA LISTAS DESPLEGABLES (DROPDOWNS)
-  static String? buscarCoincidencia(String valorDictado, List<String> opciones) {
+  static String? buscarCoincidencia(
+    String valorDictado,
+    List<String> opciones,
+  ) {
     final limpio = valorDictado.toLowerCase().trim();
     for (var opcion in opciones) {
-      if (opcion.toLowerCase() == limpio || opcion.toLowerCase().contains(limpio) || limpio.contains(opcion.toLowerCase())) {
+      if (opcion.toLowerCase() == limpio ||
+          opcion.toLowerCase().contains(limpio) ||
+          limpio.contains(opcion.toLowerCase())) {
         return opcion;
       }
     }

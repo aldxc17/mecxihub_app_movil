@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "966526606246",
+    "firebase_url": "https://mecxihub-db-default-rtdb.firebaseio.com",
     "project_id": "mecxihub-db",
     "storage_bucket": "mecxihub-db.firebasestorage.app"
   },
@@ -12,7 +13,20 @@
           "package_name": "com.example.mecxihub_app_movil"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "966526606246-obes0c68sslut82da5sj2s5l6uvq843a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.mecxihub_app_movil",
+            "certificate_hash": "a418bb1c36c35263ec15fb35e550ae3c94436c09"
+          }
+        },
+        {
+          "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAxUM3yHyYHhLyzZZX1Qdo-ksT5NljkVyg"
@@ -20,7 +34,99 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "966526606246-qupv64la88lqstd9c83unq7vlt00ts32.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.mecxihubAppMovil"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:966526606246:android:0aaab119cfbca59fa80d67",
+        "android_client_info": {
+          "package_name": "com.mecxihub_app_movil"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "966526606246-ahsgmdosmdorb9hldf1ejjd1j1kue9un.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mecxihub_app_movil",
+            "certificate_hash": "a418bb1c36c35263ec15fb35e550ae3c94436c09"
+          }
+        },
+        {
+          "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxUM3yHyYHhLyzZZX1Qdo-ksT5NljkVyg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "966526606246-qupv64la88lqstd9c83unq7vlt00ts32.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.mecxihubAppMovil"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:966526606246:android:46bf9e06ed6e9703a80d67",
+        "android_client_info": {
+          "package_name": "mx.com.mecxihub.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxUM3yHyYHhLyzZZX1Qdo-ksT5NljkVyg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "966526606246-pccbtmb03dupi6h88vbc13ip25bp3621.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "966526606246-qupv64la88lqstd9c83unq7vlt00ts32.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.mecxihubAppMovil"
+              }
+            }
+          ]
         }
       }
     }

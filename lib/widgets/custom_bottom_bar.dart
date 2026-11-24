@@ -12,7 +12,8 @@ class CustomBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 80, // Altura expandida para acomodar con comodidad los elementos accesibles[cite: 3]
+      height:
+          80, // Altura expandida para acomodar con comodidad los elementos accesibles[cite: 3]
       decoration: const BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -43,7 +44,8 @@ class CustomBottomBar extends StatelessWidget {
                       Navigator.pushAndRemoveUntil(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const DashboardView(tallerId: 'taller_01'),
+                          builder: (context) =>
+                              const DashboardView(tallerId: 'taller_01'),
                         ),
                         (route) => false,
                       );
@@ -136,7 +138,9 @@ class CustomBottomBar extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48), // 👈 Forzamos un área interactiva mínima de 48dp para cumplir con la accesibilidad
+          constraints: const BoxConstraints(
+            minHeight: 48,
+          ), // 👈 Forzamos un área interactiva mínima de 48dp para cumplir con la accesibilidad
           alignment: Alignment.center,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -151,7 +155,8 @@ class CustomBottomBar extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14, // Subido a 14 sp para cumplir con los estándares de accesibilidad[cite: 3]
+                  fontSize:
+                      14, // Subido a 14 sp para cumplir con los estándares de accesibilidad[cite: 3]
                   color: isActive ? const Color(0xFF0066FF) : Colors.black54,
                   fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
                 ),
