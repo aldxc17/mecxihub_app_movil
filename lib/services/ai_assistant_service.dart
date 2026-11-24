@@ -386,7 +386,18 @@ class AiAssistantService {
       'y despues',
       'que mas',
     };
-    if (conversationalReplies.contains(normalizedMessage)) return false;
+    final normalizedGreeting = normalizedMessage
+        .replaceAll(RegExp(r'[.,!?¡¿]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final isGreeting = RegExp(
+      r'^(hola|hey|saludos|buenos dias|buenas tardes|buenas noches|que tal)'
+      r'( mecxi ?bot| mecxi| bot)?'
+      r'( como estas| que tal)?$',
+    ).hasMatch(normalizedGreeting);
+    if (conversationalReplies.contains(normalizedMessage) || isGreeting) {
+      return false;
+    }
 
     final recentHistory = history
         .where((content) => content.role == 'user')
