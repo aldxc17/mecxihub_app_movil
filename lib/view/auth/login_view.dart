@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -63,6 +64,29 @@ class _LoginViewState extends State<LoginView> {
         });
       }
     });
+  }
+
+  // --- ABRIR ENLACE EXTERNO ---
+  Future<void> _abrirEnlaceExterno(String rawUrl) async {
+    if (_isBloqueado) return;
+
+    final Uri url = Uri.parse(rawUrl);
+    try {
+      await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint("No se pudo abrir la URL: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No se pudo abrir el enlace: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   // --- LÓGICA DE INICIO DE SESIÓN CON FIREBASE AUTHENTICATION ---
@@ -232,6 +256,12 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
+    const TextStyle linkStyle = TextStyle(
+      color: Colors.white,
+      fontWeight: FontWeight.bold,
+      fontSize: 15,
+    );
+
     return Scaffold(
       backgroundColor: primaryDark,
       body: SafeArea(
@@ -407,51 +437,14 @@ class _LoginViewState extends State<LoginView> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            const Text(
-                              '¿Olvidaste tu contraseña? ',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
                             GestureDetector(
                               onTap: _isBloqueado
                                   ? null
-                                  : () async {
-                                      final Uri url = Uri.parse(
-                                        'http://192.168.3.12/mecxihub/public/login?modal=recuperar',
-                                      );
-                                      try {
-                                        await launchUrl(
-                                          url,
-                                          mode: LaunchMode.externalApplication,
-                                        );
-                                      } catch (e) {
-                                        debugPrint(
-                                          "No se pudo abrir la URL: $e",
-                                        );
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'No se pudo abrir el enlace: $e',
-                                              ),
-                                              backgroundColor: Colors.red,
-                                            ),
-                                          );
-                                        }
-                                      }
-                                    },
+                                  : () => _abrirEnlaceExterno('https://mecxihub.com/login?modal=recuperar'),
                               child: const Text(
-                                'Haz clic aquí',
+                                '¿Olvidaste tu contraseña? ',
                                 style: TextStyle(
-                                  color: Colors.blue,
-                                  decoration: TextDecoration.underline,
+                                  color: Colors.white,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
                                 ),
@@ -511,6 +504,42 @@ class _LoginViewState extends State<LoginView> {
                         ),
 
                         const Spacer(flex: 4),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Aviso de Privacidad',
+                                      style: linkStyle,
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () => _abrirEnlaceExterno('https://mecxihub.com/privacidad'),
+                                    ),
+                                    const TextSpan(
+                                      text: ' · ',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: 'Términos y Condiciones',
+                                      style: linkStyle,
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () => _abrirEnlaceExterno('https://mecxihub.com/terminos'),
+                                    ),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 36),
                       ],
                     ),
                   ),
